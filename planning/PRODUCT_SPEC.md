@@ -2086,6 +2086,34 @@ a **name per lifecycle transition** — nothing here uses a status discriminant
 to do real work — and the widening would have needed this identical amendment
 anyway.
 
+**Amended again 2026-11-30 (Task 7.5.2), on the LIST again: there is a twelfth
+name, `INVESTIGATION_CANCELLED`.** It is a reader's `Stop` press — §34's first
+human-in-the-loop control — reaching the wire as the terminal event of a run
+the orchestrator halted before its next queued step started. Its payload is
+`status: "cancelled"`, `cancelledAt`, and **three counts** rather than
+`INVESTIGATION_COMPLETED`'s single `stepCount`: `completedStepCount`,
+`failedStepCount` and `notRunStepCount`, which are the three sets a cancelled
+run's steps fall into and which §14's own checklist has to tell apart at a
+glance. The counts travel rather than being left to the browser to derive
+because a pass-through proves fidelity and never correctness; with them on the
+wire there is a server-side answer to check a local derivation against.
+
+**Unlike `STEP_FAILED` it IS terminal, and that is structural rather than a
+preference.** The event stream ends only at a terminal event, so a stopped run
+with no terminal event of its own would hold every attached SSE response open
+for ever, never be evicted from the process's own store, and be handed back by
+the second-press idempotency rule — the identical stuck state the
+`INVESTIGATION_FAILED` net closed in 2026-11-18, reached by a different
+producer.
+
+**There is deliberately no `STEP_CANCELLED` and no cancelled step anywhere.** A
+step already running is allowed to finish or fail on its own (Story 7.5's AC
+1), so there is nothing such an event could describe; a step that never started
+stays `queued`, because §14's `cancelled` step shape carries both a start and
+an end instant and a step that never ran has neither. Reversal trigger, as a
+condition: _the first tool whose own call can be meaningfully aborted
+mid-flight_.
+
 ---
 
 # 34. Human-in-the-loop controls

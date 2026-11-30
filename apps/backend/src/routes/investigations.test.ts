@@ -12,6 +12,7 @@
 import {
   REQUEST_ID_HEADER,
   excessMoveReference,
+  toInvestigationId,
   toTicker,
 } from "@marketpulse/shared";
 import type {
@@ -159,6 +160,25 @@ function stuckTool(): { tool: RunnableTool; resolve: () => void } {
   return { tool, resolve };
 }
 
+/** A tool that answers at once and counts its own calls — so *the second step
+ * never started* is provable from the tool's own side as well as from the
+ * absence of a `STEP_STARTED` frame (Task 7.5.2). */
+function quickTool(): { tool: RunnableTool; calls: () => number } {
+  let calls = 0;
+  const tool: RunnableTool = {
+    name: "get_security_snapshot",
+    description: "Measure move",
+    run() {
+      calls += 1;
+      return Promise.resolve({
+        outcome: { kind: "refused", reason: "nothing-observed" },
+        mintFinding: () => undefined,
+      });
+    },
+  };
+  return { tool, calls: () => calls };
+}
+
 /** The tool is a `Map` lookup with no real I/O, so a run reaches
  * `completed` within a handful of microtask ticks — this flushes enough
  * of them that polling `store.get(id)` sees the final state. */
@@ -227,6 +247,44 @@ describe("POST /investigations", () => {
     );
   });
 
+  it("starts a FRESH investigation after a cancel, rather than handing back the dying one", async () => {
+    // **The idempotency clause's own exception** (Task 7.5.2). A run whose
+    // cancellation has been requested is still `status: "running"` — a cancel
+    // is a REQUEST, and the orchestrator writes `cancelled` only when its loop
+    // reads the flag — so without the `isCancelRequested` conjunct in that
+    // predicate, *Stop* then *Investigate again* would hand back the run the
+    // reader just stopped and the second press would appear to do nothing.
+    const { tool } = stuckTool();
+    const { instance } = serverWith({ tools: [tool] });
+
+    const first = await instance.inject({
+      method: "POST",
+      url: "/investigations",
+      payload: { symbol: "NVDA" },
+    });
+    const firstId = first.json<Investigation>().id;
+    expect(first.json<Investigation>().status).toBe("running");
+
+    const cancelled = await instance.inject({
+      method: "POST",
+      url: `/investigations/${firstId}/cancel`,
+    });
+    expect(cancelled.statusCode).toBe(202);
+    // Still `running` on the wire, which is the honest answer: the flag is
+    // recorded and the loop has not read it yet (its one tool is gated).
+    expect(cancelled.json<Investigation>().status).toBe("running");
+
+    const second = await instance.inject({
+      method: "POST",
+      url: "/investigations",
+      payload: { symbol: "NVDA" },
+    });
+
+    expect(second.statusCode).toBe(201);
+    expect(second.json<Investigation>().id).not.toBe(firstId);
+    expect(second.json<Investigation>().status).toBe("running");
+  });
+
   it("starts a SECOND investigation once the first has completed", async () => {
     const { instance } = serverWith();
 
@@ -246,6 +304,182 @@ describe("POST /investigations", () => {
     expect(second.json<Investigation>().id).not.toBe(
       first.json<Investigation>().id,
     );
+  });
+});
+
+describe("POST /investigations/:id/cancel (Task 7.5.2)", () => {
+  it("answers 202 with the run's own current state for a running investigation", async () => {
+    // **202, not 200 and not 204.** *The request is recorded, not necessarily
+    // acted on yet* is literally true here: the orchestrator reads the flag at
+    // the top of its next loop iteration, and this run's one tool is gated so
+    // it has not reached one. The body is the real current state rather than
+    // an optimistic `cancelled`.
+    const { tool } = stuckTool();
+    const { instance, store } = serverWith({ tools: [tool] });
+
+    const created = (
+      await instance.inject({
+        method: "POST",
+        url: "/investigations",
+        payload: { symbol: "NVDA" },
+      })
+    ).json<Investigation>();
+
+    const response = await instance.inject({
+      method: "POST",
+      url: `/investigations/${created.id}/cancel`,
+    });
+
+    expect(response.statusCode).toBe(202);
+    const body = response.json<Investigation>();
+    expect(body.id).toBe(created.id);
+    expect(body.status).toBe("running");
+    expect(store.isCancelRequested(toInvestigationId(created.id))).toBe(true);
+    // No event appended by the route itself — the terminal event is the
+    // ORCHESTRATOR's, emitted when its loop notices, and a route that
+    // appended one would be a second producer of the run's own history.
+    expect(
+      store
+        .eventsFrom(toInvestigationId(created.id), 0)
+        .map((event) => event.type),
+    ).not.toContain("INVESTIGATION_CANCELLED");
+  });
+
+  it("404s for an unknown investigation id, in this application's own error envelope", async () => {
+    const { instance } = serverWith();
+
+    const response = await instance.inject({
+      method: "POST",
+      url: "/investigations/not-a-real-id/cancel",
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json<{ code: string }>().code).toBe("NOT_FOUND");
+  });
+
+  it("is a harmless no-op on an already-terminal run: 200, unchanged state, no new event", async () => {
+    // **Never a 409.** Story 7.2 measured the six-step pipeline at p50
+    // 32.0 ms, so a `Stop` press racing the run's own completion is the
+    // ORDINARY outcome — and the correct answer to *stop the thing that has
+    // already stopped* is *it has stopped*, not an error a reader meets.
+    const { instance, store } = serverWith();
+
+    const created = (
+      await instance.inject({
+        method: "POST",
+        url: "/investigations",
+        payload: { symbol: "NVDA" },
+      })
+    ).json<Investigation>();
+    await settle();
+    const before = store
+      .eventsFrom(toInvestigationId(created.id), 0)
+      .map((event) => event.type);
+    expect(before.at(-1)).toBe("INVESTIGATION_COMPLETED");
+
+    const response = await instance.inject({
+      method: "POST",
+      url: `/investigations/${created.id}/cancel`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json<Investigation>().status).toBe("completed");
+    expect(
+      store
+        .eventsFrom(toInvestigationId(created.id), 0)
+        .map((event) => event.type),
+    ).toStrictEqual(before);
+    // **And no flag is recorded**, which matters rather than being tidiness:
+    // `POST /investigations`' idempotency clause reads that flag, so a flag
+    // on a settled run would be a fact with two readers and one of them
+    // answering about a run that no longer exists.
+    expect(store.isCancelRequested(toInvestigationId(created.id))).toBe(false);
+  });
+
+  it("is idempotent: two presses, one effect, both answered", async () => {
+    const { tool } = stuckTool();
+    const { instance } = serverWith({ tools: [tool] });
+
+    const created = (
+      await instance.inject({
+        method: "POST",
+        url: "/investigations",
+        payload: { symbol: "NVDA" },
+      })
+    ).json<Investigation>();
+
+    const first = await instance.inject({
+      method: "POST",
+      url: `/investigations/${created.id}/cancel`,
+    });
+    const second = await instance.inject({
+      method: "POST",
+      url: `/investigations/${created.id}/cancel`,
+    });
+
+    expect(first.statusCode).toBe(202);
+    expect(second.statusCode).toBe(202);
+    expect(second.json<Investigation>().id).toBe(created.id);
+  });
+
+  it("carries the whole run to a terminal INVESTIGATION_CANCELLED on the real SSE wire, with its three counts", async () => {
+    // **The full stack**: the route records the flag, the orchestrator's loop
+    // reads it, the terminal event is serialised through
+    // `toWireInvestigationEvent`, and the HTTP response ENDS — which is the
+    // one property that cannot be read from the store, and the whole reason
+    // `INVESTIGATION_CANCELLED` is a member of `TERMINAL_EVENT_TYPES`.
+    const gate = stuckTool();
+    const quick = quickTool();
+    const { instance } = serverWith({ tools: [gate.tool, quick.tool] });
+
+    const created = (
+      await instance.inject({
+        method: "POST",
+        url: "/investigations",
+        payload: { symbol: "NVDA" },
+      })
+    ).json<Investigation>();
+
+    await instance.inject({
+      method: "POST",
+      url: `/investigations/${created.id}/cancel`,
+    });
+    gate.resolve();
+    await settle();
+
+    const stream = await instance.inject({
+      method: "GET",
+      url: `/investigations/${created.id}/events?from=0`,
+    });
+
+    expect(stream.statusCode).toBe(200);
+    const frames = parseSseFrames(stream.body);
+    expect(frames.at(-1)?.event).toBe("INVESTIGATION_CANCELLED");
+    expect(
+      frames.filter((frame) => frame.event === "INVESTIGATION_CANCELLED"),
+    ).toHaveLength(1);
+    // The second tool never ran — its own step has no `STEP_STARTED` at all.
+    expect(quick.calls()).toBe(0);
+    expect(
+      frames.filter((frame) => frame.event === "STEP_STARTED"),
+    ).toHaveLength(1);
+
+    const terminal = frames.at(-1)?.data as {
+      status: string;
+      cancelledAt: string;
+      completedStepCount: number;
+      failedStepCount: number;
+      notRunStepCount: number;
+    };
+    expect(terminal.status).toBe("cancelled");
+    // An ISO instant, which is what `asInstant` promises and what a browser's
+    // own decoder requires as a non-empty string.
+    expect(terminal.cancelledAt).toMatch(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u,
+    );
+    expect(terminal.completedStepCount).toBe(1);
+    expect(terminal.failedStepCount).toBe(0);
+    expect(terminal.notRunStepCount).toBe(1);
   });
 });
 

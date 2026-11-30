@@ -540,3 +540,61 @@ describe("readInvestigationEvent — WORKSPACE_COMMAND", () => {
     }
   });
 });
+
+// --------------------------------------------------------------------------
+// Task 7.5.2 — a reader's Stop, as the third terminal event
+// --------------------------------------------------------------------------
+
+describe("readInvestigationEvent — INVESTIGATION_CANCELLED (Task 7.5.2)", () => {
+  const CANCELLED = {
+    type: "INVESTIGATION_CANCELLED",
+    seq: 9,
+    investigationId: "inv-1",
+    status: "cancelled",
+    cancelledAt: "2026-11-30T14:01:00.024Z",
+    completedStepCount: 2,
+    failedStepCount: 1,
+    notRunStepCount: 3,
+  };
+
+  it("decodes the whole frame, counts included", () => {
+    // **Added in the same change as the backend's serialiser case**, which is
+    // the lesson `INVESTIGATION_FAILED` above cost once already — and with one
+    // consequence of its own: this type IS terminal, so a bundle with no case
+    // for it would decode the one frame that ends the stream as `unsupported`,
+    // see no terminal event at all, and draw the dropped-connection sentence
+    // over a run the reader stopped on purpose.
+    expect(readInvestigationEvent(CANCELLED)).toStrictEqual({
+      kind: "event",
+      event: CANCELLED,
+    });
+  });
+
+  it("answers unreadable rather than throwing when a count is missing", () => {
+    const withoutCount: Record<string, unknown> = { ...CANCELLED };
+    delete withoutCount.notRunStepCount;
+    expect(readInvestigationEvent(withoutCount)).toMatchObject({
+      kind: "unreadable",
+    });
+  });
+
+  it("answers unreadable for a status literal it does not recognise", () => {
+    expect(
+      readInvestigationEvent({ ...CANCELLED, status: "stopped" }),
+    ).toMatchObject({ kind: "unreadable" });
+  });
+
+  it("answers unreadable for a missing instant", () => {
+    expect(
+      readInvestigationEvent({ ...CANCELLED, cancelledAt: "" }),
+    ).toMatchObject({ kind: "unreadable" });
+  });
+
+  it("never throws on anything in a count slot", () => {
+    for (const value of [undefined, null, "2", NaN, [], {}]) {
+      expect(() =>
+        readInvestigationEvent({ ...CANCELLED, completedStepCount: value }),
+      ).not.toThrow();
+    }
+  });
+});

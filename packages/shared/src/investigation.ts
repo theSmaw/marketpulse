@@ -456,8 +456,11 @@ export interface CompletedStep extends StepBase {
  * `tool-threw` is the only way a step can fail in a pipeline where
  * `ToolOutcome` has no thrown arm and every refusal is already a first-class
  * value. A second member is the day something other than a thrown tool ends a
- * step — a cancellation is NOT one of them (that is `CancelledStep`, its own
- * member of {@link Step} with its own status).
+ * step — a cancellation is NOT one of them ~~(that is `CancelledStep`, its own
+ * member of {@link Step} with its own status)~~. **Corrected 2026-11-30 (Task
+ * 7.5.2): a cancellation ends no step at all.** It halts the loop *between*
+ * steps, so a never-started step stays {@link QueuedStep} and
+ * {@link CancelledStep} has no producer — see that type's own docblock.
  */
 export const STEP_FAILURE_REASONS = ["tool-threw"] as const;
 
@@ -479,6 +482,23 @@ export interface FailedStep extends StepBase {
   readonly reason: StepFailureReason;
 }
 
+/**
+ * **It has no producer, and that is a decision with a reversal trigger** (Task
+ * 7.5.2, which is the task that gave `cancel()` a body and did NOT mint one of
+ * these).
+ *
+ * A reader's `Stop` halts the orchestrator **between** steps: a step already
+ * running finishes or fails on its own (Story 7.5's AC 1 forbids interrupting
+ * one mid-call), and a step that never started stays {@link QueuedStep}. This
+ * member requires both `startedAt` and `completedAt`, so a never-started step
+ * is **structurally untypeable** as cancelled under
+ * `exactOptionalPropertyTypes` — the type system telling the truth rather than
+ * a gap to route around. There is no `STEP_CANCELLED` wire event either, for
+ * the same reason: nothing for one to describe.
+ *
+ * **Reversal trigger, as a condition**: the first tool whose own call can be
+ * meaningfully aborted mid-flight. Today none can be.
+ */
 export interface CancelledStep extends StepBase {
   readonly status: "cancelled";
   readonly startedAt: Date;
@@ -572,7 +592,19 @@ export interface Investigation {
  * needed the identical §33 amendment anyway. §33 carries that amendment,
  * dated. It is deliberately **not** a member of
  * {@link TERMINAL_EVENT_TYPES}: a failed step does not end a run, which is the
- * whole of AC 3. */
+ * whole of AC 3.
+ *
+ * **Amended 2026-11-30 (Task 7.5.2): there are TWELVE names, and the twelfth is
+ * the second one this product minted rather than took from `PRODUCT_SPEC.md`
+ * §33's own list.** `INVESTIGATION_CANCELLED` is a reader's `Stop` press
+ * reaching the wire — the terminal event of a run the orchestrator stopped
+ * before its next queued step started. Unlike `STEP_FAILED` it **is** a member
+ * of {@link TERMINAL_EVENT_TYPES}, and that is not a detail: `streamEvents`
+ * returns only on a terminal event, so a cancelled run with no terminal event
+ * of its own leaves the SSE response open for ever, the store never evicts the
+ * entry and `POST /investigations`' second-press idempotency hands the dead run
+ * back — the exact stuck state Task 7.2.1 closed once already for a thrown
+ * tool. */
 export const INVESTIGATION_EVENT_TYPES = [
   "INVESTIGATION_STARTED",
   "STEP_STARTED",
@@ -585,6 +617,7 @@ export const INVESTIGATION_EVENT_TYPES = [
   "STEP_FAILED",
   "INVESTIGATION_COMPLETED",
   "INVESTIGATION_FAILED",
+  "INVESTIGATION_CANCELLED",
 ] as const;
 
 export type InvestigationEventType = (typeof INVESTIGATION_EVENT_TYPES)[number];
@@ -602,10 +635,21 @@ export type InvestigationEventType = (typeof INVESTIGATION_EVENT_TYPES)[number];
  * run, and the per-step degradation around it. This is the terminal event
  * alone, so a thrown tool cannot leave an investigation `running` for
  * ever (which, through `POST /investigations`' second-press idempotency,
- * permanently disables `Investigate` for that symbol until a restart). */
+ * permanently disables `Investigate` for that symbol until a restart).
+ *
+ * **Amended 2026-11-30 (Task 7.5.2): `INVESTIGATION_CANCELLED` is the third
+ * member**, for the identical structural reason the second one was added, one
+ * story later and for a different producer. A `Stop` press that halted the loop
+ * has to end the stream, or the response stays open, the entry is never
+ * evicted, and the second press hands back a run that will never emit anything
+ * again. Every consumer of this list follows with no change of its own:
+ * `streamEvents`' two `return`s, the SSE route's `break`, and
+ * `highlightOutlivesChannelEnd` in the browser, which reads
+ * {@link isTerminalEventType} rather than a hand-maintained list of names. */
 export const TERMINAL_EVENT_TYPES = [
   "INVESTIGATION_COMPLETED",
   "INVESTIGATION_FAILED",
+  "INVESTIGATION_CANCELLED",
 ] as const;
 
 export const isTerminalEventType = (type: InvestigationEventType): boolean =>
@@ -625,11 +669,12 @@ interface InvestigationEventBase {
  * is each one's own story's to add, as a new member of this union.
  *
  * **Amended 2026-11-18 (Task 7.2.1), again 2026-11-23 (Task 7.3.1) and again
- * 2026-11-25 (Task 7.4.1) and again 2026-11-30 (Task 7.5.1): this union has
- * TEN members.**
+ * 2026-11-25 (Task 7.4.1) and twice again 2026-11-30 (Tasks 7.5.1 and 7.5.2):
+ * this union has ELEVEN members.**
  * `INVESTIGATION_FAILED` became the seventh, `FINDING_CREATED` the eighth,
- * `WORKSPACE_COMMAND` the ninth and `STEP_FAILED` the tenth — the last of
- * those being a name this product minted rather than one §33 already listed;
+ * `WORKSPACE_COMMAND` the ninth, `STEP_FAILED` the tenth and
+ * `INVESTIGATION_CANCELLED` the eleventh — the last two being names this
+ * product minted rather than ones §33 already listed;
  * the one name still carrying no payload
  * (`EVIDENCE_ADDED`) has its condition stated at
  * {@link INVESTIGATION_EVENT_TYPES}. The count is corrected rather than the
@@ -785,6 +830,44 @@ export type InvestigationEvent =
       readonly status: "failed";
       readonly failedAt: Date;
       readonly stepCount: number;
+    })
+  /**
+   * **Added 2026-11-30 (Task 7.5.2).** The terminal event of a run a reader
+   * stopped — `AgentProvider.cancel()`'s own effect reaching the wire, and the
+   * first event in this epic whose producer is a human press rather than the
+   * pipeline's own progress.
+   *
+   * **Three counts rather than `INVESTIGATION_COMPLETED`'s one `stepCount`,
+   * and that is the whole payload decision.** A cancelled run's steps fall
+   * into three sets a reader is told apart at a glance (Story 7.5's AC 8):
+   * the ones that completed, the ones that failed, and the ones that **never
+   * ran** — which stay `QueuedStep` rather than becoming a `CancelledStep`,
+   * because that member requires both `startedAt` and `completedAt` and a step
+   * that never started has neither. A browser can derive all three from the
+   * rows it already holds, which is exactly why they travel: `CLAUDE.md`'s own
+   * rule that *a pass-through proves fidelity, never correctness* — with the
+   * counts on the wire there is a server-side answer to check the local
+   * derivation against rather than a surface grading its own homework.
+   *
+   * The three always sum to the run's own step count, because the cancel check
+   * sits at the top of a loop iteration: no step is `running` at the instant
+   * this is emitted.
+   *
+   * **No `STEP_CANCELLED` event and no step-level cancellation anywhere**,
+   * deliberately — a step already running is allowed to finish or fail on its
+   * own (AC 1), so there is nothing for such an event to describe. Reversal
+   * trigger, as a condition: *the first tool whose own call can be meaningfully
+   * aborted mid-flight*.
+   */
+  | (InvestigationEventBase & {
+      readonly type: "INVESTIGATION_CANCELLED";
+      readonly status: "cancelled";
+      readonly cancelledAt: Date;
+      readonly completedStepCount: number;
+      readonly failedStepCount: number;
+      /** Steps still `queued` when the loop stopped — never started, never
+       * rewritten, and the one count a reader cannot get from a duration. */
+      readonly notRunStepCount: number;
     });
 
 // -------------------------------------------------------------- wire shape
@@ -1029,6 +1112,21 @@ const investigationFailedFields: WireFields<
   stepCount: asIs,
 };
 
+/** `INVESTIGATION_CANCELLED`'s own map (Task 7.5.2) — one instant and three
+ * counts, so only `cancelledAt` needs projecting. */
+const investigationCancelledFields: WireFields<
+  Extract<InvestigationEvent, { type: "INVESTIGATION_CANCELLED" }>
+> = {
+  type: asIs,
+  seq: asIs,
+  investigationId: asIs,
+  status: asIs,
+  cancelledAt: asInstant,
+  completedStepCount: asIs,
+  failedStepCount: asIs,
+  notRunStepCount: asIs,
+};
+
 /**
  * One `InvestigationEvent`'s own wire projection — switches on `type` to the
  * matching member's own map, exactly `toWireStep`'s own shape. The SSE
@@ -1059,13 +1157,16 @@ export const toWireInvestigationEvent = (
       return toWire(investigationCompletedFields, event);
     case "INVESTIGATION_FAILED":
       return toWire(investigationFailedFields, event);
+    case "INVESTIGATION_CANCELLED":
+      return toWire(investigationCancelledFields, event);
     default: {
-      // Exhaustive over the ten members this product emits —
+      // Exhaustive over the eleven members this product emits —
       // `INVESTIGATION_FAILED` became the seventh on 2026-11-18 (Task
       // 7.2.1), `FINDING_CREATED` the eighth on 2026-11-23 (Task 7.3.1),
-      // `WORKSPACE_COMMAND` the ninth on 2026-11-25 (Task 7.4.1) and
-      // `STEP_FAILED` the tenth on 2026-11-30 (Task 7.5.1). The
-      // eleventh (`EVIDENCE_ADDED`, whose condition is Epic 8's workspace)
+      // `WORKSPACE_COMMAND` the ninth on 2026-11-25 (Task 7.4.1),
+      // `STEP_FAILED` the tenth and `INVESTIGATION_CANCELLED` the eleventh on
+      // 2026-11-30 (Tasks 7.5.1 and 7.5.2). The
+      // twelfth (`EVIDENCE_ADDED`, whose condition is Epic 8's workspace)
       // fails the build here the day its own story gives it a payload,
       // naming the member rather than leaving it silently unserialisable.
       const unhandled: never = event;

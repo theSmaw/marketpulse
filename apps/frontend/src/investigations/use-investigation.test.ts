@@ -199,7 +199,7 @@ describe("useInvestigation", () => {
     });
 
     await waitFor(() => {
-      expect(result.current.checklist?.terminal).toBe(true);
+      expect(result.current.checklist?.runState).toBe("completed");
     });
 
     expect(result.current.checklist?.steps[0]).toMatchObject({
@@ -276,7 +276,7 @@ describe("useInvestigation", () => {
     });
 
     await waitFor(() => {
-      expect(result.current.checklist?.terminal).toBe(true);
+      expect(result.current.checklist?.runState).toBe("completed");
     });
 
     expect(result.current.checklist?.steps[0]).toMatchObject({
@@ -329,7 +329,7 @@ describe("useInvestigation", () => {
     });
 
     await waitFor(() => {
-      expect(result.current.checklist?.terminal).toBe(true);
+      expect(result.current.checklist?.runState).toBe("completed");
     });
     // The live region's SECOND utterance — Done-when 6's other half: this
     // run spoke "running" above and the terminal summary here, twice in
@@ -394,7 +394,7 @@ describe("useInvestigation", () => {
       stream.end();
     });
     await waitFor(() => {
-      expect(result.current.checklist?.terminal).toBe(true);
+      expect(result.current.checklist?.runState).toBe("completed");
     });
 
     act(() => {
@@ -441,7 +441,7 @@ describe("useInvestigation", () => {
       firstStream.end();
     });
     await waitFor(() => {
-      expect(result.current.checklist?.terminal).toBe(true);
+      expect(result.current.checklist?.runState).toBe("completed");
     });
 
     act(() => {
@@ -667,7 +667,7 @@ describe("useInvestigation", () => {
     });
 
     await waitFor(() => {
-      expect(result.current.checklist?.terminal).toBe(true);
+      expect(result.current.checklist?.runState).toBe("completed");
     });
 
     expect(result.current.highlight).toBeUndefined();
@@ -801,10 +801,290 @@ describe("useInvestigation", () => {
     });
 
     await waitFor(() => {
-      expect(result.current.checklist?.terminal).toBe(true);
+      expect(result.current.checklist?.runState).toBe("completed");
     });
 
     expect(result.current.highlight?.kind).toBe("commanded");
     expect(commanded(result.current.highlight)?.subject).toBe("NVDA");
+  });
+});
+
+// --------------------------------------------------------------------------
+// Task 7.5.2 — the one control, and what Stop actually does
+// --------------------------------------------------------------------------
+
+const INVESTIGATION_CANCELLED = {
+  type: "INVESTIGATION_CANCELLED",
+  seq: 5,
+  investigationId: "inv-1",
+  status: "cancelled",
+  cancelledAt: "2026-11-30T14:00:00.024Z",
+  completedStepCount: 1,
+  failedStepCount: 0,
+  notRunStepCount: 5,
+};
+
+describe("useInvestigation — Stop (Task 7.5.2)", () => {
+  /** The POST, the cancel POST and the stream, told apart by URL — the one
+   * place in this suite where three endpoints are answered in one render,
+   * which is `stub-fetch.ts`'s own stated reversal trigger not yet firing
+   * (one `switch` on a URL, not a handler set). */
+  function stubThreeWay(stream: Response): ReturnType<typeof stubFetch> {
+    return stubFetch((call) => {
+      if (call.url.endsWith("/cancel")) return jsonResponse(202, STARTED);
+      if (call.url.endsWith("/investigations"))
+        return jsonResponse(201, STARTED);
+      return Promise.resolve(stream);
+    });
+  }
+
+  it("reads `investigate` before a press and `stop` while a run is in flight", async () => {
+    const stream = controllableSseStream();
+    stubThreeWay(stream.response);
+
+    const { result } = renderHook(() => useInvestigation("NVDA"));
+    expect(result.current.control).toBe("investigate");
+
+    act(() => {
+      result.current.start();
+    });
+    // In flight from this browser's own point of view in the SAME commit as
+    // the press — the client-optimistic checklist is `running`, so the
+    // control is `Stop` before any response has arrived. A control that
+    // waited for the POST would read `Investigate` over six queued rows.
+    expect(result.current.control).toBe("stop");
+
+    await waitFor(() => {
+      expect(result.current.checklist?.investigationId).toBe("inv-1");
+    });
+    expect(result.current.control).toBe("stop");
+  });
+
+  it("POSTs to the run's own cancel route and reads `stopping` until its terminal event", async () => {
+    const stream = controllableSseStream();
+    const fetched = stubThreeWay(stream.response);
+
+    const { result } = renderHook(() => useInvestigation("NVDA"));
+    act(() => {
+      result.current.start();
+    });
+    await waitFor(() => {
+      expect(result.current.checklist?.investigationId).toBe("inv-1");
+    });
+
+    act(() => {
+      stream.push(INVESTIGATION_STARTED);
+      stream.push(STEP_STARTED);
+    });
+
+    act(() => {
+      result.current.stop();
+    });
+
+    // `Stopping…` from the press itself, because that is what the reader did
+    // — never from the request's own answer, which is a different fact.
+    expect(result.current.control).toBe("stopping");
+    await waitFor(() => {
+      expect(
+        fetched.calls.some((call) => call.url.endsWith("/inv-1/cancel")),
+      ).toBe(true);
+    });
+
+    // **It does NOT abort this browser's stream.** A reader stopping an
+    // investigation and a reader walking away from one are different facts,
+    // and the stream is how the press gets its answer.
+    act(() => {
+      stream.push(stepCompleted(6));
+      stream.push(INVESTIGATION_CANCELLED);
+      stream.end();
+    });
+
+    await waitFor(() => {
+      expect(result.current.checklist?.runState).toBe("cancelled");
+    });
+    // Back to `Investigate`, on the same element, with no reload.
+    expect(result.current.control).toBe("investigate");
+    // And never the dropped-connection sentence, which is what a missing
+    // decoder case or a non-terminal event would have produced here.
+    expect(result.current.checklist?.connectionLost).toBe(false);
+    expect(result.current.announcement).not.toBe(CONNECTION_LOST_SENTENCE);
+  });
+
+  it("is a no-op before the run's own id has arrived, rather than claiming to have stopped something", () => {
+    // The window is the `POST /investigations` round trip. Entering
+    // `stopping` for a press that cannot reach a server would be the control
+    // saying it had done something it had not.
+    const stream = controllableSseStream();
+    const fetched = stubFetch((call) => {
+      if (call.url.endsWith("/cancel")) return jsonResponse(202, STARTED);
+      if (call.url.endsWith("/investigations"))
+        return new Promise(() => undefined);
+      return Promise.resolve(stream.response);
+    });
+
+    const { result } = renderHook(() => useInvestigation("NVDA"));
+    act(() => {
+      result.current.start();
+    });
+    expect(result.current.checklist?.investigationId).toBeUndefined();
+
+    act(() => {
+      result.current.stop();
+    });
+
+    expect(result.current.control).toBe("stop");
+    expect(fetched.calls.some((call) => call.url.endsWith("/cancel"))).toBe(
+      false,
+    );
+  });
+
+  it("is a no-op once the run has settled, and the control is already `investigate` there", async () => {
+    const stream = controllableSseStream();
+    const fetched = stubThreeWay(stream.response);
+
+    const { result } = renderHook(() => useInvestigation("NVDA"));
+    act(() => {
+      result.current.start();
+    });
+    await waitFor(() => {
+      expect(result.current.checklist?.investigationId).toBe("inv-1");
+    });
+    act(() => {
+      stream.push(INVESTIGATION_STARTED);
+      stream.push(STEP_STARTED);
+      stream.push(stepCompleted(4));
+      stream.push(INVESTIGATION_COMPLETED);
+      stream.end();
+    });
+    await waitFor(() => {
+      expect(result.current.checklist?.runState).toBe("completed");
+    });
+
+    const before = fetched.calls.length;
+    act(() => {
+      result.current.stop();
+    });
+
+    expect(result.current.control).toBe("investigate");
+    expect(fetched.calls).toHaveLength(before);
+  });
+
+  it("a second press after a cancellation starts a REAL new run, and the control cycles from `stopping` back to `stop`", async () => {
+    const first = controllableSseStream();
+    const second = controllableSseStream();
+    let streams = 0;
+    const fetched = stubFetch((call) => {
+      if (call.url.endsWith("/cancel")) return jsonResponse(202, STARTED);
+      if (call.url.endsWith("/investigations"))
+        return jsonResponse(201, STARTED);
+      streams += 1;
+      return Promise.resolve(streams === 1 ? first.response : second.response);
+    });
+
+    const { result } = renderHook(() => useInvestigation("NVDA"));
+    act(() => {
+      result.current.start();
+    });
+    await waitFor(() => {
+      expect(result.current.checklist?.investigationId).toBe("inv-1");
+    });
+    act(() => {
+      first.push(INVESTIGATION_STARTED);
+      first.push(STEP_STARTED);
+    });
+    act(() => {
+      result.current.stop();
+    });
+    expect(result.current.control).toBe("stopping");
+    act(() => {
+      first.push(INVESTIGATION_CANCELLED);
+      first.end();
+    });
+    await waitFor(() => {
+      expect(result.current.checklist?.runState).toBe("cancelled");
+    });
+
+    const postsBefore = fetched.calls.filter((call) =>
+      call.url.endsWith("/investigations"),
+    ).length;
+
+    act(() => {
+      result.current.start();
+    });
+
+    // **`stop`, never a sticky `stopping`** — the flag is reset by every
+    // fresh press, so a second run does not inherit the first's dying state.
+    expect(result.current.control).toBe("stop");
+    expect(result.current.checklist?.runState).toBe("running");
+    await waitFor(() => {
+      expect(
+        fetched.calls.filter((call) => call.url.endsWith("/investigations"))
+          .length,
+      ).toBe(postsBefore + 1);
+    });
+  });
+
+  it("KEEPS the highlight when the run was CANCELLED — AC 6, through the real hook", async () => {
+    // `workspace-highlight.test.ts` holds the rule over every member of
+    // `TERMINAL_EVENT_TYPES`; this is the rule actually reaching the value a
+    // route carries to `/`, with a cancellation as the stream's last word.
+    const stream = controllableSseStream();
+    stubThreeWay(stream.response);
+
+    const { result } = renderHook(() => useInvestigation("NVDA"));
+    act(() => {
+      result.current.start();
+    });
+    await waitFor(() => {
+      expect(result.current.checklist?.investigationId).toBe("inv-1");
+    });
+
+    act(() => {
+      stream.push(INVESTIGATION_STARTED);
+      stream.push(STEP_STARTED);
+      stream.push(workspaceCommand(PERMITTED));
+      stream.push(stepCompleted(4));
+    });
+    act(() => {
+      result.current.stop();
+    });
+    act(() => {
+      stream.push(INVESTIGATION_CANCELLED);
+      stream.end();
+    });
+
+    await waitFor(() => {
+      expect(result.current.checklist?.runState).toBe("cancelled");
+    });
+
+    expect(result.current.highlight?.kind).toBe("commanded");
+    expect(commanded(result.current.highlight)?.subject).toBe("NVDA");
+  });
+
+  it("offers `investigate` rather than `stop` once the stream has died with no terminal event", async () => {
+    // The one state in this cycle with no way out if it were `stop`: nothing
+    // can report on the run, so a reader must be able to press `Investigate`
+    // again rather than being offered a stop for a run already unaccounted
+    // for.
+    const stream = controllableSseStream();
+    stubThreeWay(stream.response);
+
+    const { result } = renderHook(() => useInvestigation("NVDA"));
+    act(() => {
+      result.current.start();
+    });
+    await waitFor(() => {
+      expect(result.current.checklist?.investigationId).toBe("inv-1");
+    });
+    act(() => {
+      stream.push(INVESTIGATION_STARTED);
+      stream.push(STEP_STARTED);
+      stream.end();
+    });
+
+    await waitFor(() => {
+      expect(result.current.checklist?.connectionLost).toBe(true);
+    });
+    expect(result.current.control).toBe("investigate");
   });
 });

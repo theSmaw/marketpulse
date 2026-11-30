@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { WireInvestigationEvent } from "./investigation-event.js";
 import {
   applyInvestigationEvent,
+  CHECKLIST_RUN_STATES,
   INVESTIGATION_STEP_COUNT,
+  isTerminalRun,
   optimisticChecklist,
   resetForNewRun,
   withConnectionLost,
@@ -40,7 +42,7 @@ describe("optimisticChecklist", () => {
         stale: false,
       });
     }
-    expect(state.terminal).toBe(false);
+    expect(state.runState).toBe("running");
     expect(state.connectionLost).toBe(false);
   });
 });
@@ -206,7 +208,7 @@ describe("applyInvestigationEvent", () => {
     });
   });
 
-  it("INVESTIGATION_COMPLETED sets terminal, nothing else", () => {
+  it("INVESTIGATION_COMPLETED sets runState to completed, nothing else", () => {
     const state = applyInvestigationEvent(optimisticChecklist("NVDA"), {
       type: "INVESTIGATION_COMPLETED",
       seq: 6,
@@ -216,7 +218,7 @@ describe("applyInvestigationEvent", () => {
       stepCount: 1,
     });
 
-    expect(state.terminal).toBe(true);
+    expect(state.runState).toBe("completed");
     expect(state.connectionLost).toBe(false);
   });
 });
@@ -251,10 +253,11 @@ describe("withConnectionLost", () => {
 
   it("is a no-op once the run has FAILED, which is the whole of the B2 repair", () => {
     // Before Task 7.3.1 `INVESTIGATION_FAILED` had no decoder case at all, so
-    // it never reached this reducer, `terminal` stayed `false`, the stream
+    // it never reached this reducer, the run stayed `running`, the stream
     // ended, and this function drew the dropped-connection sentence over a
-    // run that had actually failed. The repair is `terminal: true` and
-    // nothing else — the sentence a reader is owed is Story 7.5's.
+    // run that had actually failed. The repair was one terminal write and
+    // nothing else — `runState: "failed"` since Task 7.5.2, `terminal: true`
+    // when it shipped — the sentence a reader is owed being Story 7.5's.
     const failed = applyInvestigationEvent(optimisticChecklist("NVDA"), {
       type: "INVESTIGATION_FAILED",
       seq: 7,
@@ -264,7 +267,7 @@ describe("withConnectionLost", () => {
       stepCount: 0,
     });
 
-    expect(failed.terminal).toBe(true);
+    expect(failed.runState).toBe("failed");
     expect(withConnectionLost(failed)).toStrictEqual(failed);
     expect(failed.connectionLost).toBe(false);
   });
@@ -447,7 +450,7 @@ describe("resetForNewRun (Task 7.3.3, AC 11)", () => {
 
     expect(after.symbol).toBe("NVDA");
     expect(after.investigationId).toBeUndefined();
-    expect(after.terminal).toBe(false);
+    expect(after.runState).toBe("running");
     expect(after.connectionLost).toBe(false);
     expect(after.steps).toHaveLength(INVESTIGATION_STEP_COUNT);
   });
@@ -642,7 +645,7 @@ describe("TOOL_CALL_COMPLETED's inapplicable sentence (Task 7.3.5, closing AC 3'
           stale: true,
         },
       ],
-      terminal: false,
+      runState: "running",
       connectionLost: false,
     };
 
@@ -750,7 +753,7 @@ describe("applyInvestigationEvent — STEP_FAILED", () => {
       reason: "tool-threw",
     });
 
-    expect(failed.terminal).toBe(false);
+    expect(failed.runState).toBe("running");
     expect(failed.connectionLost).toBe(false);
 
     const completed = applyInvestigationEvent(failed, {
@@ -761,7 +764,7 @@ describe("applyInvestigationEvent — STEP_FAILED", () => {
       completedAt: "2026-11-30T14:00:00.100Z",
       stepCount: 6,
     });
-    expect(completed.terminal).toBe(true);
+    expect(completed.runState).toBe("completed");
   });
 
   it("drops a second press's carried-forward claim rather than leaving it looking current", () => {
@@ -785,7 +788,7 @@ describe("applyInvestigationEvent — STEP_FAILED", () => {
           stale: true,
         },
       ],
-      terminal: false,
+      runState: "running",
       connectionLost: false,
     };
 
@@ -813,5 +816,171 @@ describe("applyInvestigationEvent — STEP_FAILED", () => {
       confidence: undefined,
       stale: false,
     });
+  });
+});
+
+// --------------------------------------------------------------------------
+// Task 7.5.2 — a reader's Stop
+// --------------------------------------------------------------------------
+
+describe("the run-level state, widened from a boolean (Task 7.5.2)", () => {
+  it("is four arms, and `running` is where every checklist starts", () => {
+    expect(CHECKLIST_RUN_STATES).toStrictEqual([
+      "running",
+      "completed",
+      "cancelled",
+      "failed",
+    ]);
+    expect(optimisticChecklist("NVDA").runState).toBe("running");
+    expect(isTerminalRun(optimisticChecklist("NVDA"))).toBe(false);
+  });
+
+  it("answers `isTerminalRun` for every arm but `running`", () => {
+    // The exact question the boolean `terminal` field used to be, kept as a
+    // derivation so its two readers are not rewritten into a list of names
+    // that would need widening with every new terminal arm.
+    for (const runState of CHECKLIST_RUN_STATES) {
+      expect(isTerminalRun({ ...optimisticChecklist("NVDA"), runState })).toBe(
+        runState !== "running",
+      );
+    }
+  });
+});
+
+describe("applyInvestigationEvent — INVESTIGATION_CANCELLED (Task 7.5.2)", () => {
+  /** A run with one completed row, one failed row and four never started —
+   * the exact shape a `Stop` press on the real six-step pipeline leaves. */
+  function partlyRun(): ChecklistState {
+    let state = optimisticChecklist("NVDA");
+    for (const [index, stepId] of ["step-1", "step-2"].entries()) {
+      state = applyInvestigationEvent(state, {
+        type: "STEP_STARTED",
+        seq: 2 + index,
+        investigationId: "inv-1",
+        stepId,
+        description: `Step ${String(index + 1)}`,
+        tool: "get_security_snapshot",
+        startedAt: "2026-11-30T14:00:00.000Z",
+      });
+    }
+    state = applyInvestigationEvent(state, {
+      type: "FINDING_CREATED",
+      seq: 4,
+      investigationId: "inv-1",
+      finding: {
+        stepId: "step-1",
+        claim: "Traded at 184.52 on 12,480 shares in the latest bar",
+        confidence: "SUPPORTED",
+      },
+    });
+    state = applyInvestigationEvent(state, {
+      type: "STEP_COMPLETED",
+      seq: 5,
+      investigationId: "inv-1",
+      stepId: "step-1",
+      status: "completed",
+      durationMs: 7,
+    });
+    return applyInvestigationEvent(state, {
+      type: "STEP_FAILED",
+      seq: 6,
+      investigationId: "inv-1",
+      stepId: "step-2",
+      durationMs: 3,
+      reason: "tool-threw",
+    });
+  }
+
+  const cancelled = (counts: {
+    completedStepCount: number;
+    failedStepCount: number;
+    notRunStepCount: number;
+  }): WireInvestigationEvent => ({
+    type: "INVESTIGATION_CANCELLED",
+    seq: 7,
+    investigationId: "inv-1",
+    status: "cancelled",
+    cancelledAt: "2026-11-30T14:00:00.024Z",
+    ...counts,
+  });
+
+  it("sets runState to `cancelled` and touches nothing else — AC 6 in as many words", () => {
+    const before = partlyRun();
+    const after = applyInvestigationEvent(
+      before,
+      cancelled({
+        completedStepCount: 1,
+        failedStepCount: 1,
+        notRunStepCount: 4,
+      }),
+    );
+
+    expect(after.runState).toBe("cancelled");
+    expect(isTerminalRun(after)).toBe(true);
+    expect(after.connectionLost).toBe(false);
+    // **Nothing already drawn disappears or is marked invalid.** The completed
+    // row keeps its claim and its duration, the failed row keeps its status,
+    // and the four that never started stay `queued` — never a fifth row state.
+    expect(after.steps).toStrictEqual(before.steps);
+  });
+
+  it("agrees with the server's own three counts, which is the point of their travelling at all", () => {
+    // **A pass-through proves fidelity, never correctness.** The browser can
+    // derive all three of these from the rows it holds; the counts are on the
+    // wire so that derivation has a server-side answer to check against
+    // rather than grading its own homework. This test is that check.
+    const event = cancelled({
+      completedStepCount: 1,
+      failedStepCount: 1,
+      notRunStepCount: 4,
+    });
+    const after = applyInvestigationEvent(partlyRun(), event);
+    if (event.type !== "INVESTIGATION_CANCELLED") {
+      throw new Error("test setup");
+    }
+
+    const count = (status: string) =>
+      after.steps.filter((step) => step.status === status).length;
+
+    expect(count("completed")).toBe(event.completedStepCount);
+    expect(count("failed")).toBe(event.failedStepCount);
+    expect(count("queued")).toBe(event.notRunStepCount);
+    expect(count("running")).toBe(0);
+    expect(
+      event.completedStepCount + event.failedStepCount + event.notRunStepCount,
+    ).toBe(after.steps.length);
+  });
+
+  it("stops `withConnectionLost` drawing the dropped-stream sentence over a run the reader stopped", () => {
+    // The same guarantee `INVESTIGATION_FAILED`'s own arm buys, reached by a
+    // different producer: the stream ends right after this event (it is
+    // terminal), so without the arm the next thing the hook does is report a
+    // lost connection for a run that stopped exactly as asked.
+    const after = applyInvestigationEvent(
+      partlyRun(),
+      cancelled({
+        completedStepCount: 1,
+        failedStepCount: 1,
+        notRunStepCount: 4,
+      }),
+    );
+
+    expect(withConnectionLost(after)).toStrictEqual(after);
+    expect(after.connectionLost).toBe(false);
+  });
+
+  it("is cleared by a second press, so a new run never starts out cancelled", () => {
+    const after = applyInvestigationEvent(
+      partlyRun(),
+      cancelled({
+        completedStepCount: 1,
+        failedStepCount: 1,
+        notRunStepCount: 4,
+      }),
+    );
+
+    const again = resetForNewRun(after);
+    expect(again.runState).toBe("running");
+    expect(again.connectionLost).toBe(false);
   });
 });

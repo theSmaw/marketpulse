@@ -119,3 +119,64 @@ describe("the investigation store", () => {
     expect(seen).toStrictEqual([event]);
   });
 });
+
+describe("the cancel-request flag (Task 7.5.2)", () => {
+  it("is false until asked for, true after, and idempotent across two asks", () => {
+    const store = createInvestigationStore();
+    const investigation = investigationAt("inv-1", "running");
+    store.create(investigation);
+
+    expect(store.isCancelRequested(investigation.id)).toBe(false);
+
+    store.requestCancel(investigation.id);
+    expect(store.isCancelRequested(investigation.id)).toBe(true);
+
+    // Two presses, one effect — a set insert, so the second changes nothing
+    // and throws nothing.
+    store.requestCancel(investigation.id);
+    expect(store.isCancelRequested(investigation.id)).toBe(true);
+  });
+
+  it("does not record a request for an id this store does not hold", () => {
+    // An unbounded set fed by an unauthenticated route would be a leak with
+    // no cap, and a flag for an id nothing holds has no reader.
+    const store = createInvestigationStore();
+    const absent = toInvestigationId("inv-never-created");
+
+    expect(() => {
+      store.requestCancel(absent);
+    }).not.toThrow();
+    expect(store.isCancelRequested(absent)).toBe(false);
+  });
+
+  it("leaves the investigation's own status untouched — a REQUEST is not a STATE", () => {
+    const store = createInvestigationStore();
+    const investigation = investigationAt("inv-1", "running");
+    store.create(investigation);
+
+    store.requestCancel(investigation.id);
+
+    // The orchestrator's loop is what writes `cancelled`; until it reads the
+    // flag this run is still `running`, which is exactly why `POST
+    // /investigations`' idempotency clause has to read the flag rather than
+    // the status.
+    expect(store.get(investigation.id)?.status).toBe("running");
+  });
+
+  it("is cleared by the same eviction that reclaims the log and the emitter", () => {
+    // The whole reason the flag lives here rather than in a closure-local
+    // `Set` inside the provider: eviction at the cap would never reach one
+    // there, so it would outlive its investigation for the life of the
+    // process.
+    const store = createInvestigationStore(1);
+    const first = investigationAt("inv-0", "completed");
+    store.create(first);
+    store.requestCancel(first.id);
+    expect(store.isCancelRequested(first.id)).toBe(true);
+
+    store.create(investigationAt("inv-1", "running"));
+
+    expect(store.get(first.id)).toBeUndefined();
+    expect(store.isCancelRequested(first.id)).toBe(false);
+  });
+});

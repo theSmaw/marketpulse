@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   applyInvestigationEvent,
+  isTerminalRun,
   optimisticChecklist,
   resetForNewRun,
   withConnectionLost,
@@ -22,6 +23,7 @@ import {
   type ChecklistStepView,
 } from "./investigation-checklist-state.js";
 import {
+  cancelInvestigation,
   startInvestigation,
   streamInvestigationEvents,
 } from "./investigation-stream.js";
@@ -115,7 +117,7 @@ function liveRegionText(
   if (checklist === undefined) return "";
   if (checklist.connectionLost) return CONNECTION_LOST_SENTENCE;
 
-  if (checklist.terminal) {
+  if (isTerminalRun(checklist)) {
     return confidenceCountSummary(checklist.steps);
   }
   const runningStep = checklist.steps.find((step) => step.status === "running");
@@ -129,6 +131,32 @@ interface InvestigationRecord {
   readonly symbol: string;
   readonly checklist: ChecklistState;
 }
+
+/**
+ * **What the ONE control above the checklist currently is** (Task 7.5.2) —
+ * three states on one element, never a second button beside it.
+ *
+ * `investigate` → `stop` → `stopping` → `investigate`. The cycle is a single
+ * control for two reasons Story 7.5's AC 7 names between them: a control that
+ * unmounts while focused drops a keyboard reader to `<body>` (`Region`'s known
+ * gap, Story 6.4), and this region's 390px tab-stop budget is already tight
+ * enough that Task 7.1.4 had to move the button into `Panel`'s `meta` slot to
+ * fit it at all.
+ *
+ * **`stopping` is `aria-disabled`, never natively `disabled`.** A natively
+ * disabled control is not focusable, so it drops focus mid-press and anything
+ * `aria-describedby` hangs off it becomes unreachable — this product's own
+ * documented, once-shipped defect, which is why `TextField` renders
+ * `aria-disabled` plus `readOnly` product-wide. The handler is a no-op rather
+ * than absent, so the element stays one tab stop with one role throughout.
+ */
+export const INVESTIGATION_CONTROLS = [
+  "investigate",
+  "stop",
+  "stopping",
+] as const;
+
+export type InvestigationControl = (typeof INVESTIGATION_CONTROLS)[number];
 
 export interface UseInvestigationResult {
   /** `undefined` whenever there is nothing to show for the CURRENT
@@ -198,6 +226,23 @@ export interface UseInvestigationResult {
    * showing for this symbol and has not reached a terminal state — the
    * client-side mirror of the backend's own idempotent `POST`. */
   readonly start: () => void;
+  /**
+   * **Asks the running investigation to stop** (Task 7.5.2) — a `POST` to the
+   * run's own cancel route, and nothing else. It does **not** abort this
+   * browser's stream: a reader stopping an investigation and a reader walking
+   * away from one are different facts, and the stream is how the `Stop` press
+   * gets its answer (the run's own `INVESTIGATION_CANCELLED`).
+   *
+   * A no-op when there is no run to stop, and — deliberately — when the run's
+   * own id has not arrived yet. That window is the `POST /investigations`
+   * round trip, which resolves before any step has finished; entering
+   * `stopping` for a press that cannot reach a server would be the control
+   * saying it had done something it had not.
+   */
+  readonly stop: () => void;
+  /** Which of the three the single control currently is — see
+   * {@link InvestigationControl}. */
+  readonly control: InvestigationControl;
 }
 
 export function useInvestigation(symbol: string): UseInvestigationResult {
@@ -208,6 +253,15 @@ export function useInvestigation(symbol: string): UseInvestigationResult {
   // `record` alone — whether 160 ms of `running` have elapsed. Reset to
   // `false` by every fresh `start()`.
   const [runningAnnounced, setRunningAnnounced] = useState(false);
+  /**
+   * **Has the reader pressed `Stop` for the run currently showing?** (Task
+   * 7.5.2) — the one piece of the control's state that is not derivable from
+   * the checklist, because *the request has been sent* is a fact about this
+   * browser and nothing on the wire reports it back. Reset to `false` by every
+   * fresh `start()`, so a second press's control starts at `Stop` rather than
+   * inheriting the previous run's `Stopping…`.
+   */
+  const [stopRequested, setStopRequested] = useState(false);
   /**
    * **The latest permitted command, held beside the checklist rather than in
    * it** (Task 7.4.2) — see {@link UseInvestigationResult.highlight}.
@@ -261,7 +315,7 @@ export function useInvestigation(symbol: string): UseInvestigationResult {
     if (checklist === undefined || runningAnnounced) {
       return undefined;
     }
-    if (checklist.connectionLost || checklist.terminal) {
+    if (checklist.connectionLost || isTerminalRun(checklist)) {
       return undefined;
     }
     // ANY step running, not `steps[0]` — the latch fires once per run and
@@ -466,7 +520,7 @@ export function useInvestigation(symbol: string): UseInvestigationResult {
     // press.
     if (
       record?.symbol === symbol &&
-      !record.checklist.terminal &&
+      !isTerminalRun(record.checklist) &&
       !record.checklist.connectionLost
     ) {
       return;
@@ -478,6 +532,7 @@ export function useInvestigation(symbol: string): UseInvestigationResult {
     runIdRef.current += 1;
     const runId = runIdRef.current;
     setRunningAnnounced(false);
+    setStopRequested(false);
 
     // The client-optimistic paint: a queued row, in this same commit,
     // before the `POST` below has even been sent. **A second press for the
@@ -498,11 +553,58 @@ export function useInvestigation(symbol: string): UseInvestigationResult {
     void runInvestigation(symbol, controller.signal, runId);
   }, [record, symbol, runInvestigation]);
 
+  const stop = useCallback(() => {
+    const investigationId = checklist?.investigationId;
+    // Nothing to stop: no run for this symbol, a run that has already
+    // settled, or a run whose own id has not come back yet. See the prop's
+    // docblock for why the third is a no-op rather than a deferred request.
+    if (
+      checklist === undefined ||
+      investigationId === undefined ||
+      isTerminalRun(checklist) ||
+      checklist.connectionLost
+    ) {
+      return;
+    }
+
+    setStopRequested(true);
+    // **Not awaited, and its answer is not what moves the control.** The run's
+    // own `INVESTIGATION_CANCELLED` is what tells this browser the stop took
+    // effect, arriving on the stream that is already open — so a second
+    // reader of the same fact here would be a second home for it. The
+    // `void` is the same shape `start()` uses for `runInvestigation`.
+    void cancelInvestigation(investigationId);
+  }, [checklist]);
+
+  /**
+   * **The control's own state, derived rather than held** — the three arms
+   * are a function of the checklist plus the one flag above, and a fourth
+   * piece of state saying which would be a second answer able to disagree.
+   *
+   * A run is *in flight* from this browser's point of view while it has not
+   * reached a terminal event and its stream has not died; `connectionLost` is
+   * read here for the same reason `start()`'s own guard reads it — a reader
+   * whose stream dropped must be able to press `Investigate` again, and
+   * offering them `Stop` for a run nothing can report on would be the one
+   * state in this cycle with no way out.
+   */
+  const inFlight =
+    checklist !== undefined &&
+    !isTerminalRun(checklist) &&
+    !checklist.connectionLost;
+  const control: InvestigationControl = !inFlight
+    ? "investigate"
+    : stopRequested
+      ? "stopping"
+      : "stop";
+
   return {
     checklist,
     announcement,
     pastCoverThreshold: runningAnnounced,
     highlight,
     start,
+    stop,
+    control,
   };
 }

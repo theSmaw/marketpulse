@@ -1042,3 +1042,139 @@ describe("the untracked-subject sentence (Task 7.4.4)", () => {
     expect(screen.queryByText(UNTRACKED_SENTENCE)).toBeNull();
   });
 });
+
+// **One control, three states, one element** — Task 7.5.2, Story 7.5's AC 7.
+//
+// What this level can see, and the only level that can: that the three labels
+// live on the SAME `<button>` rather than on three conditionally-mounted ones,
+// and that the transient state is `aria-disabled` rather than natively
+// `disabled`. The second is this product's own documented, once-shipped defect
+// — a natively disabled control is unfocusable, so it drops focus mid-press and
+// anything `aria-describedby` hangs off it becomes unreachable, which is why
+// `TextField` renders `aria-disabled` plus `readOnly` product-wide.
+describe("the Investigate / Stop control (Task 7.5.2)", () => {
+  const drawNvda = () =>
+    renderWithContext(
+      <Routes>
+        <Route
+          element={
+            <SecurityExplorer
+              marketFeed={MARKET_FEED}
+              liveFeed={NO_LIVE_FEED}
+            />
+          }
+          path={ROUTE_PATTERNS.security}
+        />
+      </Routes>,
+      { at: "/securities/NVDA" },
+    );
+
+  /** The one control, by its stable handle rather than by its accessible name
+   * — the name is the thing under test and changes in all three states. It
+   * throws rather than answering `null`, so a missing control names itself
+   * instead of failing later on a property read. */
+  function control(): HTMLButtonElement {
+    const found = document.querySelector<HTMLButtonElement>(
+      "[data-investigation-control]",
+    );
+    if (found === null) throw new Error("no investigation control on the page");
+    return found;
+  }
+
+  it("is `Investigate` before any press, and `Stop` on the SAME element once a run is in flight", () => {
+    // The POST never settles, so the run stays in flight for the whole test —
+    // the state a reader is in while the pipeline runs.
+    stubFetch(
+      () =>
+        new Promise<Response>(() => {
+          // never settles
+        }),
+    );
+    drawNvda();
+
+    const before = control();
+    expect(before.textContent).toContain("Investigate");
+    expect(before.getAttribute("data-investigation-control")).toBe(
+      "investigate",
+    );
+    expect(before.hasAttribute("disabled")).toBe(false);
+
+    fireEvent.click(before);
+
+    const after = control();
+    expect(after.textContent).toContain("Stop");
+    expect(after.getAttribute("data-investigation-control")).toBe("stop");
+    // **The same DOM node**, which is the whole of AC 7's *reusing the single
+    // existing tab stop*: a control that unmounts while focused drops a
+    // keyboard reader to `<body>` (`Region`'s own known gap, Story 6.4).
+    expect(after).toBe(before);
+    // And exactly one of them — never a second button appearing beside it.
+    expect(
+      document.querySelectorAll("[data-investigation-control]"),
+    ).toHaveLength(1);
+  });
+
+  it("reads `Stopping…` with aria-disabled and NEVER the native attribute, still on the same element", async () => {
+    const RUNNING = {
+      id: "inv-1",
+      status: "running",
+      subjectSymbols: ["NVDA"],
+    };
+    // **`stubEveryRequest` rather than this file's own `stubFetch`**: that
+    // wrapper calls its handler with NO argument (it routes on the URL itself
+    // and hands the rest a zero-arity `respond`), and three endpoints have to
+    // be told apart here. Reading `call.url` off the wrapper's handler throws
+    // inside the `fetch` mock, which surfaces as a dropped connection and a
+    // control back on `Investigate` — produced rather than reasoned about,
+    // while writing this test.
+    stubEveryRequest((call) => {
+      if (call.url.includes("/market-data/bars"))
+        return Promise.resolve(barSeriesFixtureResponse("full"));
+      if (call.url.endsWith("/cancel")) return json(202, RUNNING);
+      if (call.url.endsWith("/investigations")) return json(201, RUNNING);
+      if (call.url.includes("/securities"))
+        return json(200, { securities: [NVDA], coverage: [], lastCloses: [] });
+      // The stream never answers, so the run never reaches a terminal event
+      // and the transient state is observable for the whole test.
+      return new Promise<Response>(() => {
+        // never settles
+      });
+    });
+    drawNvda();
+
+    const button = control();
+    fireEvent.click(button);
+
+    // `stop()` is a no-op until the run's own id has arrived, so the press
+    // below has to wait on the POST — which is the real window the hook's own
+    // docblock names.
+    await waitFor(() => {
+      expect(control().getAttribute("data-investigation-control")).toBe("stop");
+    });
+    fireEvent.click(control());
+
+    await waitFor(() => {
+      expect(control().getAttribute("data-investigation-control")).toBe(
+        "stopping",
+      );
+    });
+
+    const stopping = control();
+    expect(stopping.textContent).toContain("Stopping…");
+    expect(stopping).toBe(button);
+    // **The whole point of the state.** `aria-disabled` keeps the control
+    // focusable and keeps its role; the native attribute would take it out of
+    // the tab order under a reader's hands mid-press.
+    expect(stopping.getAttribute("aria-disabled")).toBe("true");
+    expect(stopping.hasAttribute("disabled")).toBe(false);
+    expect(stopping.getAttribute("role")).toBeNull();
+    expect(stopping.tagName).toBe("BUTTON");
+
+    // And a further press does nothing — a real no-op handler rather than an
+    // absent one, so the element stays one control in every state.
+    fireEvent.click(stopping);
+    expect(control().getAttribute("data-investigation-control")).toBe(
+      "stopping",
+    );
+  });
+});

@@ -14,7 +14,7 @@ import {
   type RunInvestigationContext,
 } from "./scripted-agent-provider.js";
 
-import type { AnalyticalTool } from "./analytical-tool.js";
+import type { AnalyticalTool, RunnableTool } from "./analytical-tool.js";
 import type { ToolOutcome, WorkspaceCommandOutcome } from "@marketpulse/shared";
 import type { WorkspaceCommandProducer } from "./workspace-command-pipeline.js";
 
@@ -445,7 +445,12 @@ describe("the scripted agent provider", () => {
     });
   });
 
-  it("cancel() is callable and does not change the investigation's status", async () => {
+  // **Kept, re-titled** (Task 7.5.2): `cancel()` is no longer a no-op, but
+  // calling it on a run that has already settled still is — and that is the
+  // ORDINARY case rather than a corner one, because Story 7.2 measured the
+  // six-step pipeline at p50 32.0 ms. The cancellation suite at the foot of
+  // this file owns the case where the press lands in time.
+  it("cancel() on an already-settled run is a harmless no-op", async () => {
     const store = createInvestigationStore();
     const provider = createScriptedAgentProvider({
       store,
@@ -1133,5 +1138,438 @@ describe("the orchestrator's workspace-command stage", () => {
     ]);
 
     expect(producer.calls).toEqual([new Date("2026-11-16T14:01:00.000Z")]);
+  });
+});
+
+// ## Cancellation — Task 7.5.2
+//
+// **This is the only level that can see any of it, and that is a Gate 1
+// decision rather than a shortfall.** The tester measured the real six-step
+// pipeline at p50 32.0 ms (Story 7.2's own figure), which is faster than any
+// human press and faster than an unaided browser test can reach a running
+// investigation — so the window a `Stop` press lands in does not exist on any
+// machine unless a tool is made to wait. The decision was to ship the correct
+// mechanism and verify it here with a promise-gated fake tool, rather than
+// build a production-only per-step delay to manufacture a window.
+
+/**
+ * **A tool that has entered `run()` and will not return until told** — the one
+ * instrument that makes a cancellation window exist at all.
+ *
+ * `entered` resolves when the orchestrator is genuinely inside this tool's
+ * call, which is what lets a test press `Stop` *while a step is running*
+ * rather than racing it: waiting on a timer here would be the flake this
+ * repository keeps finding.
+ */
+function gatedTool(outcome?: ToolOutcome<{ readonly answer: number }>): {
+  readonly runnable: RunnableTool;
+  readonly entered: Promise<void>;
+  readonly release: () => void;
+  readonly calls: () => number;
+} {
+  let resolveEntered!: () => void;
+  const entered = new Promise<void>((resolve) => {
+    resolveEntered = resolve;
+  });
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let calls = 0;
+
+  const tool: AnalyticalTool<undefined, { readonly answer: number }> = {
+    name: "get_security_snapshot",
+    description: "Measure move",
+    run: async () => {
+      calls += 1;
+      resolveEntered();
+      await gate;
+      return outcome ?? { kind: "ok", value: { answer: 1 } };
+    },
+  };
+
+  return {
+    runnable: toRunnableTool(
+      tool,
+      () => undefined,
+      (value) => value,
+      () => undefined,
+    ),
+    entered,
+    release,
+    calls: () => calls,
+  };
+}
+
+/** A tool that returns at once, counting its own calls — so "step 3 never
+ * started" is provable from the tool's own side as well as from the step's
+ * status. */
+function countingTool(): {
+  readonly runnable: RunnableTool;
+  readonly calls: () => number;
+} {
+  let calls = 0;
+  const tool: AnalyticalTool<undefined, { readonly answer: number }> = {
+    name: "get_security_snapshot",
+    description: "Measure move",
+    run: () => {
+      calls += 1;
+      return Promise.resolve({ kind: "ok", value: { answer: 1 } });
+    },
+  };
+  return {
+    runnable: toRunnableTool(
+      tool,
+      () => undefined,
+      (value) => value,
+      () => undefined,
+    ),
+    calls: () => calls,
+  };
+}
+
+/** A tool that throws, for the one cancellation test that needs a failed step
+ * in the counts. */
+function throwingRunnable(): RunnableTool {
+  const tool: AnalyticalTool<undefined, { readonly answer: number }> = {
+    name: "get_security_snapshot",
+    description: "Measure move",
+    run: () => {
+      throw new Error("the store was unreachable");
+    },
+  };
+  return toRunnableTool(
+    tool,
+    () => undefined,
+    (value) => value,
+    () => undefined,
+  );
+}
+
+describe("cancel() — a reader's Stop (Task 7.5.2)", () => {
+  it("lets the RUNNING step finish to its own real outcome, never starts the queued one, and reaches cancelled with exactly one terminal event", async () => {
+    // **Done-when 1.** Three steps: step 1 completes, step 2 is in flight when
+    // the press lands, step 3 must never be touched.
+    const store = createInvestigationStore();
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-11-30T14:01:00.000Z"),
+    });
+
+    const first = countingTool();
+    const second = gatedTool();
+    const third = countingTool();
+
+    const run = provider.runInvestigation(CONTEXT("inv-cancel-1"), [
+      first.runnable,
+      second.runnable,
+      third.runnable,
+    ]);
+
+    // Press `Stop` while step 2 is genuinely inside its own `run()`.
+    await second.entered;
+    provider.cancel(toInvestigationId("inv-cancel-1"));
+
+    // The running step is NOT interrupted — AC 1 in as many words. It returns
+    // its real outcome and completes through its own path.
+    second.release();
+    const investigation = await run;
+
+    expect(investigation.status).toBe("cancelled");
+    expect(investigation.steps.map((step) => step.status)).toStrictEqual([
+      "completed",
+      "completed",
+      // **`queued`, not `cancelled`.** `CancelledStep` requires both a start
+      // and an end instant and a step that never ran has neither, so it is
+      // structurally untypeable as cancelled — the type system telling the
+      // truth rather than a gap.
+      "queued",
+    ]);
+    expect(third.calls()).toBe(0);
+    expect(first.calls()).toBe(1);
+    expect(second.calls()).toBe(1);
+
+    const types = typesOf(store, "inv-cancel-1");
+    // No `STEP_STARTED` for the third step, which is the half the step's own
+    // status cannot prove: a row the reader stopped short of never appears to
+    // have begun.
+    expect(types.filter((type) => type === "STEP_STARTED")).toHaveLength(2);
+    expect(
+      types.filter(
+        (type) =>
+          type === "INVESTIGATION_CANCELLED" ||
+          type === "INVESTIGATION_COMPLETED" ||
+          type === "INVESTIGATION_FAILED",
+      ),
+    ).toStrictEqual(["INVESTIGATION_CANCELLED"]);
+    expect(types.at(-1)).toBe("INVESTIGATION_CANCELLED");
+
+    const terminal = store
+      .eventsFrom(toInvestigationId("inv-cancel-1"), 0)
+      .at(-1);
+    if (terminal?.type !== "INVESTIGATION_CANCELLED") {
+      throw new Error("expected INVESTIGATION_CANCELLED");
+    }
+    expect(terminal.status).toBe("cancelled");
+    expect(terminal.completedStepCount).toBe(2);
+    expect(terminal.failedStepCount).toBe(0);
+    expect(terminal.notRunStepCount).toBe(1);
+    // The three always sum to the run's own step count: no step is `running`
+    // when this is emitted, because the check sits at the top of an iteration.
+    expect(
+      terminal.completedStepCount +
+        terminal.failedStepCount +
+        terminal.notRunStepCount,
+    ).toBe(investigation.steps.length);
+  });
+
+  it("a step that completed on its own in the SAME microtask turn as the press is never rewritten", async () => {
+    // **Done-when 2, the race.** The press and the step's own resolution land
+    // in one turn: there is no post-await cancellation check, so the finding
+    // already in hand is kept (AC 6 — nothing already gathered disappears)
+    // and the cancellation takes effect at the NEXT iteration instead.
+    const store = createInvestigationStore();
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-11-30T14:01:00.000Z"),
+    });
+
+    const first = gatedTool();
+    const second = countingTool();
+
+    const run = provider.runInvestigation(CONTEXT("inv-cancel-race"), [
+      first.runnable,
+      second.runnable,
+    ]);
+
+    await first.entered;
+    // One turn, two things: the tool returns and the reader presses.
+    first.release();
+    provider.cancel(toInvestigationId("inv-cancel-race"));
+
+    const investigation = await run;
+
+    expect(investigation.steps.map((step) => step.status)).toStrictEqual([
+      "completed",
+      "queued",
+    ]);
+    expect(second.calls()).toBe(0);
+    expect(investigation.status).toBe("cancelled");
+
+    // The completed step kept its whole account — `TOOL_CALL_COMPLETED` and
+    // `STEP_COMPLETED` both landed, and nothing after the press rewrote them.
+    const types = typesOf(store, "inv-cancel-race");
+    expect(types).toStrictEqual([
+      "INVESTIGATION_STARTED",
+      "STEP_STARTED",
+      "TOOL_CALL_STARTED",
+      "TOOL_CALL_COMPLETED",
+      "STEP_COMPLETED",
+      "INVESTIGATION_CANCELLED",
+    ]);
+  });
+
+  it("two presses are one effect: one terminal event, no error", async () => {
+    // **Done-when 3.** `requestCancel` is a set insert, so the second press
+    // changes nothing — and the route is idempotent for the same reason.
+    const store = createInvestigationStore();
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-11-30T14:01:00.000Z"),
+    });
+
+    const first = gatedTool();
+    const second = countingTool();
+
+    const run = provider.runInvestigation(CONTEXT("inv-cancel-twice"), [
+      first.runnable,
+      second.runnable,
+    ]);
+
+    await first.entered;
+    expect(() => {
+      provider.cancel(toInvestigationId("inv-cancel-twice"));
+      provider.cancel(toInvestigationId("inv-cancel-twice"));
+    }).not.toThrow();
+    first.release();
+
+    const investigation = await run;
+    expect(investigation.status).toBe("cancelled");
+
+    const types = typesOf(store, "inv-cancel-twice");
+    expect(
+      types.filter((type) => type === "INVESTIGATION_CANCELLED"),
+    ).toHaveLength(1);
+  });
+
+  it("the EARLIEST reachable press still lets step 1 run — a run with nothing started at all is structurally unreachable", async () => {
+    // **A measured property of the shipped shape rather than a choice, and it
+    // was this task's own wrong assumption until the test failed.**
+    //
+    // `runInvestigation` is an `async` function, so its body runs
+    // synchronously up to its first `await` — and that `await` is
+    // `tool.run(...)` for step ONE, two call frames down inside `runSteps`.
+    // By the time control returns to the caller that could press `Stop`, step
+    // 1 has already had its `RunningStep` minted, its `STEP_STARTED` emitted
+    // and its tool entered. The route's own 202 window therefore begins AFTER
+    // step 1 started, always.
+    //
+    // So `notRunStepCount === tools.length` has no producer: the only way to
+    // set the flag before step 1 starts is to set it before the
+    // investigation exists, and `requestCancel` deliberately ignores an id
+    // the store does not hold. Asserted as what IS reachable rather than
+    // left as an unexercised branch.
+    const store = createInvestigationStore();
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-11-30T14:01:00.000Z"),
+    });
+
+    const tools = [countingTool(), countingTool(), countingTool()];
+
+    const run = provider.runInvestigation(
+      CONTEXT("inv-cancel-early"),
+      tools.map((tool) => tool.runnable),
+    );
+    // The earliest instant any caller can press: the synchronous prefix has
+    // returned, so the investigation exists and the flag can be recorded.
+    provider.cancel(toInvestigationId("inv-cancel-early"));
+    const investigation = await run;
+
+    expect(investigation.status).toBe("cancelled");
+    expect(investigation.steps.map((step) => step.status)).toStrictEqual([
+      "completed",
+      "queued",
+      "queued",
+    ]);
+    expect(tools.map((tool) => tool.calls())).toStrictEqual([1, 0, 0]);
+
+    const types = typesOf(store, "inv-cancel-early");
+    expect(types).toStrictEqual([
+      "INVESTIGATION_STARTED",
+      "STEP_STARTED",
+      "TOOL_CALL_STARTED",
+      "TOOL_CALL_COMPLETED",
+      "STEP_COMPLETED",
+      "INVESTIGATION_CANCELLED",
+    ]);
+
+    const terminal = store
+      .eventsFrom(toInvestigationId("inv-cancel-early"), 0)
+      .at(-1);
+    if (terminal?.type !== "INVESTIGATION_CANCELLED") {
+      throw new Error("expected INVESTIGATION_CANCELLED");
+    }
+    expect(terminal.completedStepCount).toBe(1);
+    expect(terminal.failedStepCount).toBe(0);
+    expect(terminal.notRunStepCount).toBe(2);
+  });
+
+  it("counts a step that FAILED before the press in its own bucket, not with the completed ones", async () => {
+    const store = createInvestigationStore();
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-11-30T14:01:00.000Z"),
+    });
+
+    const gated = gatedTool();
+    const run = provider.runInvestigation(CONTEXT("inv-cancel-mixed"), [
+      throwingRunnable(),
+      gated.runnable,
+      countingTool().runnable,
+    ]);
+
+    await gated.entered;
+    provider.cancel(toInvestigationId("inv-cancel-mixed"));
+    gated.release();
+    const investigation = await run;
+
+    expect(investigation.steps.map((step) => step.status)).toStrictEqual([
+      "failed",
+      "completed",
+      "queued",
+    ]);
+
+    const terminal = store
+      .eventsFrom(toInvestigationId("inv-cancel-mixed"), 0)
+      .at(-1);
+    if (terminal?.type !== "INVESTIGATION_CANCELLED") {
+      throw new Error("expected INVESTIGATION_CANCELLED");
+    }
+    expect(terminal.completedStepCount).toBe(1);
+    expect(terminal.failedStepCount).toBe(1);
+    expect(terminal.notRunStepCount).toBe(1);
+  });
+
+  it("ENDS the stream, which is the whole structural reason INVESTIGATION_CANCELLED is terminal", async () => {
+    // Without this membership the SSE response never closes, the store never
+    // evicts the entry, and `POST /investigations`' second-press idempotency
+    // hands the dead run back — the exact stuck state Task 7.2.1 closed once
+    // already for a thrown tool.
+    const store = createInvestigationStore();
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-11-30T14:01:00.000Z"),
+    });
+
+    const gated = gatedTool();
+    const run = provider.runInvestigation(CONTEXT("inv-cancel-stream"), [
+      gated.runnable,
+      countingTool().runnable,
+    ]);
+    await gated.entered;
+    provider.cancel(toInvestigationId("inv-cancel-stream"));
+    gated.release();
+    await run;
+
+    const seen: string[] = [];
+    for await (const event of provider.streamEvents(
+      toInvestigationId("inv-cancel-stream"),
+      0,
+    )) {
+      seen.push(event.type);
+    }
+    // The generator RETURNED — a hanging stream would never reach this line.
+    expect(seen.at(-1)).toBe("INVESTIGATION_CANCELLED");
+  });
+
+  it("a press that lands after the run has already finished changes nothing", async () => {
+    // The ordinary case rather than a corner one: Story 7.2 measured the
+    // six-step pipeline at p50 32.0 ms, so a human press usually arrives
+    // here. The flag sits unread until eviction, and the run stays
+    // `completed`.
+    const store = createInvestigationStore();
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-11-30T14:01:00.000Z"),
+    });
+
+    const investigation = await provider.runInvestigation(
+      CONTEXT("inv-cancel-late"),
+      [countingTool().runnable],
+    );
+    const before = typesOf(store, "inv-cancel-late");
+
+    expect(() => {
+      provider.cancel(investigation.id);
+    }).not.toThrow();
+
+    expect(store.get(investigation.id)?.status).toBe("completed");
+    expect(typesOf(store, "inv-cancel-late")).toStrictEqual(before);
+  });
+
+  it("a press for an id this process never held is a no-op", () => {
+    const store = createInvestigationStore();
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-11-30T14:01:00.000Z"),
+    });
+
+    expect(() => {
+      provider.cancel(toInvestigationId("inv-never-existed"));
+    }).not.toThrow();
+    expect(
+      store.isCancelRequested(toInvestigationId("inv-never-existed")),
+    ).toBe(false);
   });
 });
