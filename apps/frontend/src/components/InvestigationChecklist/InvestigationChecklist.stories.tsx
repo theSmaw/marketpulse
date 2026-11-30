@@ -7,8 +7,8 @@ import { CONNECTION_LOST_SENTENCE } from "../../investigations/index.js";
 import gridStyles from "../stories.module.css";
 import { InvestigationChecklist } from "./InvestigationChecklist.js";
 
-// The checklist's three glyph states and the dropped-stream sentence — Task
-// 7.1.4. Every story below is a plain `ChecklistState`, built by hand rather
+// The checklist's glyph states and the dropped-stream sentence — Task 7.1.4,
+// and a fourth state (`failed`) since Task 7.5.1. Every story below is a plain `ChecklistState`, built by hand rather
 // than run through a stream: this component takes a view and draws it, and
 // `use-investigation.test.ts`/`investigation-checklist-state.test.ts` are
 // where the reducer that produces one is proven.
@@ -261,6 +261,69 @@ const wholePipelineQueued: ChecklistState = {
 };
 
 /**
+ * **One step failed, the rest unharmed — Task 7.5.1, and AC 8's own subject.**
+ *
+ * `compare_securities` threw; the three steps before it kept their claims,
+ * the two after it ran normally, and the investigation completed. What to look
+ * at: whether *succeeded*, *failed* and *never ran* are distinguishable at a
+ * glance, and whether one `alert` triangle among five ticks reads as *this one
+ * step could not be done* rather than as *something is wrong with the
+ * product*. There is deliberately no `Retry?` — struck from this story at Gate
+ * 1 — and no colour anywhere: the triangle is the whole encoding.
+ */
+const oneStepFailed: ChecklistState = {
+  ...wholePipeline,
+  terminal: true,
+  steps: wholePipeline.steps.map((step, index) => {
+    if (index === 3) {
+      return {
+        ...step,
+        status: "failed" as const,
+        completedAt: step.startedAt,
+        durationMs: 12,
+        claim: undefined,
+        confidence: undefined,
+      };
+    }
+    if (index < 3) return step;
+    return {
+      ...step,
+      id: `step-${String(index + 1)}`,
+      description:
+        index === 4
+          ? "Calculate market breadth"
+          : "Calculate return correlation",
+      status: "completed" as const,
+      completedAt: "2026-11-30T14:00:00.003Z",
+      durationMs: 1,
+      claim:
+        index === 4
+          ? "Market breadth — 214 up, 287 down of 501"
+          : "Market correlation — r = 0.78 against SPY over 60 sessions",
+      confidence: "SUPPORTED" as const,
+    };
+  }),
+};
+
+/** Every step failed — AC 2's own limiting case, and still a `completed`
+ * investigation. Worth a look because six triangles is the state that most
+ * easily reads as a broken product rather than as six honest absences. */
+const everyStepFailed: ChecklistState = {
+  ...oneStepFailed,
+  steps: oneStepFailed.steps.map((step, index) => ({
+    ...step,
+    id: `step-${String(index + 1)}`,
+    description: step.description ?? "Calculate return correlation",
+    status: "failed" as const,
+    startedAt: step.startedAt ?? "2026-11-30T14:00:00.000Z",
+    completedAt: step.startedAt ?? "2026-11-30T14:00:00.000Z",
+    durationMs: 12,
+    claim: undefined,
+    confidence: undefined,
+  })),
+};
+
+/**
  * **The probe target AC 6's ceiling was taken against — the worst case, not an
  * edge case.**
  *
@@ -381,6 +444,22 @@ export const Inapplicable: Story = {
     pastCoverThreshold: false,
   },
 };
+/** One failed step among five real answers — Task 7.5.1. */
+export const OneStepFailed: Story = {
+  args: {
+    checklist: oneStepFailed,
+    announcement: "",
+    pastCoverThreshold: false,
+  },
+};
+/** Every step failed, and the investigation still completed — AC 2's limit. */
+export const EveryStepFailed: Story = {
+  args: {
+    checklist: everyStepFailed,
+    announcement: "",
+    pastCoverThreshold: false,
+  },
+};
 export const Dropped: Story = {
   args: {
     checklist: dropped,
@@ -460,6 +539,13 @@ export const AllPermutations: Story = {
         pastCoverThreshold={false}
         subjectUntracked={false}
       />
+      <span className={gridStyles.label}>failed</span>
+      <InvestigationChecklist
+        checklist={oneStepFailed}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+      />
       <span className={gridStyles.label}>connection lost</span>
       <InvestigationChecklist
         checklist={dropped}
@@ -472,8 +558,9 @@ export const AllPermutations: Story = {
 };
 
 /**
- * **`grayscale(1)` — Done-when 5.** The three glyphs are told apart by
- * silhouette alone (`Marker`'s `dashed`/`ring`, `Icon`'s `check`) and the
+ * **`grayscale(1)` — Done-when 5.** The four glyphs are told apart by
+ * silhouette alone (`Marker`'s `dashed`/`ring`, `Icon`'s `check` and, since
+ * Task 7.5.1, `Icon`'s `alert`) and the
  * breathing ground moves between two achromatic surface tones — nothing
  * here spends the price palette or the anomaly ramp, so nothing here is lost
  * when hue is.
@@ -503,6 +590,13 @@ export const InGreyscale: Story = {
       <span className={gridStyles.label}>completed</span>
       <InvestigationChecklist
         checklist={completed}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+      />
+      <span className={gridStyles.label}>failed beside completed</span>
+      <InvestigationChecklist
+        checklist={oneStepFailed}
         announcement=""
         pastCoverThreshold={false}
         subjectUntracked={false}

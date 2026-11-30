@@ -10,6 +10,7 @@ import type {
   QueuedStep,
   RunningStep,
   Step,
+  StepFailureReason,
   ToolOutcome,
 } from "./investigation.js";
 import {
@@ -22,6 +23,7 @@ import {
   INVESTIGATION_EVENT_TYPES,
   INVESTIGATION_STATUSES,
   INVESTIGATION_STATUS_LABEL,
+  STEP_FAILURE_REASONS,
   STEP_STATUSES,
   STEP_STATUS_LABEL,
   TERMINAL_EVENT_TYPES,
@@ -103,7 +105,11 @@ describe("Step", () => {
     status: "failed",
     completedAt: new Date("2026-11-16T14:00:00.012Z"),
     durationMs: 12,
-    reason: "tool threw",
+    // **A closed vocabulary's word since Task 7.5.1, not free prose.** This
+    // read `"tool threw"` while `reason` was a bare `string`; the narrowing to
+    // `StepFailureReason` is what makes `String(error)` here a compile error
+    // rather than a thrown message on the wire.
+    reason: "tool-threw",
   };
 
   const cancelled: CancelledStep = {
@@ -342,8 +348,13 @@ describe("ToolOutcome", () => {
 });
 
 describe("INVESTIGATION_EVENT_TYPES", () => {
-  it("lists all ten names from PRODUCT_SPEC.md §33", () => {
-    expect(INVESTIGATION_EVENT_TYPES).toHaveLength(10);
+  // **Eleven since Task 7.5.1, and the eleventh is the first name this
+  // product minted rather than took from `PRODUCT_SPEC.md` §33's own list.**
+  // `STEP_FAILED` is AC 3's per-step half; §33 carries the dated amendment
+  // recording the addition, and the test title no longer claims the §33 list
+  // and this vocabulary are the same length.
+  it("lists §33's ten names plus `STEP_FAILED`", () => {
+    expect(INVESTIGATION_EVENT_TYPES).toHaveLength(11);
     expect(INVESTIGATION_EVENT_TYPES).toStrictEqual([
       "INVESTIGATION_STARTED",
       "STEP_STARTED",
@@ -353,12 +364,13 @@ describe("INVESTIGATION_EVENT_TYPES", () => {
       "EVIDENCE_ADDED",
       "WORKSPACE_COMMAND",
       "STEP_COMPLETED",
+      "STEP_FAILED",
       "INVESTIGATION_COMPLETED",
       "INVESTIGATION_FAILED",
     ]);
   });
 
-  it("names the type as a union of all ten, not only the six this story emits", () => {
+  it("names the type as a union of all eleven, not only the ones this story emits", () => {
     expectTypeOf<InvestigationEventType>().toEqualTypeOf<
       | "INVESTIGATION_STARTED"
       | "STEP_STARTED"
@@ -368,9 +380,53 @@ describe("INVESTIGATION_EVENT_TYPES", () => {
       | "EVIDENCE_ADDED"
       | "WORKSPACE_COMMAND"
       | "STEP_COMPLETED"
+      | "STEP_FAILED"
       | "INVESTIGATION_COMPLETED"
       | "INVESTIGATION_FAILED"
     >();
+  });
+
+  it("does NOT make `STEP_FAILED` terminal — a failed step does not end a run", () => {
+    // Story 7.5's AC 2 as corrected at Gate 1, held at the one place that
+    // decides whether the SSE response closes: a run whose fourth tool threw
+    // must keep streaming its remaining two steps and then its own
+    // `INVESTIGATION_COMPLETED`.
+    expect(isTerminalEventType("STEP_FAILED")).toBe(false);
+    expect(TERMINAL_EVENT_TYPES).not.toContain("STEP_FAILED");
+  });
+});
+
+describe("STEP_FAILURE_REASONS", () => {
+  it("is a closed vocabulary with one member, never free prose", () => {
+    // The arity is honest rather than a placeholder: `tool-threw` is the only
+    // way a step can fail where `ToolOutcome` has no thrown arm and a
+    // cancellation is its own `Step` member with its own status.
+    expect(STEP_FAILURE_REASONS).toStrictEqual(["tool-threw"]);
+    expectTypeOf<StepFailureReason>().toEqualTypeOf<"tool-threw">();
+    expectTypeOf<FailedStep["reason"]>().toEqualTypeOf<StepFailureReason>();
+  });
+
+  it("serialises a STEP_FAILED event with its three fields and no thrown message", () => {
+    const wire = toWireInvestigationEvent({
+      type: "STEP_FAILED",
+      seq: 5,
+      investigationId: toInvestigationId("inv-1"),
+      stepId: toStepId("step-1"),
+      durationMs: 12,
+      reason: "tool-threw",
+    });
+
+    expect(wire).toStrictEqual({
+      type: "STEP_FAILED",
+      seq: 5,
+      investigationId: "inv-1",
+      stepId: "step-1",
+      durationMs: 12,
+      reason: "tool-threw",
+    });
+    // No `status` literal beside the name, unlike `STEP_COMPLETED`'s own
+    // redundant one — the event name already carries that fact.
+    expect("status" in wire).toBe(false);
   });
 });
 

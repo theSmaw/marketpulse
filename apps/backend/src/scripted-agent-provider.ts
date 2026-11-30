@@ -23,6 +23,7 @@ import {
 
 import type {
   CompletedStep,
+  FailedStep,
   Investigation,
   InvestigationEvent,
   InvestigationId,
@@ -161,27 +162,45 @@ export function createScriptedAgentProvider(
       investigation,
     });
 
-    // **The thrown-tool safety net (Task 7.2.1), and why it wraps the whole
-    // loop rather than one tool call.**
+    // **The thrown-tool net is PER STEP since Task 7.5.1, and this paragraph
+    // is why it used to be per run.**
     //
     // `AnalyticalTool.run`'s own docblock says a tool never throws —
     // invariant 5's "not enough evidence" is a first-class `ToolOutcome`
     // and the type has no third, thrown member. That is a contract, and a
     // contract nothing enforces expires quietly: Story 7.2's four new
     // tools read a database and a trading calendar where Story 7.1's one
-    // tool read an in-memory `Map`. Before this, a throw left the loop
+    // tool read an in-memory `Map`. Before Task 7.2.1, a throw left the loop
     // with **no terminal event at all** — the investigation sat `running`
     // for ever, the SSE response never ended (its reader waits on
     // `isTerminalEventType`), the store never evicted the entry, and
     // `POST /investigations`' second-press idempotency handed the stuck
     // run back, so `Investigate` was permanently dead for that symbol
-    // until a backend restart.
+    // until a backend restart. Task 7.2.1's answer was one `try`/`catch`
+    // around this whole loop, emitting `INVESTIGATION_FAILED` and
+    // re-throwing.
     //
-    // `completedSteps` is declared OUT here rather than inside the loop
-    // because the failure path reports it, and a count read after the
-    // `catch` has to have survived the throw.
-    let completedSteps = 0;
-
+    // **That net was correct about the stuck state and wrong about the
+    // blast radius**, which is Story 7.5's AC 3: one tool failing must
+    // degrade only its own step. The per-tool `try` inside `runSteps` (see
+    // below) now owns that case, so the loop reaches every remaining tool
+    // and this run reaches `INVESTIGATION_COMPLETED` however many steps
+    // failed — up to and including all of them (AC 2, as corrected at Gate
+    // 1).
+    //
+    // **The outer `try` below is a second, narrower net — not a
+    // duplicate of the one just described.** It cannot fire from a tool
+    // throwing; the per-tool `try` inside `runSteps` already owns every
+    // `await tool.run(...)` on its own. What it catches is everything
+    // else in this function's own machinery — a store write, `withStep`,
+    // the injected clock, an event append — the same class of failure
+    // Task 7.2.1 originally wrote this net against, before Story 7.5
+    // narrowed its scope to exclude a tool's own throw. Found on review
+    // (Task 7.5.1): removing the whole-run net to fix AC 3's blast radius
+    // would have silently removed Task 7.2.1's own guarantee for this
+    // residual case too, reopening the exact stuck-investigation defect
+    // that task closed. `INVESTIGATION_FAILED`'s producer is this path
+    // alone — never a tool's own throw, which is `STEP_FAILED`'s case.
     try {
       await runSteps();
     } catch (error) {
@@ -194,15 +213,14 @@ export function createScriptedAgentProvider(
         investigationId: id,
         status: "failed",
         failedAt,
-        // How many steps completed before the throw — never WHICH one and
-        // never the thrown message. Both are Story 7.5's, which already
-        // has `FailedStep.reason` typed and waiting.
-        stepCount: completedSteps,
+        stepCount: investigation.steps.filter(
+          (step) => step.status === "completed" || step.status === "failed",
+        ).length,
       });
-      // **Re-thrown, not swallowed.** The route's own `run.catch(...)`
-      // logs it; a provider that answered a resolved `Investigation`
-      // after a failure would be a second, quieter lie than the stuck
-      // state this replaces.
+      // Re-thrown, not swallowed — the route's own `run.catch(...)` logs
+      // it, and a provider that answered a resolved `Investigation` after
+      // a genuine failure would be a second, quieter lie than the stuck
+      // state this net exists to prevent.
       throw error;
     }
 
@@ -220,9 +238,14 @@ export function createScriptedAgentProvider(
 
     return investigation;
 
-    /** The per-tool loop, named only so the guarantee above can be written
-     * once around all of it rather than per tool call. Reads and writes
-     * `investigation`, `seq` and `completedSteps` from the enclosing run. */
+    /** The per-tool loop. Reads and writes `investigation` and `seq` from the
+     * enclosing run.
+     *
+     * **It no longer exists to carry one guarantee around all of it** — that
+     * was Task 7.2.1's reason for naming it, and Task 7.5.1 moved the
+     * `try`/`catch` inside. Kept as a named function because the early
+     * `continue` below reads as a loop guard rather than as an early return
+     * from the whole run. */
     async function runSteps(): Promise<void> {
       for (const [index, tool] of tools.entries()) {
         const queuedStep = queuedSteps[index];
@@ -261,79 +284,143 @@ export function createScriptedAgentProvider(
           asOf,
           mode,
         };
-        const run = await tool.run(subjectSymbols, toolContext);
-
-        const completedAt = now();
-        const durationMs = completedAt.getTime() - startedAt.getTime();
-
-        store.appendEvent(id, {
-          type: "TOOL_CALL_COMPLETED",
-          seq: nextSeq(),
-          investigationId: id,
-          stepId: queuedStep.id,
-          tool: queuedStep.tool,
-          durationMs,
-          outcome: run.outcome,
-        });
-
-        // **The claim (Task 7.3.1), and this is where `Evidence.retrievedAt`
-        // comes from.**
+        // **The catch boundary, and its scope is the whole of Task 7.5.1.**
         //
-        // The stamp is filled here rather than inside the tool because the
-        // instant does not exist when `run` returns: Story 7.3's Gate 1
-        // settled that `retrievedAt` means *when this process recorded the
-        // claim*, read from the orchestrator's own injected `now` — the one
-        // seam in this product that legitimately reads the real clock — which
-        // leaves `a-tool-reads-no-clock` at full strength and every tool
-        // signature untouched. `completedAt` is reused rather than taken
-        // again, so the field is bounded by the step's own already-published
-        // `durationMs` and the two cannot disagree.
+        // It wraps one tool's own call, that tool's finding mint and that
+        // step's `STEP_COMPLETED` — and **nothing after them**. The
+        // workspace-command producer loop below sits outside it deliberately:
+        // it is already gated to run *regardless of this step's own outcome*
+        // (Story 7.4's own AC 3), `compare_securities` is step 4 of 6, and a
+        // catch widened to the end of this iteration would silently take the
+        // topology highlight out whenever that tool threw — a cosmetic path
+        // losing its answer over a failure it has nothing to do with, which is
+        // the same mistake in the opposite direction from the one this task
+        // repairs. Held by a test (`scripted-agent-provider.test.ts`, "a
+        // THROWING peer step still reaches its workspace-command producer").
         //
-        // **`undefined` is the `inapplicable` answer and no event is emitted
-        // at all.** AC 3's one exception: *the question does not arise* is a
-        // different, permanent fact from *not enough evidence*, so that row
-        // draws the inapplicability Story 7.2 already ships with no claim and
-        // no confidence mark, rather than an `UNKNOWN` finding inviting a
-        // reader to come back later.
-        //
-        // **Before `STEP_COMPLETED`**, deliberately: a reader's row learns
-        // what was measured in the same frame it learns the step finished,
-        // rather than completing first and growing a line afterwards.
-        const finding = run.mintFinding({
-          findingId: toFindingId(randomUUID()),
-          stepId: queuedStep.id,
-          retrievedAt: completedAt,
-        });
+        // **There is no `continue` in the catch**, for that same reason: the
+        // next tool is reached by this iteration ending, not by skipping the
+        // rest of it.
+        try {
+          const run = await tool.run(subjectSymbols, toolContext);
 
-        if (finding !== undefined) {
+          const completedAt = now();
+          const durationMs = completedAt.getTime() - startedAt.getTime();
+
           store.appendEvent(id, {
-            type: "FINDING_CREATED",
+            type: "TOOL_CALL_COMPLETED",
             seq: nextSeq(),
             investigationId: id,
-            // No top-level `stepId` — `Finding.stepId` is the one home for
-            // that fact, and the envelope carries no second copy.
-            finding,
+            stepId: queuedStep.id,
+            tool: queuedStep.tool,
+            durationMs,
+            outcome: run.outcome,
           });
+
+          // **The claim (Task 7.3.1), and this is where
+          // `Evidence.retrievedAt` comes from.**
+          //
+          // The stamp is filled here rather than inside the tool because the
+          // instant does not exist when `run` returns: Story 7.3's Gate 1
+          // settled that `retrievedAt` means *when this process recorded the
+          // claim*, read from the orchestrator's own injected `now` — the one
+          // seam in this product that legitimately reads the real clock —
+          // which leaves `a-tool-reads-no-clock` at full strength and every
+          // tool signature untouched. `completedAt` is reused rather than
+          // taken again, so the field is bounded by the step's own
+          // already-published `durationMs` and the two cannot disagree.
+          //
+          // **`undefined` is the `inapplicable` answer and no event is
+          // emitted at all.** AC 3's one exception: *the question does not
+          // arise* is a different, permanent fact from *not enough evidence*,
+          // so that row draws the inapplicability Story 7.2 already ships
+          // with no claim and no confidence mark, rather than an `UNKNOWN`
+          // finding inviting a reader to come back later.
+          //
+          // **Before `STEP_COMPLETED`**, deliberately: a reader's row learns
+          // what was measured in the same frame it learns the step finished,
+          // rather than completing first and growing a line afterwards.
+          const finding = run.mintFinding({
+            findingId: toFindingId(randomUUID()),
+            stepId: queuedStep.id,
+            retrievedAt: completedAt,
+          });
+
+          if (finding !== undefined) {
+            store.appendEvent(id, {
+              type: "FINDING_CREATED",
+              seq: nextSeq(),
+              investigationId: id,
+              // No top-level `stepId` — `Finding.stepId` is the one home for
+              // that fact, and the envelope carries no second copy.
+              finding,
+            });
+          }
+
+          const completedStep: CompletedStep = {
+            ...runningStep,
+            status: "completed",
+            completedAt,
+            durationMs,
+          };
+          investigation = withStep(investigation, completedStep);
+          store.update(id, investigation);
+          store.appendEvent(id, {
+            type: "STEP_COMPLETED",
+            seq: nextSeq(),
+            investigationId: id,
+            stepId: queuedStep.id,
+            status: "completed",
+            durationMs,
+          });
+        } catch (error) {
+          const failedAt = now();
+          const durationMs = failedAt.getTime() - startedAt.getTime();
+
+          // **No `TOOL_CALL_COMPLETED`**: a tool that threw produced no
+          // `ToolOutcome`, and there is no outcome such an event could carry
+          // honestly. **No `FINDING_CREATED`** either — the same treatment an
+          // `inapplicable` outcome already gets, no claim and no confidence
+          // mark, because a step that threw measured nothing.
+          const failedStep: FailedStep = {
+            ...runningStep,
+            status: "failed",
+            completedAt: failedAt,
+            durationMs,
+            // The closed vocabulary's one member, never `String(error)` — the
+            // same rule as "a 5xx never carries the thrown message", and the
+            // reader-facing sentence is composed in the browser from the
+            // step's own `description`.
+            reason: "tool-threw",
+          };
+          investigation = withStep(investigation, failedStep);
+          store.update(id, investigation);
+          store.appendEvent(id, {
+            type: "STEP_FAILED",
+            seq: nextSeq(),
+            investigationId: id,
+            stepId: queuedStep.id,
+            durationMs,
+            reason: "tool-threw",
+          });
+
+          // **Reported rather than swallowed**, through the same seam a
+          // throwing producer already uses. The route's own `run.catch(...)`
+          // used to log this, and no longer sees it at all now that the run
+          // resolves — so without this line a thrown tool would leave no
+          // diagnostic anywhere in the process, only a closed vocabulary word
+          // on the wire. `err` carries the real error, which is the one place
+          // a thrown message legitimately goes.
+          warn(
+            {
+              investigationId: id,
+              stepId: queuedStep.id,
+              tool: queuedStep.tool,
+              err: error,
+            },
+            "an analytical tool threw; the step failed and the investigation continues",
+          );
         }
-
-        const completedStep: CompletedStep = {
-          ...runningStep,
-          status: "completed",
-          completedAt,
-          durationMs,
-        };
-        investigation = withStep(investigation, completedStep);
-        store.update(id, investigation);
-        store.appendEvent(id, {
-          type: "STEP_COMPLETED",
-          seq: nextSeq(),
-          investigationId: id,
-          stepId: queuedStep.id,
-          status: "completed",
-          durationMs,
-        });
-
-        completedSteps += 1;
 
         // **Invariant 2's own event, after the step it follows** (Task 7.4.1).
         //

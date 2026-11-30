@@ -442,16 +442,41 @@ export interface CompletedStep extends StepBase {
   readonly durationMs: number;
 }
 
+/**
+ * **Why a step failed — a closed vocabulary, never a thrown message** (Task
+ * 7.5.1).
+ *
+ * The same rule as "a 5xx never carries the thrown message": a message written
+ * for a developer is internal detail, and a reader-facing sentence is composed
+ * in the browser from the step's own `description` (already on the wire since
+ * `STEP_STARTED`) rather than sent as prose from here — one home for the
+ * sentence, per ADR 0029.
+ *
+ * **One member today**, and that is the honest arity rather than a placeholder:
+ * `tool-threw` is the only way a step can fail in a pipeline where
+ * `ToolOutcome` has no thrown arm and every refusal is already a first-class
+ * value. A second member is the day something other than a thrown tool ends a
+ * step — a cancellation is NOT one of them (that is `CancelledStep`, its own
+ * member of {@link Step} with its own status).
+ */
+export const STEP_FAILURE_REASONS = ["tool-threw"] as const;
+
+export type StepFailureReason = (typeof STEP_FAILURE_REASONS)[number];
+
 export interface FailedStep extends StepBase {
   readonly status: "failed";
   readonly startedAt: Date;
   readonly completedAt: Date;
   readonly durationMs: number;
-  /** Never a thrown message — the same rule as "a 5xx never carries the
-   * thrown message." Unreachable from Story 7.1; typed here so Story
-   * 7.5 has a shape to produce rather than inventing one under
-   * pressure. */
-  readonly reason: string;
+  /** Never a thrown message — see {@link STEP_FAILURE_REASONS}.
+   *
+   * **Narrowed from `string` to that closed vocabulary on 2026-11-30 (Task
+   * 7.5.1)**, in the same change that gave this member its first producer. It
+   * was typed `string` from Story 7.1 so Story 7.5 would have a shape to
+   * produce rather than inventing one under pressure; a free `string` is also
+   * exactly the field a next author drops `String(error)` into, which is the
+   * defect the narrowing makes a compile error. */
+  readonly reason: StepFailureReason;
 }
 
 export interface CancelledStep extends StepBase {
@@ -534,7 +559,20 @@ export interface Investigation {
  * than a bare command, so the permission stage's refusal is a wire fact rather
  * than a log line. The struck sentence is left standing because it is the
  * condition that fired, exactly as worded: a tool that produces one now
- * exists. */
+ * exists.
+ *
+ * **Amended 2026-11-30 (Task 7.5.1): there are ELEVEN names, and the eleventh
+ * is the first one this product minted rather than took from
+ * `PRODUCT_SPEC.md` §33's own list.** `STEP_FAILED` is one step's own failure
+ * — the per-step half of Story 7.5's AC 3, where `INVESTIGATION_FAILED` is the
+ * whole-run one. A new name rather than a widening of `STEP_COMPLETED`'s
+ * narrow `status: "completed"` literal, decided at Story 7.5's Gate 1: the
+ * precedent in this vocabulary is **a name per lifecycle transition** (nothing
+ * here uses a status discriminant to do real work), and widening would have
+ * needed the identical §33 amendment anyway. §33 carries that amendment,
+ * dated. It is deliberately **not** a member of
+ * {@link TERMINAL_EVENT_TYPES}: a failed step does not end a run, which is the
+ * whole of AC 3. */
 export const INVESTIGATION_EVENT_TYPES = [
   "INVESTIGATION_STARTED",
   "STEP_STARTED",
@@ -544,6 +582,7 @@ export const INVESTIGATION_EVENT_TYPES = [
   "EVIDENCE_ADDED",
   "WORKSPACE_COMMAND",
   "STEP_COMPLETED",
+  "STEP_FAILED",
   "INVESTIGATION_COMPLETED",
   "INVESTIGATION_FAILED",
 ] as const;
@@ -586,9 +625,12 @@ interface InvestigationEventBase {
  * is each one's own story's to add, as a new member of this union.
  *
  * **Amended 2026-11-18 (Task 7.2.1), again 2026-11-23 (Task 7.3.1) and again
- * 2026-11-25 (Task 7.4.1): this union has NINE members.**
- * `INVESTIGATION_FAILED` became the seventh, `FINDING_CREATED` the eighth and
- * `WORKSPACE_COMMAND` the ninth; the one name still carrying no payload
+ * 2026-11-25 (Task 7.4.1) and again 2026-11-30 (Task 7.5.1): this union has
+ * TEN members.**
+ * `INVESTIGATION_FAILED` became the seventh, `FINDING_CREATED` the eighth,
+ * `WORKSPACE_COMMAND` the ninth and `STEP_FAILED` the tenth — the last of
+ * those being a name this product minted rather than one §33 already listed;
+ * the one name still carrying no payload
  * (`EVIDENCE_ADDED`) has its condition stated at
  * {@link INVESTIGATION_EVENT_TYPES}. The count is corrected rather than the
  * paragraph rewritten, because its subject — *a name in the vocabulary is not
@@ -650,6 +692,34 @@ export type InvestigationEvent =
       readonly stepId: StepId;
       readonly status: "completed";
       readonly durationMs: number;
+    })
+  /**
+   * **Added 2026-11-30 (Task 7.5.1).** One step's own failure — AC 3's
+   * per-step half, and the sibling of `STEP_COMPLETED` directly above rather
+   * than of `INVESTIGATION_FAILED` below.
+   *
+   * **Not terminal.** The run carries on to the next tool and reaches
+   * `INVESTIGATION_COMPLETED` normally however many steps failed, up to and
+   * including all of them (Story 7.5's AC 2 as corrected at Gate 1). Nothing
+   * in this epic gives `INVESTIGATION_FAILED` a producer any more.
+   *
+   * **No `TOOL_CALL_COMPLETED` precedes this one**, unlike every completed
+   * step: a thrown tool produced no `ToolOutcome`, and there is no outcome
+   * such an event could carry honestly. No `FINDING_CREATED` either — the same
+   * treatment an `inapplicable` outcome already gets, no claim and no
+   * confidence mark, because a step that threw measured nothing.
+   *
+   * **`reason` is a closed vocabulary and never a thrown message** — see
+   * {@link STEP_FAILURE_REASONS}. There is deliberately no `status: "failed"`
+   * literal beside it, unlike `STEP_COMPLETED`'s own redundant one: the event
+   * name already carries that fact, and the field there is a historical
+   * artefact rather than a shape to mirror.
+   */
+  | (InvestigationEventBase & {
+      readonly type: "STEP_FAILED";
+      readonly stepId: StepId;
+      readonly durationMs: number;
+      readonly reason: StepFailureReason;
     })
   /**
    * **Added 2026-11-25 (Task 7.4.1).** Invariant 2's own event, and the first
@@ -907,6 +977,20 @@ const stepCompletedFields: WireFields<
   durationMs: asIs,
 };
 
+/** `STEP_FAILED`'s own map (Task 7.5.1) — every field `asIs`, because the
+ * reason is a closed vocabulary word rather than an instant or a domain
+ * object. */
+const stepFailedFields: WireFields<
+  Extract<InvestigationEvent, { type: "STEP_FAILED" }>
+> = {
+  type: asIs,
+  seq: asIs,
+  investigationId: asIs,
+  stepId: asIs,
+  durationMs: asIs,
+  reason: asIs,
+};
+
 /**
  * `WORKSPACE_COMMAND`'s own map (Task 7.4.1). The outcome goes through
  * {@link toWireWorkspaceCommandOutcome} rather than `asIs`, because its
@@ -967,6 +1051,8 @@ export const toWireInvestigationEvent = (
       return toWire(findingCreatedFields, event);
     case "STEP_COMPLETED":
       return toWire(stepCompletedFields, event);
+    case "STEP_FAILED":
+      return toWire(stepFailedFields, event);
     case "WORKSPACE_COMMAND":
       return toWire(workspaceCommandFields, event);
     case "INVESTIGATION_COMPLETED":
@@ -974,11 +1060,12 @@ export const toWireInvestigationEvent = (
     case "INVESTIGATION_FAILED":
       return toWire(investigationFailedFields, event);
     default: {
-      // Exhaustive over the nine members this product emits —
+      // Exhaustive over the ten members this product emits —
       // `INVESTIGATION_FAILED` became the seventh on 2026-11-18 (Task
-      // 7.2.1), `FINDING_CREATED` the eighth on 2026-11-23 (Task 7.3.1)
-      // and `WORKSPACE_COMMAND` the ninth on 2026-11-25 (Task 7.4.1). The
-      // tenth (`EVIDENCE_ADDED`, whose condition is Epic 8's workspace)
+      // 7.2.1), `FINDING_CREATED` the eighth on 2026-11-23 (Task 7.3.1),
+      // `WORKSPACE_COMMAND` the ninth on 2026-11-25 (Task 7.4.1) and
+      // `STEP_FAILED` the tenth on 2026-11-30 (Task 7.5.1). The
+      // eleventh (`EVIDENCE_ADDED`, whose condition is Epic 8's workspace)
       // fails the build here the day its own story gives it a payload,
       // naming the member rather than leaving it silently unserialisable.
       const unhandled: never = event;

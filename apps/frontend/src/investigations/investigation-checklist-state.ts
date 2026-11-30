@@ -17,7 +17,18 @@ import {
   type ToolName,
 } from "@marketpulse/shared";
 
-export type ChecklistStepStatus = "queued" | "running" | "completed";
+/**
+ * **Four since 2026-11-30 (Task 7.5.1)** — `failed` joined the three Story 7.1
+ * shipped, in the same change that gave `STEP_FAILED` a producer.
+ *
+ * It is deliberately NOT `StepStatus` (the shared five-member vocabulary):
+ * this is what a CHECKLIST ROW can be, and `cancelled` has no producer until
+ * Task 7.5.2 gives `cancel()` a body. A row's four states are told apart by
+ * glyph shape alone — `InvestigationChecklist.tsx`'s own totality-checked
+ * presenter, where a fifth member is a compile error rather than a row
+ * drawing nothing.
+ */
+export type ChecklistStepStatus = "queued" | "running" | "completed" | "failed";
 
 export interface ChecklistStepView {
   /** `undefined` only for the client-optimistic placeholder row painted
@@ -365,6 +376,34 @@ export function applyInvestigationEvent(
         })),
       };
 
+    case "STEP_FAILED":
+      // **One row `failed`, and nothing else touched** (Task 7.5.1) — AC 3's
+      // per-step half arriving at the reducer. The run is not terminal here:
+      // the remaining steps still arrive on their own events, and
+      // `INVESTIGATION_COMPLETED` still follows.
+      //
+      // `completedAt: step.startedAt` mirrors `STEP_COMPLETED`'s own line
+      // directly above, which is itself an existing oddity rather than
+      // something this task introduced (the wire carries a duration, not a
+      // second instant) — restated rather than diverged from, so the two
+      // terminal step states read the same way.
+      //
+      // **A carried-forward stale claim is dropped here**, exactly as
+      // `STEP_COMPLETED` drops one: a step that threw measured nothing, so a
+      // previous run's answer sitting in this row is an answer to a question
+      // this run never got to ask. A fresh run's row has no claim to drop.
+      return {
+        ...state,
+        steps: updateStep(state.steps, event.stepId, (step) => ({
+          ...step,
+          status: "failed",
+          completedAt: step.startedAt,
+          durationMs: event.durationMs,
+          ...(step.stale ? { claim: undefined, confidence: undefined } : {}),
+          stale: false,
+        })),
+      };
+
     case "INVESTIGATION_COMPLETED":
       return { ...state, terminal: true };
 
@@ -405,7 +444,7 @@ export function applyInvestigationEvent(
       return state;
 
     default: {
-      // Exhaustive over the nine members `WireInvestigationEvent` has today.
+      // Exhaustive over the ten members `WireInvestigationEvent` has today.
       const unhandled: never = event;
       return unhandled;
     }
