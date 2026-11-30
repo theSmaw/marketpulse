@@ -7041,7 +7041,7 @@ no height ceiling exists on this region today and the gap's own "why it is
 not mechanisable" paragraph is unchanged; what closed is the predicate's own
 accuracy, not the design question.
 
-## `overview-market-topology-burst-absorption.spec.ts` has failed on FOUR separate, documentation-only PRs, with `overview-market-topology-live-mark.spec.ts` co-failing on two of the four
+## `overview-market-topology-burst-absorption.spec.ts` has failed on FIVE separate, documentation-only PRs, with `overview-market-topology-live-mark.spec.ts` co-failing on two of the five
 
 **Added 2026-11-21, found while shipping Story 7.2's close and Story 7.3's
 Gate 1 — neither of which touched any application code.** CI `e2e` runs
@@ -7085,6 +7085,22 @@ topology-burst-absorption.spec.ts:256:1 › a furnished, narrower population
   (`longtask` against `long-animation-frame`) and a figure **1 ms** over the
   ceiling, against #698's 6.6 ms over. `live-mark` co-failed again, making it
   **two of four** rather than two of three.
+- PR #725 (run `46391872839`, Story 7.5's own close, documentation-only —
+  `git diff --stat` against the PR confirms `CLAUDE.md`, `docs/GAPS.md`,
+  `LIVE-REHEARSAL.md` and three `planning/` files only): `overview-market-
+topology-burst-absorption.spec.ts:246:1 › the real subscribed population
+(516) absorbs 3 consecutive bursts with nothing over the 50 ms ceiling` —
+  the **same sub-test** PR #701 failed on. Verbatim: `real population (516):
+burst 3 produced a task over 50 ms within 1 s of arriving:
+[{"type":"longtask","ms":57,"at":9301.700000000012},{"type":"long-
+animation-frame","ms":69.09999999997672,"at":9292.200000000012}]`. **335
+  passed, 1 failed, 14.3 m total** — inside this workflow's own documented
+  range rather than grossly elevated like three of the four prior
+  occurrences, so the "was this run itself under contention" signal is
+  weaker here than for #698/#701/#707, though the sub-test, the population
+  and the shape of the failure (a `longtask`/`long-animation-frame` pair
+  just over the ceiling) are otherwise identical. `live-mark` did not
+  co-fail this time.
 
 **The pattern, read honestly rather than smoothed into "it's just flaky."**
 Every sub-test that has failed asserts the same thing — zero main-thread
@@ -7154,6 +7170,18 @@ specs rather than re-run past one** — until then, the correct response to
 a red run of either is to check whether the failing PR touched any
 application code at all before treating the failure as news, and to stop
 at that check rather than re-running CI to make the signal go away.
+
+**Amended 2026-11-30 by Story 7.5's own close (PR #725): a FIFTH
+occurrence, and the count above is corrected rather than restated.**
+Five occurrences, not four — still short of this file's own n = 24 floor,
+and the fifth is weaker evidence for contention than the three strongest
+prior ones (its run finished in 14.3 minutes, inside this workflow's own
+documented range, rather than the 18+ minutes that flagged #698/#701/
+#707 as plausibly under load) but is otherwise the same shape: the same
+real-516-population sub-test PR #701 failed on, a `longtask`/`long-
+animation-frame` pair landing just over the 50 ms ceiling, zero
+application code in the PR's own diff. `live-mark` did not co-fail this
+time, which is now two of five rather than two of four.
 
 ## A full `e2e` run took 17.0 minutes against this workflow's own documented 69–73 s, with zero test failures
 
@@ -7876,10 +7904,19 @@ Then open `/securities/QQQ`, press `Investigate`, and read the panel: no
 sentence. Discharged by the first event arm that states why no command was
 produced.
 
-**Owner: Story 7.5**, which already owns what a reader is told about a failed
-run and the per-step degradation around it — the same taxonomy question with the
-same two candidate homes, and the first story that will have to tell a thrown
-producer from a subject with nothing to highlight.
+**Re-owned 2026-11-30 at Story 7.5's own Gate 1, which took the taxonomy
+question and declined this one.** Story 7.5 built the equivalent
+"honest absence vs. real failure" distinction for tools (`STEP_FAILED`
+vs. a `refused`/`inapplicable` outcome) but deliberately did not extend
+it to the `WORKSPACE_COMMAND` producer path — taking it would have been
+a third new wire shape in one story (`STEP_FAILED` and
+`INVESTIGATION_CANCELLED` are the other two), and the Product Owner
+judged that too much for one story's time budget. **Owner: the first
+surface that is supposed to tell a reader why no highlight was
+placed** — a condition rather than a story number, matching
+`workspace-highlight.ts`'s own reversal trigger for the sibling "a
+command was refused" case. Epic 8's evidence workspace is the likely
+home.
 
 ## No performance figure exists anywhere in Story 7.4, and two of its tasks added a per-live-batch cost to the one region with a published 60 FPS figure
 
@@ -8066,3 +8103,52 @@ model-driven runs.
 **Owner: a person with a screen reader, before Epic 11 hands this surface to an
 agent** — the same owner and the same condition every entry in this section has
 carried since the first one.
+
+## A tool that never resolves leaves an investigation stuck `running` forever — Story 7.5's own cancellation is a reader's action, not a timeout, and nothing in this epic answers the other half
+
+**Added 2026-11-30 at Story 7.5's Gate 1 shaping, recorded rather than
+fixed per that story's own stated scope** (`STORY.md`'s AC 1: "a
+reader's action, not a timeout").
+
+Two real safety nets now guard against an investigation sitting
+`running` forever: Task 7.2.1's original net (a thrown tool, now
+narrowed by Task 7.5.1 to catch only a genuine orchestrator-level
+failure — a store write, the clock, an event append) and Task 7.5.1's
+own per-step `try` (a thrown tool specifically, converted to
+`STEP_FAILED`). Neither catches the case where `await tool.run(...)`
+simply **never settles** — a hung database connection, a vendor API
+that never answers, a promise nobody rejects. That leaves the
+investigation `running` forever, un-evictable at the store's 200-entry
+cap (the eviction predicate explicitly never reclaims a running entry),
+with `POST /investigations`' second-press idempotency handing the stuck
+run back to every later press for that symbol — the identical
+stuck-forever shape Task 7.2.1 was written to close, reopened through a
+door neither of the two existing nets was built to watch.
+
+**Cancellation does not help here either, by this story's own design.**
+`Stop` is a reader's action: if nobody notices the run is stuck, nobody
+presses it. And even a reader who does press `Stop` only sets a flag the
+orchestrator's loop checks **between** steps — a step that never returns
+is a step the loop is still inside, so the flag is recorded and never
+read.
+
+**Why this is recorded rather than fixed here**: a timeout needs a
+chosen duration, and no tool in this pipeline has ever been measured
+against a real vendor under real failure conditions (every one of this
+epic's own figures is taken against a healthy local store or a healthy
+deployed one) — picking a number now would be invented rather than
+measured, exactly the thing `CLAUDE.md`'s own "a tolerance is measured,
+never argued" rule exists to prevent.
+
+**Re-measure:** a fake `RunnableTool` whose `run` returns a promise that
+never resolves, run through the real orchestrator with a fake clock —
+assert the investigation is still `running` after an arbitrarily long
+fake-clock advance, and that `POST /investigations` for the same symbol
+keeps returning the same stuck id.
+
+**Owner: the first tool whose own read has no timeout of its own** — a
+condition rather than a story number. Every tool this epic has shipped
+reads either an in-memory store or a local database with no vendor
+round trip in the path; the first tool that calls out to something this
+process does not control (a live vendor API, most plausibly) is the one
+that actually needs this answered rather than recorded.
