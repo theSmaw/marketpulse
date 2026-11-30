@@ -1,6 +1,6 @@
 # Task 7.5.4 — The sweep and the close
 
-**Status:** Not started
+**Status:** Complete — 2026-11-30, awaiting Gate 2 Product Owner acceptance.
 **Story:** [7.5 Cancellation & Partial Failure](STORY.md)
 **Depends on:** 7.5.1, 7.5.2, 7.5.3
 
@@ -69,3 +69,68 @@ N.M`/`Owner:` line written during Tasks 7.5.1–7.5.3 and confirm each
 4. The sideways-hand-off count is stated, not assumed to be zero.
 5. The Product Owner has accepted the story at Gate 2, and the close
    commit is made only after that acceptance.
+
+## What was done — 2026-11-30
+
+**All four `Done when` document items complete; item 5 (Gate 2
+acceptance) is what this PR waits on.**
+
+- **`docs/GAPS.md`** gained the hung-tool/no-timeout entry (reversal
+  trigger: _the first tool whose own read has no timeout of its own_)
+  and the zero-peers entry's re-owner was updated to the condition Gate
+  1 decided ("the first surface that is supposed to tell a reader why
+  no highlight was placed", Epic 8 likely).
+- **`CLAUDE.md`** gained Story 7.5's own paragraph in Current State,
+  and one stale claim from Story 7.4's own paragraph (the zero-peers
+  gap being "owned by Story 7.5") was corrected in the same change,
+  since it would otherwise have gone false the moment this file was
+  read again.
+- **`LIVE-REHEARSAL.md`** gained an unwatched row for Story 7.5, naming
+  three things only a sitting returns (whether a failed step's sentence
+  reads as honest or as broken; whether `Stop` is discoverable at all
+  given it may never be caught mid-press; whether the run-level
+  summary reads as careful or as a fault).
+- **Sideways check, counted rather than assumed.** `grep -o "Story
+[0-9]\+\.[0-9]\+"` over this story's own `STORY.md` and four task
+  files returns **35** occurrences — but that pattern cannot see an
+  epic-level hand-off by construction, since Epic 10 and Epic 8 are not
+  yet decomposed into stories. A second pass, `grep -o "Epic [0-9]\+"`,
+  found the real candidates: **2** pre-existing `Epic 10` mentions (in
+  `TASK-02-cancellation-for-real.md`, both already folded into
+  `docs/GAPS.md`'s own entries) and **3** pre-existing `Epic 8`/`Epic
+12` mentions in `STORY.md` (the zero-peers gap and two already-closed
+  out-of-scope decisions, neither new). Of the 35 `Story N.M` hits,
+  every one is a backward reference to an already-closed story (7.1,
+  7.2, 6.4, 6.8, 6.9, 3.10, 7.7) or this story naming itself — none
+  carries a forward obligation a sibling story's own file could act on.
+  **The one genuine miss**: the two `Epic 10` mentions — the hung-tool
+  gap and `Stop`'s measured observability figure, both explicitly
+  scoped in this story's own prose to "Epic 10's model-driven runs" —
+  had reached `docs/GAPS.md` but **not** Epic 10's own `EPIC.md`, which
+  is exactly the gap this check exists to catch (its own precedent:
+  Story 6.9's close found and fixed the identical miss one epic over).
+  Added a new "Handed here by Story 7.5's close" section to
+  `planning/epic-10-ai-assisted-investigations/EPIC.md`, in words that
+  epic's own decomposition can act on rather than a link back here. The
+  zero-peers gap's own re-owner is a condition rather than a firm
+  epic assignment ("likely home: Epic 8"), so no corresponding write
+  into Epic 8's `EPIC.md` was made — forcing one would overstate a
+  decision Gate 1 deliberately left open.
+- **`STORY.md`** gained a dated amendment to the Gate 1 record (`Stop`'s
+  observability going from a prediction to a measurement) and its own
+  status line updated to reflect all four tasks complete.
+
+### Gates
+
+`pnpm verify` and `pnpm links` both green on the documentation-only
+diff; no source files touched by this task.
+
+## For a stakeholder — a status report, 2026-11-30
+
+This is the record, not the product — nothing changed on any screen.
+Every acceptance criterion this story now has is verdicted with
+evidence in the Gate 2 report presented alongside this PR. Two real
+things were found doing the sweep rather than assumed clean: a stale
+claim in `CLAUDE.md` (fixed in the same change) and a genuine missing
+sideways hand-off to Epic 10 (fixed by writing it there). Gate 2
+acceptance is the one thing this task does not do for itself.

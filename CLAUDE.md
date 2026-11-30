@@ -682,8 +682,12 @@ note stack (reordered), and a landmark-only highlight (investigating
 `TopologyHighlightInk` union closes it, a fourth outcome a compile
 error). A fourth finding — a zero-peers subject (`QQQ`/`DIA`/`IWM`) gets
 no sentence anywhere — was judged not safely fixable without new wire
-shape and is owned by Story 7.5, which already owns telling a thrown
-producer from a subject with nothing to highlight.
+shape. ~~Owned by Story 7.5~~ — **re-owned 2026-11-30 at that story's own
+Gate 1**, which took the equivalent taxonomy question for tools
+(`STEP_FAILED`) but declined to extend it to this producer path, judging
+a third new wire shape too much for one story. Owner now: the first
+surface meant to tell a reader why no highlight was placed (Epic 8's
+evidence workspace, likely).
 
 **What no gated machine and no person has ever seen**: the ink itself —
 CI has zero bars and no composite generation, so every equity draws
@@ -695,6 +699,80 @@ figure exists anywhere in this story for the new per-live-batch costs its
 highlight and filter paths add to the one region with a published 60 FPS
 figure — zero cost while no highlight is in force, unmeasured while one
 is.
+
+**Story 7.5 (Cancellation & Partial Failure): all four tasks shipped
+2026-11-30, making two of `Investigation.status`'s five states real for
+the first time.** A thrown tool now degrades only its own step —
+`STEP_FAILED`, a new wire event, marks that row with an honest sentence
+while every other step keeps running, and the investigation completes
+normally regardless of how many steps fail, up to and including all
+six. `AgentProvider.cancel()` is a real effect rather than a documented
+no-op: a `Stop` control (replacing `Investigate` in the same tab stop,
+cycling label) halts the orchestrator before its next queued step
+starts, letting a step already running finish or fail on its own.
+`INVESTIGATION_CANCELLED` ships as a new terminal wire event; both new
+events are dated amendments to `PRODUCT_SPEC.md` §33's closed
+ten-name vocabulary, now twelve. A run-level sentence
+(`5 of 6 steps completed, 1 failed.`, `Stopped after 3 of 6 steps.`)
+and a `not run` word in the checklist's already-reserved duration
+column make a cancelled or partially-failed run's final state
+distinguishable at a glance, per AC 8 — a visual claim verified by
+`pnpm probe`, not by a green suite, the same honest-open shape Story
+7.2's own AC 2 shipped.
+
+**Three of the story's eight original acceptance criteria were
+corrected or struck at Gate 1, before any code was written, by five
+parallel shaping passes.** AC 2 was self-contradictory as drafted (its
+own wording made `failed` describe every ordinary successful run too).
+AC 4's named example — an untracked security — was never reachable via
+a throw in the first place, since every tool already answers it as an
+honest `refused` outcome; `INVESTIGATION_FAILED` ships with no producer
+from a tool's own throw and no synthetic business-rule trigger, leaving
+today's six-honest-refusals behaviour for an untracked symbol
+unchanged. AC 5 (`Retry?`) was struck entirely: four independent
+shaping passes found the same structural blocker — the SSE stream
+closes at the first terminal event, and a six-step run completes at
+Story 7.2's own measured p50 of 32.0 ms, so neither "retry while
+running" (unpressable) nor "retry after terminal" (needs the stream's
+stop condition and event-sequence ownership to change) fits without a
+dedicated wire/stream story of its own.
+
+**A real regression was found and fixed before any of this shipped,
+by the task's own independent review rather than by a later story
+discovering it.** Narrowing the catch boundary to fix AC 3's blast
+radius had silently removed Task 7.2.1's own guarantee against a
+genuinely stuck investigation for a _different_ failure class — the
+orchestrator's own machinery throwing (a store write, the clock, an
+event append), not a tool. Restored as a second, narrower `try`/`catch`
+around the whole run that only that class of failure can reach, so
+`INVESTIGATION_FAILED` keeps exactly one real producer rather than
+none at all.
+
+**`Stop`'s own observability went from a prediction to a measurement
+during this story, and the prediction held.** The tester's Gate-1
+figure — this epic's six-step pipeline completing too fast for any
+human press or unaided browser test to catch mid-run — was confirmed
+with a real number: against a real local store, a cancel request
+answered at 28.3 ms, always landing during step 6, on 5 of 5 symbols
+tried. Shipped anyway, verified at the unit level with a controllable
+fake tool, with no synthetic delay added to production code to
+manufacture an observable window — the same discipline this epic
+already applied to Story 7.2's unmeasured sixth step and Story 7.4's
+CI-only-ever-`unscored` nodes.
+
+**What shipped open, named with owners.** A tool that never resolves
+(rather than throwing) still leaves an investigation stuck `running`
+forever — neither of this story's two safety nets catches a hung
+promise, and cancellation cannot help either, since `Stop` only sets a
+flag the orchestrator checks between steps; `docs/GAPS.md` carries it
+with a condition (_the first tool whose own read has no timeout of its
+own_) rather than a chosen, unmeasured duration. The transient
+`Stopping…` control state has no visual treatment beyond its own label
+— flagged on review, not decided. The zero-peers taxonomy gap Story 7.4
+handed this story was deferred again, re-owned to the first surface
+meant to explain an absent highlight (Epic 8, likely). And nobody has
+watched any of this against a deployed backend — `LIVE-REHEARSAL.md`
+carries an unwatched row.
 
 ### What a user can see today
 
