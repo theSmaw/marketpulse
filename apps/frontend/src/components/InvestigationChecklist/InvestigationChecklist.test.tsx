@@ -1,7 +1,8 @@
 // `InvestigationChecklist`, driven by plain `ChecklistState` fixtures — the
 // same convention `FeedIndicator.test.tsx` states for its own marker: a
 // shape is a CSS class this level does not assert on, and what a test CAN
-// see is text, structure (an `<svg>` only ever appears for `complete`) and
+// see is text, structure (an `<svg>` appears only for `complete` and, since
+// Task 7.5.1, `failed` — `Marker`'s own two shapes are not svg) and
 // the live region's own content. Shape-level verification (dashed vs. ring,
 // in greyscale) is this component's own stories file and the browser suite.
 
@@ -12,6 +13,7 @@ import type { ChecklistState } from "../../investigations/index.js";
 import { CONNECTION_LOST_SENTENCE } from "../../investigations/index.js";
 import {
   InvestigationChecklist,
+  STEP_FAILED_SENTENCE,
   UNTRACKED_SUBJECT_SENTENCE,
 } from "./InvestigationChecklist.js";
 import styles from "./InvestigationChecklist.module.css";
@@ -540,6 +542,181 @@ describe("an inapplicable row (Task 7.3.5, AC 3)", () => {
 // `WORKSPACE_COMMAND` is ever sent and `/`'s topology does not react at all.
 // Without this sentence that absence is indistinguishable from the feature
 // being broken — ADR 0029's rule arriving at a refusal rather than at a figure.
+describe("a failed row (Task 7.5.1)", () => {
+  const FAILED: ChecklistState = {
+    symbol: "NVDA",
+    investigationId: "inv-1",
+    steps: [
+      {
+        id: "step-1",
+        description: "Measure move",
+        status: "completed",
+        startedAt: "2026-11-30T13:59:59.900Z",
+        completedAt: "2026-11-30T14:00:00.000Z",
+        durationMs: 100,
+        claim: "Traded at 184.52 on 12,480 shares in the latest bar",
+        confidence: "SUPPORTED",
+        stale: false,
+      },
+      {
+        id: "step-2",
+        description: "Compare against sector benchmark",
+        status: "failed",
+        startedAt: "2026-11-30T14:00:00.000Z",
+        completedAt: "2026-11-30T14:00:00.012Z",
+        durationMs: 12,
+        claim: undefined,
+        confidence: undefined,
+        stale: false,
+      },
+      {
+        id: undefined,
+        description: undefined,
+        status: "queued",
+        startedAt: undefined,
+        completedAt: undefined,
+        durationMs: undefined,
+        claim: undefined,
+        confidence: undefined,
+        stale: false,
+      },
+    ],
+    terminal: true,
+    connectionLost: false,
+  };
+
+  const renderFailed = () =>
+    render(
+      <InvestigationChecklist
+        checklist={FAILED}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+      />,
+    );
+
+  it("draws its own sentence, and nothing from the thrown error", () => {
+    // The backend sends `reason: "tool-threw"` and no prose at all — one home
+    // for the sentence (ADR 0029), and the standing rule that a thrown message
+    // never reaches a client. Asserted by identity against the exported
+    // constant rather than by re-typing the string.
+    renderFailed();
+
+    expect(screen.getByText(STEP_FAILED_SENTENCE)).toBeTruthy();
+    expect(document.body.textContent).not.toContain("tool-threw");
+  });
+
+  it("does NOT restate the description the row already draws above it", () => {
+    // Settled on this task's own review. The first draft composed the
+    // sentence from `step.description`, so the row read `Compare against
+    // sector benchmark` over `Compare against sector benchmark — failed.` —
+    // one fact with two homes on one row. The `inapplicable` sentence beside
+    // it does not repeat the description either.
+    const { container } = renderFailed();
+    const failedRow = container.querySelector('[data-step="failed"]');
+
+    expect(
+      failedRow?.textContent.match(/Compare against sector benchmark/gu),
+    ).toHaveLength(1);
+  });
+
+  it("draws NO confidence mark — there is no claim to grade", () => {
+    const { container } = renderFailed();
+
+    // `ConfidenceMark` is the only thing in this row that carries that class.
+    expect(container.textContent).not.toContain("SUPPORTED, ");
+    const failedRow = container.querySelector('[data-step="failed"]');
+    expect(failedRow?.querySelectorAll("p")).toHaveLength(3);
+  });
+
+  it("tells the failed row from the completed one by SHAPE, with no colour anywhere", () => {
+    // This product's standing rule: colour is never the sole encoding. The
+    // two statuses that draw an `<svg>` must draw DIFFERENT path data —
+    // asserted comparatively rather than against a literal, so redrawing
+    // either glyph in `Icon.tsx` does not falsify this test.
+    const { container } = renderFailed();
+
+    const completedPath = container
+      .querySelector('[data-step="completed"] svg path')
+      ?.getAttribute("d");
+    const failedPath = container
+      .querySelector('[data-step="failed"] svg path')
+      ?.getAttribute("d");
+
+    expect(completedPath).toBeTruthy();
+    expect(failedPath).toBeTruthy();
+    expect(failedPath).not.toBe(completedPath);
+    // No inline colour on either glyph's wrapper — the glyph inherits
+    // `currentColor` and nothing here spends the price or anomaly ramp.
+    expect(container.innerHTML).not.toMatch(/style="[^"]*color/u);
+  });
+
+  it("publishes `failed` as the row's own `data-step`, beside its neighbours", () => {
+    const { container } = renderFailed();
+
+    expect(
+      [...container.querySelectorAll("[data-step]")].map((row) =>
+        row.getAttribute("data-step"),
+      ),
+    ).toStrictEqual(["completed", "failed", "queued"]);
+  });
+
+  it("never breathes, however pastCoverThreshold is set — only a RUNNING step does", () => {
+    const { container } = render(
+      <InvestigationChecklist
+        checklist={FAILED}
+        announcement=""
+        pastCoverThreshold
+        subjectUntracked={false}
+      />,
+    );
+
+    expect(
+      container.querySelector(`[data-step="failed"].${String(styles.running)}`),
+    ).toBeNull();
+  });
+
+  it("adds zero focusable elements and zero handlers — no `Retry?`, struck at Gate 1", () => {
+    // Retry is out of this story's scope entirely (`STORY.md`'s own "Out of
+    // scope"), and the easiest way to ship it by accident is one button.
+    const { container } = renderFailed();
+
+    const failedRow = container.querySelector('[data-step="failed"]');
+    expect(failedRow?.querySelectorAll("button, a, [tabindex]")).toHaveLength(
+      0,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByText(/retry/iu)).toBeNull();
+  });
+
+  it("says the same thing on a row whose description this browser never saw", () => {
+    // Reachable in principle: `STEP_FAILED` is keyed on a `stepId`, and
+    // `updateStep`'s own earliest-placeholder clause can land it on a row
+    // whose `STEP_STARTED` this browser never saw (a replayed stream joined
+    // mid-run). A sentence that names no step needs no fallback for it, which
+    // is one state fewer than the composed draft had.
+    const { container } = render(
+      <InvestigationChecklist
+        checklist={{
+          ...FAILED,
+          steps: FAILED.steps.map((step) =>
+            step.status === "failed"
+              ? { ...step, description: undefined }
+              : step,
+          ),
+        }}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+      />,
+    );
+
+    const failedRow = container.querySelector('[data-step="failed"]');
+    expect(failedRow?.textContent).toContain(STEP_FAILED_SENTENCE);
+    expect(failedRow?.textContent).not.toContain("undefined");
+  });
+});
+
 describe("the untracked-subject sentence (Task 7.4.4)", () => {
   it("states why the related-securities answer is absent", () => {
     render(

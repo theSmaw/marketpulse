@@ -678,3 +678,140 @@ describe("TOOL_CALL_COMPLETED's inapplicable sentence (Task 7.3.5, closing AC 3'
     });
   });
 });
+
+// --------------------------------------------------------------------------
+// Task 7.5.1 — one step's own failure
+// --------------------------------------------------------------------------
+
+describe("applyInvestigationEvent — STEP_FAILED", () => {
+  /** Two real steps started, so "only one row changed" is checkable. */
+  const twoStarted = () => {
+    let state = applyInvestigationEvent(optimisticChecklist("NVDA"), {
+      type: "STEP_STARTED",
+      seq: 1,
+      investigationId: "inv-1",
+      stepId: "step-1",
+      description: "Measure price anomaly",
+      tool: "calculate_return_percentile",
+      startedAt: "2026-11-30T14:00:00.000Z",
+    });
+    state = applyInvestigationEvent(state, {
+      type: "STEP_STARTED",
+      seq: 2,
+      investigationId: "inv-1",
+      stepId: "step-2",
+      description: "Compare against sector benchmark",
+      tool: "compare_securities",
+      startedAt: "2026-11-30T14:00:00.012Z",
+    });
+    return state;
+  };
+
+  it("marks the named row `failed` and leaves every other row alone", () => {
+    const state = applyInvestigationEvent(twoStarted(), {
+      type: "STEP_FAILED",
+      seq: 3,
+      investigationId: "inv-1",
+      stepId: "step-2",
+      durationMs: 12,
+      reason: "tool-threw",
+    });
+
+    expect(state.steps[1]).toStrictEqual({
+      id: "step-2",
+      description: "Compare against sector benchmark",
+      status: "failed",
+      startedAt: "2026-11-30T14:00:00.012Z",
+      // `STEP_COMPLETED`'s own idiom — the wire carries a duration, not a
+      // second instant.
+      completedAt: "2026-11-30T14:00:00.012Z",
+      durationMs: 12,
+      // A step that threw mints no finding, so there is no claim and no
+      // confidence mark — the same treatment `inapplicable` gets.
+      claim: undefined,
+      confidence: undefined,
+      stale: false,
+    });
+    expect(state.steps[0]?.status).toBe("running");
+    expect(state.steps[2]?.status).toBe("queued");
+  });
+
+  it("does NOT make the run terminal, and does not report a lost connection", () => {
+    // AC 2/AC 3: a failed step is a step's own outcome. The remaining steps
+    // still arrive, and so does `INVESTIGATION_COMPLETED` — which is what
+    // keeps `withConnectionLost` from drawing the dropped-stream sentence
+    // over a run that is still going.
+    const failed = applyInvestigationEvent(twoStarted(), {
+      type: "STEP_FAILED",
+      seq: 3,
+      investigationId: "inv-1",
+      stepId: "step-2",
+      durationMs: 12,
+      reason: "tool-threw",
+    });
+
+    expect(failed.terminal).toBe(false);
+    expect(failed.connectionLost).toBe(false);
+
+    const completed = applyInvestigationEvent(failed, {
+      type: "INVESTIGATION_COMPLETED",
+      seq: 9,
+      investigationId: "inv-1",
+      status: "completed",
+      completedAt: "2026-11-30T14:00:00.100Z",
+      stepCount: 6,
+    });
+    expect(completed.terminal).toBe(true);
+  });
+
+  it("drops a second press's carried-forward claim rather than leaving it looking current", () => {
+    // `STEP_COMPLETED`'s own rule, one status over: a row still `stale` when
+    // its own terminal event lands never got THIS run's finding, and a step
+    // that threw never will. The previous run's answer is an answer to a
+    // question this run did not get to ask.
+    const stale: ChecklistState = {
+      symbol: "NVDA",
+      investigationId: undefined,
+      steps: [
+        {
+          id: undefined,
+          description: undefined,
+          status: "queued",
+          startedAt: undefined,
+          completedAt: undefined,
+          durationMs: undefined,
+          claim: "Sector comparison — −3.10 pts against XLK over 5 min",
+          confidence: "SUPPORTED",
+          stale: true,
+        },
+      ],
+      terminal: false,
+      connectionLost: false,
+    };
+
+    let state = applyInvestigationEvent(stale, {
+      type: "STEP_STARTED",
+      seq: 1,
+      investigationId: "inv-2",
+      stepId: "step-1",
+      description: "Compare against sector benchmark",
+      tool: "compare_securities",
+      startedAt: "2026-11-30T14:00:00.000Z",
+    });
+    state = applyInvestigationEvent(state, {
+      type: "STEP_FAILED",
+      seq: 2,
+      investigationId: "inv-2",
+      stepId: "step-1",
+      durationMs: 3,
+      reason: "tool-threw",
+    });
+
+    expect(state.steps[0]).toMatchObject({
+      status: "failed",
+      claim: undefined,
+      confidence: undefined,
+      stale: false,
+    });
+  });
+});

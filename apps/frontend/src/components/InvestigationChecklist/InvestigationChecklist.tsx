@@ -1,5 +1,6 @@
 import type {
   ChecklistState,
+  ChecklistStepStatus,
   ChecklistStepView,
 } from "../../investigations/index.js";
 import { CONNECTION_LOST_SENTENCE } from "../../investigations/index.js";
@@ -62,7 +63,10 @@ import styles from "./InvestigationChecklist.module.css";
 // Nothing in this file was changed for it.
 //
 // `queued` = `Marker shape="dashed"` (its own existing meaning, "not yet"),
-// `running` = `Marker shape="ring"`, `completed` = `Icon name="check"`. The
+// `running` = `Marker shape="ring"`, `completed` = `Icon name="check"`,
+// `failed` = `Icon name="alert"` (Task 7.5.1 — a fourth SHAPE and no hue at
+// all, this product's standing rule that colour is never the sole encoding;
+// the triangle is distinct from the tick in greyscale and at 390). The
 // security-identity arrival mark two hundred pixels up this same page is
 // already a solid disc meaning *a bar arrived*; a second disc here meaning *a
 // step finished* would be a fourth meaning for one silhouette, which `Marker`'s
@@ -282,11 +286,7 @@ function Row({
           step.status === "running" ? styles.glyphRunning : styles.glyphQueued,
         )}
       >
-        {step.status === "completed" ? (
-          <Icon name="check" />
-        ) : (
-          <Marker shape={step.status === "queued" ? "dashed" : "ring"} />
-        )}
+        <StepGlyph status={step.status} />
       </span>
       <p className={cx(styles.description)}>{step.description ?? NBSP}</p>
       <p className={cx(styles.duration)}>
@@ -329,7 +329,27 @@ function Row({
        * Epic 8's by citation and the easiest way to ship them early by accident
        * is one `onClick`.
        */}
-      {step.claim === undefined ? null : (
+      {/*
+       * **A failed step's own sentence, in the claim's own slot** (Task
+       * 7.5.1). A step that threw mints no finding, so `step.claim` is
+       * `undefined` and this is the one thing on that line — the two are
+       * mutually exclusive rather than stacked.
+       *
+       * It carries no `ConfidenceMark`: there is no claim to grade, which is
+       * the same treatment an `inapplicable` step already gets.
+       *
+       * **It does not restate the description above it** — see
+       * {@link STEP_FAILED_SENTENCE} for why the first draft did and why that
+       * was wrong.
+       *
+       * `styles.claim` is reused rather than a second class declared, so the
+       * geometry, the micro type and the settle are identical to a real
+       * claim's — the difference a reader meets is the glyph's shape and the
+       * word, which is where this product puts a difference.
+       */}
+      {step.status === "failed" ? (
+        <p className={cx(styles.claim)}>{STEP_FAILED_SENTENCE}</p>
+      ) : step.claim === undefined ? null : (
         <p
           className={cx(
             styles.claim,
@@ -354,6 +374,67 @@ function Row({
     </li>
   );
 }
+
+/**
+ * **One home for one row's glyph, and a fifth `ChecklistStepStatus` is a
+ * compile error here** (Task 7.5.1).
+ *
+ * It was two nested ternaries until `failed` arrived, which is the shape that
+ * silently draws a running-step's ring for a status nobody considered. A
+ * `switch` with a `never` default is the totality check `STEP_STATUS_LABEL`'s
+ * own `satisfies Record<…>` idiom provides one layer up.
+ *
+ * **Shape and nothing else.** No member here sets a colour: `Icon` draws in
+ * `currentColor` and `Marker`'s two tones are the achromatic
+ * `--ink-secondary`/`--ink-primary` pair the wrapper already picks. The four
+ * states are therefore distinguishable in greyscale, which is this product's
+ * standing rule rather than this component's preference.
+ */
+function StepGlyph({ status }: { readonly status: ChecklistStepStatus }) {
+  switch (status) {
+    case "queued":
+      return <Marker shape="dashed" />;
+    case "running":
+      return <Marker shape="ring" />;
+    case "completed":
+      return <Icon name="check" />;
+    case "failed":
+      return <Icon name="alert" />;
+    default: {
+      const unhandled: never = status;
+      return unhandled;
+    }
+  }
+}
+
+/**
+ * **What a failed step's row says, written here rather than sent as prose**
+ * (Task 7.5.1) — the backend sends a closed vocabulary word
+ * (`reason: "tool-threw"`) and no sentence at all, which is ADR 0029's
+ * one-home rule plus the standing rule that a thrown message never reaches a
+ * client.
+ *
+ * **It names no step, and that is the one-fact-one-home rule rather than a
+ * shortfall** (settled on this task's own review). The first draft composed
+ * the sentence from the step's own `description` — `PRODUCT_SPEC.md` §36's
+ * `Peer comparison failed.` read literally — but §36 draws that as a whole
+ * row, and this component already draws the description on the line directly
+ * above: the composed version rendered `Compare against sector benchmark`
+ * over `Compare against sector benchmark — failed.`, one fact with two homes
+ * on one row. The `inapplicable` sentence beside it is the precedent and does
+ * not repeat the description either (`inapplicableClaim` opens with the
+ * finding's own subject noun — `Sector comparison — it is the sector
+ * benchmark itself`), so the register here is the row's: the description says
+ * **which** step and this line says **what happened to it**.
+ *
+ * A terminal stop, unlike the claim slot's other two tenants, because this is
+ * a sentence about the run in §36's own voice (`Peer comparison failed.`,
+ * `Filing search unavailable.`) rather than a `subject — reason` claim.
+ *
+ * Exported so the sentence is asserted by identity rather than re-typed,
+ * which is `UNTRACKED_SUBJECT_SENTENCE`'s own precedent in this file.
+ */
+export const STEP_FAILED_SENTENCE = "This step failed.";
 
 /** Room and nothing else, where a cell would be — `AbnormalMove.tsx`'s own
  * idiom, carried over rather than reinvented. */
