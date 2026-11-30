@@ -1182,3 +1182,154 @@ The orchestrator test asserts what IS reachable, and says so.
 
 **And no person has watched any of this.** `LIVE-REHEARSAL.md` still carries no
 row for this epic, owed by Story 7.7.
+
+## 17. Story 7.5, Task 7.5.3 — a finished run says what it did, and the rows that never started say so
+
+Tasks 7.5.1 and 7.5.2 made a failed step and a stopped run **reachable**. This
+task is what makes the combination **legible**: a run-level sentence, a `not
+run` word on the rows that never started, and the live region saying all of it
+once.
+
+### 17.1 One builder, two renderings — `investigations/run-outcome.ts`
+
+`describeRunOutcome(state)` is the only producer of the sentence.
+`InvestigationChecklist` draws it under the rows; `use-investigation.ts`'s
+`liveRegionText` speaks it. A sentence assembled in the component would be the
+second copy ADR 0029 refuses, and it is the copy that would not move the day
+the spoken wording did.
+
+The register is `Movers`'/`Market breadth`' own — **state the population and
+the cut**, no threshold, no status word, no verdict about the product:
+
+| terminal shape                | sentence                                       |
+| ----------------------------- | ---------------------------------------------- |
+| completed, nothing failed     | _(none — the ordinary run is unchanged)_       |
+| completed, some failed        | `5 of 6 steps completed, 1 failed.`            |
+| completed, every step failed  | `None of the 6 steps could answer.`            |
+| cancelled                     | `Stopped after 3 of 6 steps.`                  |
+| cancelled, with a failed step | `Stopped after 4 of 6 steps, 1 failed.`        |
+| failed (orchestrator-level)   | `The investigation failed after 4 of 6 steps.` |
+
+**The ordinary run draws nothing, and that is the decision rather than an
+omission.** Six ticks already say _6 of 6 completed_; a line restating it is a
+second home for a fact a reader can count, and ADR 0029's rule is that a clause
+renders only when its own data is present. What earns the sentence is the thing
+the glyphs cannot be counted for at a glance: **how many never answered, and
+why not**.
+
+**Three smaller decisions inside it.** The counted noun is keyed on the
+**denominator** (`5 of 6 steps`, `1 of 1 step`) and is one function, tested at
+1 and 2 — this product shipped `1 are high` once already, in two separate
+builders, in the one sentence on the topology a listener hears. `failed` is a
+past-tense verb and takes **no agreement** at all, which is why the conjunct is
+`, 1 failed` rather than `, 1 step failed` — `measured-set.ts`'s own `had`
+escape, one surface over. And the all-failed arm is keyed on `completed === 0`
+rather than on `failed === total`, which are the same condition on a completed
+run and differ only in which numeral an unreachable mixture would print: this
+one prints _none_, the other would print `0 of 6 steps completed`.
+
+The two unreachable-by-construction arms (`Stopped before any step finished.`,
+and its `failed` twin) are written anyway, because the function is total and a
+bare `0 of 6` is the one thing a reader must never meet from a path nobody
+checked. §16's own measurement is why they have no producer.
+
+### 17.2 `not run` costs nothing, and the figure is why it is a word rather than a dash
+
+The duration column has been `8ch` of reserved room since Task 7.1.4, held by a
+space. A `queued` row on a run that settled `cancelled` or `failed` fills it
+with `not run` instead.
+
+**Measured before it shipped, at all four widths** (`pnpm probe --story …
+--all`): `duration.notRun` is **49 × 18** — byte-for-byte the box an ordinary
+`12 ms` cell occupies, at 1440, 1024, 768 and 390. One line, no wrap, no new
+layout anywhere. That is what settled it against the plainer `—` the task file
+offered as the fallback: a dash says _nothing here_ rather than _this never
+happened_, and it would be a third meaning for a dash on a screen that already
+spends one on an unconfigured provider.
+
+**The marker is deliberately unchanged** — a never-run row draws the same
+dashed `Marker` a row still waiting its turn draws, because it genuinely never
+ran and a fifth glyph would be a second encoding of a fact the sentence already
+states. The consequence is that **the word is the whole difference**, which is
+what the component's own test asserts.
+
+### 17.3 The live region gains two arms, and still writes once
+
+`liveRegionText`'s terminal branch leads with the outcome sentence and follows
+with the finding count:
+
+```
+Stopped after 3 of 6 steps. 2 findings supported, 1 possible
+5 of 6 steps completed, 1 failed. 4 findings supported
+None of the 6 steps could answer.
+```
+
+`confidenceCountSummary`'s zero-findings fallback (`Investigation complete — no
+findings produced`) is split out as `findingCountClause`, which answers
+`undefined` instead — so an outcome sentence that already says nothing was
+found is not followed by a second sentence saying it again. The plain-completed
+arm is byte-identical to what Task 7.3.3 shipped.
+
+**No per-step failure announcement**, which is Task 7.3.3's own
+transcript-into-summary argument arriving at a failure rather than at a
+finding: six steps failing independently inside one ~32 ms run would queue six
+polite writes no listener could parse.
+
+### 17.4 What AC 8 is verified by, and what it is NOT verified by
+
+**AC 8 is a visual claim and this task's `pnpm probe` sweep is its acceptance
+evidence — not a green suite.** Nothing below `pnpm e2e` sees a layout, and
+`pnpm e2e` itself cannot reach either new picture **as it is configured**: on
+any store this product has, every tool **refuses** rather than throwing (CI's
+has zero bars and no provider, and a refusal is an outcome), and §16's figures
+say a cancel request cannot land inside the run's own 32 ms. So the six
+terminal shapes were photographed from Storybook —
+`investigations-investigationchecklist--terminal-shapes` and its
+`…--terminal-shapes-in-greyscale` sibling, read at 1440 and at 390 — and the
+judgement that they are distinguishable at a glance, by word and glyph with no
+hue anywhere, was made by looking at them. The same shape as Story 7.2's AC 2,
+which shipped honestly open for the identical reason.
+
+What a browser **can** hold, and does, is the ordinary path's own regression:
+`overview-investigation-highlight.spec.ts`' ninth test drives a real run to its
+terminal event, asserts all six rows read `completed`, asserts **no** outcome
+sentence and **no** `not run` anywhere, then issues a real cancel against the
+settled run and asserts every row's status and text is byte-identical to before
+it — AC 6 for the surface the run itself draws, where the test above it holds AC
+6 for the graph two routes away.
+
+**And one of the four new sentences is producible after all, measured
+2026-11-30 at this task's own review.** A zero-bar **store** makes every tool
+refuse; an unreachable **database** makes one of them throw.
+`calculate_rolling_correlation` is the single step that reads a database and
+its `await tool.run(…)` sits inside the per-step `try`, so a backend pointed at
+a dead port answers `6 STEP_STARTED, 5 STEP_COMPLETED, 1 STEP_FAILED,
+INVESTIGATION_COMPLETED` — `5 of 6 steps completed, 1 failed.` exactly, against
+6 and 6 with the database up. One command
+(`PORT=3099 DATABASE_PORT=5499 node apps/backend/dist/index.js`), no code
+change, nothing stubbed. It is not wired into any spec — a browser spec that
+needed a second backend on a dead port would be asserting a machine fault — but
+it is the one path by which a **person** can see and hear the partly-failed
+shape today, which is what `docs/GAPS.md`' fourteenth screen-reader entry now
+names as its re-measure. The other three shapes remain unreachable.
+
+### 17.5 A smaller thing found while building it
+
+`InvestigationChecklist`'s `NBSP` constant **is not a no-break space** — it has
+been `U+0020` since Task 7.1.4, found by this task's own test failing against
+` `. The name is wrong rather than the behaviour, and it was left alone
+rather than renamed inside a shipped constant mid-task; `NOT_RUN_WORD` beside it
+**is** a real `U+00A0`, so the two words cannot break across lines inside the
+`8ch` cell.
+
+### 17.6 And the fourteenth screen-reader entry
+
+`docs/GAPS.md` carries it: the mechanism is unchanged (same persistent region,
+same single writer, one write per terminal event) and **every string a
+non-ordinary run speaks is new**. Whether a two-sentence polite write is heard
+as two facts or one run-on, whether a region empty for the whole run is spoken
+at all when it fills, and whether a polite update queues behind or replaces the
+"running" sentence are the same unanswerables this list has carried eleven times
+over. Stated, not defended. And the honest re-measure today reaches **only the
+ordinary run's sentence**, because the other three shapes cannot be produced on
+any machine this product has.

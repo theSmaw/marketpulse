@@ -13,6 +13,7 @@ import type { ChecklistState } from "../../investigations/index.js";
 import { CONNECTION_LOST_SENTENCE } from "../../investigations/index.js";
 import {
   InvestigationChecklist,
+  NOT_RUN_WORD,
   STEP_FAILED_SENTENCE,
   UNTRACKED_SUBJECT_SENTENCE,
 } from "./InvestigationChecklist.js";
@@ -768,5 +769,254 @@ describe("the untracked-subject sentence (Task 7.4.4)", () => {
 
     expect(screen.queryByText(UNTRACKED_SUBJECT_SENTENCE)).toBeNull();
     expect(container.querySelectorAll("p")).toHaveLength(1);
+  });
+});
+
+// --------------------------------------------------------------------------
+// Task 7.5.3 — the run-level sentence, and `not run` on the rows that never
+// started. AC 8's own "distinguishable at a glance" is a VISUAL claim and is
+// not what these assert: they hold the words and the structure, and this
+// task's `pnpm probe` sweep is the acceptance evidence for the picture.
+// --------------------------------------------------------------------------
+
+/**
+ * The held space the duration column reserves from first paint, spelled as an
+ * escape so *held room* and *empty* are visibly different in an assertion.
+ *
+ * **It is U+0020, and the constant it mirrors is called `NBSP`** — found by
+ * this test failing when it was written as a real no-break space, U+00A0
+ * (Task 7.5.3). The component's own `NBSP`
+ * has been an ordinary ASCII space since Task 7.1.4; the name is wrong rather
+ * than the behaviour, and it is left alone here rather than renamed inside
+ * somebody else's shipped constant. Noted so the next reader does not spend
+ * the same minute on it.
+ */
+const NBSP_HELD = " ";
+
+/** `completed` rows, then `failed`, then `queued` — the shape a sequential
+ * orchestrator actually leaves behind. */
+const runShaped = (
+  runState: ChecklistState["runState"],
+  completed: number,
+  failed: number,
+  queued: number,
+): ChecklistState => ({
+  symbol: "NVDA",
+  investigationId: "inv-1",
+  runState,
+  connectionLost: false,
+  steps: [
+    ...Array.from({ length: completed }, (_, index) => ({
+      id: `done-${String(index)}`,
+      description: "Measure move",
+      status: "completed" as const,
+      startedAt: "2026-11-30T14:00:00.000Z",
+      completedAt: "2026-11-30T14:00:00.003Z",
+      durationMs: 3,
+      claim: "Traded at 184.52 on 12,480 shares in the latest bar",
+      confidence: "SUPPORTED" as const,
+      stale: false,
+    })),
+    ...Array.from({ length: failed }, (_, index) => ({
+      id: `failed-${String(index)}`,
+      description: "Compare against sector benchmark",
+      status: "failed" as const,
+      startedAt: "2026-11-30T14:00:00.003Z",
+      completedAt: "2026-11-30T14:00:00.015Z",
+      durationMs: 12,
+      claim: undefined,
+      confidence: undefined,
+      stale: false,
+    })),
+    ...Array.from({ length: queued }, () => ({
+      id: undefined,
+      description: undefined,
+      status: "queued" as const,
+      startedAt: undefined,
+      completedAt: undefined,
+      durationMs: undefined,
+      claim: undefined,
+      confidence: undefined,
+      stale: false,
+    })),
+  ],
+});
+
+const drawOutcome = (checklist: ChecklistState) => {
+  const { container } = render(
+    <InvestigationChecklist
+      checklist={checklist}
+      announcement=""
+      pastCoverThreshold={false}
+      subjectUntracked={false}
+    />,
+  );
+  return {
+    container,
+    outcome: container.querySelector('[data-investigation="outcome"]'),
+  };
+};
+
+describe("the run-level outcome sentence (Task 7.5.3)", () => {
+  it("draws nothing at all while the run is still going", () => {
+    expect(drawOutcome(runShaped("running", 2, 0, 4)).outcome).toBeNull();
+  });
+
+  it("draws nothing for a run where every step completed — the ordinary case is unchanged", () => {
+    expect(drawOutcome(runShaped("completed", 6, 0, 0)).outcome).toBeNull();
+  });
+
+  it("states the count and the failures where some steps failed", () => {
+    expect(
+      drawOutcome(runShaped("completed", 5, 1, 0)).outcome?.textContent,
+    ).toBe("5 of 6 steps completed, 1 failed.");
+  });
+
+  it("agrees with its own count at two failures", () => {
+    expect(
+      drawOutcome(runShaped("completed", 4, 2, 0)).outcome?.textContent,
+    ).toBe("4 of 6 steps completed, 2 failed.");
+  });
+
+  it("states that none could answer where every step failed", () => {
+    expect(
+      drawOutcome(runShaped("completed", 0, 6, 0)).outcome?.textContent,
+    ).toBe("None of the 6 steps could answer.");
+  });
+
+  it("states how far a stopped run got", () => {
+    expect(
+      drawOutcome(runShaped("cancelled", 3, 0, 3)).outcome?.textContent,
+    ).toBe("Stopped after 3 of 6 steps.");
+  });
+
+  it("counts the step that finished anyway — the narrower cancelled race", () => {
+    expect(
+      drawOutcome(runShaped("cancelled", 4, 0, 2)).outcome?.textContent,
+    ).toBe("Stopped after 4 of 6 steps.");
+  });
+
+  it("says a stopped run also lost a step where it did", () => {
+    expect(
+      drawOutcome(runShaped("cancelled", 3, 1, 2)).outcome?.textContent,
+    ).toBe("Stopped after 4 of 6 steps, 1 failed.");
+  });
+
+  it("says FAILED rather than STOPPED where the orchestrator itself threw", () => {
+    expect(drawOutcome(runShaped("failed", 4, 0, 2)).outcome?.textContent).toBe(
+      "The investigation failed after 4 of 6 steps.",
+    );
+  });
+
+  it("is a plain paragraph, outside the live region and outside the list", () => {
+    // The live region is visually hidden and speaks once; this is the drawn
+    // rendering of the same string. A sentence inside the `<ul>` would be a
+    // seventh list item to a browse-mode reader counting six steps.
+    const { outcome } = drawOutcome(runShaped("cancelled", 3, 0, 3));
+
+    expect(outcome?.tagName).toBe("P");
+    expect(outcome?.getAttribute("role")).toBeNull();
+    expect(outcome?.closest('[role="status"]')).toBeNull();
+    expect(outcome?.closest("ul")).toBeNull();
+    expect(outcome?.closest("li")).toBeNull();
+  });
+
+  it("adds no focusable element and no handler — there is no `Retry?`, struck at Gate 1", () => {
+    const { container, outcome } = drawOutcome(runShaped("completed", 5, 1, 0));
+
+    expect(container.querySelectorAll("button, a, [tabindex]")).toHaveLength(0);
+    expect(outcome?.getAttribute("tabindex")).toBeNull();
+  });
+
+  it("says nothing before any press", () => {
+    const { container } = render(
+      <InvestigationChecklist
+        checklist={undefined}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+      />,
+    );
+
+    expect(
+      container.querySelector('[data-investigation="outcome"]'),
+    ).toBeNull();
+  });
+});
+
+describe("`not run` in the duration column (Task 7.5.3)", () => {
+  const durations = (container: HTMLElement) =>
+    [...container.querySelectorAll(`.${String(styles.duration)}`)].map(
+      (cell) => cell.textContent,
+    );
+
+  it("marks every never-started row on a stopped run, and only those", () => {
+    const { container } = drawOutcome(runShaped("cancelled", 2, 0, 4));
+
+    expect(durations(container)).toStrictEqual([
+      "3 ms",
+      "3 ms",
+      NOT_RUN_WORD,
+      NOT_RUN_WORD,
+      NOT_RUN_WORD,
+      NOT_RUN_WORD,
+    ]);
+  });
+
+  it("marks them on a failed run too", () => {
+    const { container } = drawOutcome(runShaped("failed", 1, 0, 5));
+
+    expect(
+      durations(container).filter((text) => text === NOT_RUN_WORD),
+    ).toHaveLength(5);
+  });
+
+  it("leaves a queued row on a RUNNING run holding room, which is what it exists to be told apart from", () => {
+    const { container } = drawOutcome(runShaped("running", 2, 0, 4));
+
+    expect(durations(container)).toStrictEqual([
+      "3 ms",
+      "3 ms",
+      NBSP_HELD,
+      NBSP_HELD,
+      NBSP_HELD,
+      NBSP_HELD,
+    ]);
+  });
+
+  it("leaves the duration of a step that ran alone, however the run ended", () => {
+    const { container } = drawOutcome(runShaped("cancelled", 1, 1, 4));
+
+    expect(durations(container).slice(0, 2)).toStrictEqual(["3 ms", "12 ms"]);
+  });
+
+  it("spends no colour on it — the WORD is the encoding, the ink only agrees", () => {
+    // Structural rather than a colour assertion, which no test at this level
+    // can make: the class is applied, and the stylesheet's own declaration is
+    // a single achromatic ink. A greyscale look is the probe's job.
+    const { container } = drawOutcome(runShaped("cancelled", 1, 0, 5));
+    const marked = container.querySelectorAll(`.${String(styles.notRun)}`);
+
+    expect(marked).toHaveLength(5);
+    for (const cell of marked) {
+      expect(cell.classList.contains(String(styles.duration))).toBe(true);
+    }
+  });
+
+  it("is told apart from a row still waiting by the word alone — both draw the same marker", () => {
+    // The dashed marker is deliberately unchanged: the row genuinely never
+    // ran, so inventing a fifth glyph for it would be a second encoding of a
+    // fact the sentence beneath already states. The consequence is that the
+    // word is the WHOLE difference, which is what this asserts.
+    const stopped = drawOutcome(runShaped("cancelled", 1, 0, 5));
+    const stoppedQueued = stopped.container.querySelectorAll(
+      '[data-step="queued"]',
+    );
+
+    expect(stoppedQueued).toHaveLength(5);
+    for (const row of stoppedQueued) {
+      expect(row.querySelector("svg")).toBeNull();
+      expect(row.textContent).toContain(NOT_RUN_WORD);
+    }
   });
 });

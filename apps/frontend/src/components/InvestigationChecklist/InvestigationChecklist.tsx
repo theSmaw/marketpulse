@@ -3,7 +3,11 @@ import type {
   ChecklistStepStatus,
   ChecklistStepView,
 } from "../../investigations/index.js";
-import { CONNECTION_LOST_SENTENCE } from "../../investigations/index.js";
+import {
+  CONNECTION_LOST_SENTENCE,
+  describeRunOutcome,
+  stepNeverRan,
+} from "../../investigations/index.js";
 import { cx } from "../../cx.js";
 import a11y from "../../styles/a11y.module.css";
 import { ConfidenceMark } from "../ConfidenceMark/ConfidenceMark.js";
@@ -90,6 +94,20 @@ import styles from "./InvestigationChecklist.module.css";
 // the moment a `durationMs` arrives, the same `NBSP` idiom `AbnormalMove.tsx`
 // uses throughout its own column.
 //
+// **Since Task 7.5.3 that reserve has a second tenant**: a row that never ran,
+// because the reader stopped the investigation or its orchestrator failed,
+// draws `not run` there instead of the held space. Zero new layout — the
+// column was already `8ch` — and the word is what tells that row from the
+// identical-looking one still waiting its turn, which draws the same dashed
+// marker on purpose.
+//
+// ## The run-level sentence
+//
+// One line under the rows, from `describeRunOutcome` — absent entirely for a
+// run where every step completed, which is the ordinary case and is unchanged
+// by this task. The same builder is what the live region speaks, so there is
+// one string with two renderings rather than two that agree today.
+//
 // ## The live region
 //
 // One `role="status"`, scoped to this component and never to the whole
@@ -152,6 +170,9 @@ export function InvestigationChecklist({
   pastCoverThreshold,
   subjectUntracked,
 }: InvestigationChecklistProps) {
+  const outcome =
+    checklist === undefined ? undefined : describeRunOutcome(checklist);
+
   return (
     <>
       {/*
@@ -179,6 +200,7 @@ export function InvestigationChecklist({
               key={step.id ?? index}
               step={step}
               breathing={step.status === "running" && pastCoverThreshold}
+              neverRan={stepNeverRan(checklist, step)}
               droppedSentence={
                 checklist.connectionLost && index === checklist.steps.length - 1
                   ? CONNECTION_LOST_SENTENCE
@@ -187,6 +209,37 @@ export function InvestigationChecklist({
             />
           ))}
         </ul>
+      )}
+      {/*
+       * **What the run actually did, in one sentence** (Task 7.5.3, AC 8's
+       * run-level half) — built by `describeRunOutcome`, which is also what
+       * the live region speaks, so the drawn sentence and its spoken twin are
+       * one string with two renderings rather than two strings that agree
+       * today.
+       *
+       * ## A footer, not a heading
+       *
+       * It follows the rows for the reason `Movers`' and `Market breadth`'
+       * denominators follow their figures: a sentence stating the population a
+       * list was drawn from reads as a qualification of what is above it, and
+       * the alternative — above the `<ul>` — would move all six rows down one
+       * line at the exact instant a reader's eye is on them, which is the
+       * terminal event.
+       *
+       * ## Absent on an ordinary run
+       *
+       * `undefined` for a run where every step completed (`run-outcome.ts`'s
+       * own header carries the argument), so this task adds **nothing** to the
+       * ordinary success path — not a line, not reserved room, not a hidden
+       * element. There is deliberately no `NBSP` reserve here: the sentence
+       * only ever appears at the terminal event, after which nothing on this
+       * surface moves again, so there is no later arrival for a reserve to
+       * protect against.
+       */}
+      {outcome === undefined ? null : (
+        <p className={cx(styles.outcome)} data-investigation="outcome">
+          {outcome}
+        </p>
       )}
       {/*
        * **Why `Investigate`'s related-securities answer is absent for an
@@ -241,12 +294,19 @@ export const UNTRACKED_SUBJECT_SENTENCE =
 function Row({
   step,
   breathing,
+  neverRan,
   droppedSentence,
 }: {
   readonly step: ChecklistStepView;
   /** Past the 160 ms cover threshold — see `InvestigationChecklistProps
    * .pastCoverThreshold`. Never derived from `step` alone. */
   readonly breathing: boolean;
+  /** **This row never started and never will** (Task 7.5.3) — the run settled
+   * `cancelled` or `failed` while this step was still queued. Computed by
+   * `stepNeverRan`, never from `step.status` alone: a queued row on a run that
+   * is still going is a row waiting its turn, which is the state this word
+   * exists to be told apart from. */
+  readonly neverRan: boolean;
   readonly droppedSentence: string | undefined;
 }) {
   if (droppedSentence !== undefined) {
@@ -289,8 +349,26 @@ function Row({
         <StepGlyph status={step.status} />
       </span>
       <p className={cx(styles.description)}>{step.description ?? NBSP}</p>
-      <p className={cx(styles.duration)}>
-        {step.durationMs === undefined ? NBSP : `${String(step.durationMs)} ms`}
+      {/*
+       * **`not run` in the column that was already reserved** (Task 7.5.3) —
+       * the duration's own `8ch`, held by an `NBSP` since Task 7.1.4, so a
+       * stopped run's never-started rows cost **no** new layout at all. The
+       * alternative measured against was a plainer `—`, which says *nothing
+       * here* rather than *this never happened* and would be the third
+       * meaning for a dash on a screen that already spends one on an
+       * unconfigured provider.
+       *
+       * It is a **word**, which is what makes it survive greyscale and reach a
+       * listener: the dashed marker beside it is the same glyph a row still
+       * waiting its turn draws, deliberately (that row has not changed — it
+       * genuinely never ran), so without this the two states are one picture.
+       */}
+      <p className={cx(styles.duration, neverRan ? styles.notRun : undefined)}>
+        {step.durationMs === undefined
+          ? neverRan
+            ? NOT_RUN_WORD
+            : NBSP
+          : `${String(step.durationMs)} ms`}
       </p>
       {/*
        * **The claim, on the row's second line** (Task 7.3.2, replacing Task
@@ -439,3 +517,18 @@ export const STEP_FAILED_SENTENCE = "This step failed.";
 /** Room and nothing else, where a cell would be — `AbnormalMove.tsx`'s own
  * idiom, carried over rather than reinvented. */
 const NBSP = " ";
+
+/**
+ * **What a never-started row says where a duration would be** (Task 7.5.3).
+ *
+ * Lower case, because it is a column value rather than a status word: this
+ * product's upper-case vocabulary (`LIVE`, `STALE`, `ORDER HELD`) is the
+ * chrome's and belongs to a state somebody can act on. Non-breaking space, so
+ * the two words never wrap to two lines inside an `8ch` cell — which would
+ * step the row's height and take the whole lower page with it, the defect
+ * Task 5.6.7 paid for once with a chip in a ranked row.
+ *
+ * Exported so the word is asserted by identity rather than re-typed, which is
+ * {@link STEP_FAILED_SENTENCE}'s own precedent in this file.
+ */
+export const NOT_RUN_WORD = "not run";
