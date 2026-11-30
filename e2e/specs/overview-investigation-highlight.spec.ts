@@ -535,3 +535,84 @@ test("the cancel route is reachable, idempotent, 404s an unknown id, and the str
   expect(again.ok()).toBe(true);
   expect(((await again.json()) as { id: string }).id).not.toBe(id);
 });
+
+// **AC 6 on the surface the run itself draws, and the ordinary path's own
+// regression guard — Task 7.5.3.**
+//
+// The test above holds AC 6 for the GRAPH, two routes from the press. This
+// holds it for the checklist: a real stop request must leave the rows, their
+// claims and their confidence marks exactly as they were, and must not put a
+// run-level sentence or a `not run` word on a run that had already finished.
+//
+// **What this deliberately does NOT claim, and cannot.** That the cancel
+// arrived in time to stop a step — Task 7.5.2 measured `POST /investigations`
+// at 24.9 ms against a cancel answered at 28.3 ms, with all six steps already
+// started, 5 of 5 times. And that a step FAILED: no tool in this pipeline
+// throws on any store this product has (CI's has zero bars and no provider, so
+// every tool refuses, which is an outcome rather than a throw). So the
+// partly-failed and stopped pictures are unreachable from a browser, and this
+// task's own `pnpm probe` sweep is the evidence for them — recorded in the
+// task's record rather than implied by a green run here.
+test("a settled run draws no outcome sentence, and a stop request changes nothing already drawn", async ({
+  page,
+}) => {
+  await page.goto(EXPLORER);
+
+  const region = page.getByRole("region", { name: "Abnormal-move indicators" });
+  await expect(region).toBeVisible();
+
+  const posted = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/investigations") &&
+      response.request().method() === "POST",
+  );
+  await region.locator("[data-investigation-control]").click();
+  const { id } = (await (await posted).json()) as { id: string };
+
+  // Settled: the control has cycled back to `Investigate`, which only happens
+  // once a terminal event has actually been seen.
+  await expect(region.locator("[data-investigation-control]")).toHaveAttribute(
+    "data-investigation-control",
+    "investigate",
+    { timeout: 10_000 },
+  );
+
+  const rowsBefore = await region
+    .locator("[data-step]")
+    .evaluateAll((rows) =>
+      rows.map(
+        (row) => `${row.getAttribute("data-step") ?? "?"}|${row.textContent}`,
+      ),
+    );
+  expect(rowsBefore).toHaveLength(6);
+  // Every tool answers on this store — refusals are outcomes, not throws — so
+  // the run completed with nothing failed, which is the one shape that draws
+  // no sentence at all.
+  expect(rowsBefore.every((row) => row.startsWith("completed|"))).toBe(true);
+  await expect(region.locator('[data-investigation="outcome"]')).toHaveCount(0);
+  await expect(region.getByText(/not\srun/u)).toHaveCount(0);
+
+  // **The stop request, against a run that has already finished** — the 200
+  // no-op path, which is the ordinary outcome of a press at this pipeline's
+  // own speed.
+  const cancelled = await page.request.post(
+    `${backendOrigin}/investigations/${id}/cancel`,
+  );
+  expect([200, 202]).toContain(cancelled.status());
+
+  // Nothing already drawn disappeared, was marked invalid, or grew a sentence
+  // about a stop that stopped nothing.
+  await expect(region.locator("[data-step]")).toHaveCount(6);
+  expect(
+    await region
+      .locator("[data-step]")
+      .evaluateAll((rows) =>
+        rows.map(
+          (row) => `${row.getAttribute("data-step") ?? "?"}|${row.textContent}`,
+        ),
+      ),
+  ).toStrictEqual(rowsBefore);
+  await expect(region.locator('[data-investigation="outcome"]')).toHaveCount(0);
+
+  await expectNothingFailedToRender(page);
+});

@@ -1088,3 +1088,258 @@ describe("useInvestigation — Stop (Task 7.5.2)", () => {
     expect(result.current.control).toBe("investigate");
   });
 });
+
+// --------------------------------------------------------------------------
+// Task 7.5.3 — the live region's two new terminal arms
+//
+// **Text content, never a DOM snapshot** (this task's own Done-when 3), and
+// one write per terminal event: six steps failing independently inside one
+// ~32 ms run would queue six polite writes no listener could parse, which is
+// Task 7.3.3's own transcript-into-summary argument arriving at a failure.
+// --------------------------------------------------------------------------
+
+describe("useInvestigation — what a terminal run announces (Task 7.5.3)", () => {
+  function stubThreeWayFor(stream: Response): ReturnType<typeof stubFetch> {
+    return stubFetch((call) => {
+      if (call.url.endsWith("/cancel")) return jsonResponse(202, STARTED);
+      if (call.url.endsWith("/investigations"))
+        return jsonResponse(201, STARTED);
+      return Promise.resolve(stream);
+    });
+  }
+
+  /** One step's whole life, as the orchestrator emits it — `STEP_STARTED`,
+   * then a finding where there is one, then its own terminal step event. The
+   * rows fill positionally, so `index` is only in the ids. */
+  function pushStep(
+    stream: ReturnType<typeof controllableSseStream>,
+    index: number,
+    outcome: "completed" | "failed",
+    confidence?: string,
+  ): void {
+    const stepId = `step-${String(index)}`;
+    stream.push({
+      type: "STEP_STARTED",
+      seq: index * 10,
+      investigationId: "inv-1",
+      stepId,
+      description: `Step ${String(index)}`,
+      tool: "get_security_snapshot",
+      startedAt: "2026-11-30T14:00:00.000Z",
+    });
+    if (confidence !== undefined) {
+      stream.push(findingCreated(stepId, "A measured claim", confidence));
+    }
+    stream.push(
+      outcome === "completed"
+        ? {
+            type: "STEP_COMPLETED",
+            seq: index * 10 + 2,
+            investigationId: "inv-1",
+            stepId,
+            status: "completed",
+            durationMs: 3,
+          }
+        : {
+            type: "STEP_FAILED",
+            seq: index * 10 + 2,
+            investigationId: "inv-1",
+            stepId,
+            durationMs: 12,
+            reason: "tool-threw",
+          },
+    );
+  }
+
+  /** Press, then drive the run to its terminal event, then read the one thing
+   * under test. */
+  async function announcementAfter(
+    drive: (stream: ReturnType<typeof controllableSseStream>) => void,
+    expectedRunState: string,
+  ): Promise<string> {
+    const stream = controllableSseStream();
+    stubThreeWayFor(stream.response);
+
+    const { result } = renderHook(() => useInvestigation("NVDA"));
+    act(() => {
+      result.current.start();
+    });
+    await waitFor(() => {
+      expect(result.current.checklist?.investigationId).toBe("inv-1");
+    });
+
+    act(() => {
+      stream.push(INVESTIGATION_STARTED);
+      drive(stream);
+      stream.end();
+    });
+
+    await waitFor(() => {
+      expect(result.current.checklist?.runState).toBe(expectedRunState);
+    });
+    return result.current.announcement;
+  }
+
+  it("leads with the outcome and follows with what was found, on a partly failed run", async () => {
+    const said = await announcementAfter((stream) => {
+      for (let index = 1; index <= 6; index += 1) {
+        if (index === 4) pushStep(stream, index, "failed");
+        else pushStep(stream, index, "completed", "SUPPORTED");
+      }
+      stream.push(INVESTIGATION_COMPLETED);
+    }, "completed");
+
+    // Two facts, one write: what happened to the run, then what it found.
+    expect(said).toBe("5 of 6 steps completed, 1 failed. 5 findings supported");
+  });
+
+  it("agrees with its own count at two failures", async () => {
+    const said = await announcementAfter((stream) => {
+      for (let index = 1; index <= 6; index += 1) {
+        if (index === 4 || index === 5) pushStep(stream, index, "failed");
+        else pushStep(stream, index, "completed", "SUPPORTED");
+      }
+      stream.push(INVESTIGATION_COMPLETED);
+    }, "completed");
+
+    expect(said).toBe("4 of 6 steps completed, 2 failed. 4 findings supported");
+  });
+
+  it("says nothing about findings where there were none to count", async () => {
+    // Every step failed, so there is no finding anywhere — and the
+    // zero-findings fallback (`Investigation complete — no findings
+    // produced`) would be the same fact said twice in one breath.
+    const said = await announcementAfter((stream) => {
+      for (let index = 1; index <= 6; index += 1) {
+        pushStep(stream, index, "failed");
+      }
+      stream.push(INVESTIGATION_COMPLETED);
+    }, "completed");
+
+    expect(said).toBe("None of the 6 steps could answer.");
+  });
+
+  it("is UNCHANGED for a run where every step completed — Task 7.3.3's own sentence", async () => {
+    const said = await announcementAfter((stream) => {
+      for (let index = 1; index <= 6; index += 1) {
+        pushStep(
+          stream,
+          index,
+          "completed",
+          index === 1 ? "SUPPORTED" : "UNKNOWN",
+        );
+      }
+      stream.push(INVESTIGATION_COMPLETED);
+    }, "completed");
+
+    expect(said).toBe("1 finding supported, 5 unknown");
+  });
+
+  it("says how far a stopped run got, and what it found before it stopped", async () => {
+    const said = await announcementAfter((stream) => {
+      pushStep(stream, 1, "completed", "SUPPORTED");
+      pushStep(stream, 2, "completed", "POSSIBLE");
+      pushStep(stream, 3, "completed", "SUPPORTED");
+      stream.push(INVESTIGATION_CANCELLED);
+    }, "cancelled");
+
+    expect(said).toBe(
+      "Stopped after 3 of 6 steps. 2 findings supported, 1 possible",
+    );
+  });
+
+  it("counts the step that finished anyway — the narrower cancelled race", async () => {
+    // Story 7.5's second cancelled shape: the step that was running when
+    // `Stop` was pressed completes before the orchestrator notices, so the
+    // count is one higher than the number of steps that had finished when the
+    // reader pressed anything.
+    const said = await announcementAfter((stream) => {
+      for (let index = 1; index <= 4; index += 1) {
+        pushStep(stream, index, "completed", "SUPPORTED");
+      }
+      stream.push(INVESTIGATION_CANCELLED);
+    }, "cancelled");
+
+    expect(said).toBe("Stopped after 4 of 6 steps. 4 findings supported");
+  });
+
+  it("says a stopped run also lost a step where it did", async () => {
+    const said = await announcementAfter((stream) => {
+      pushStep(stream, 1, "completed", "SUPPORTED");
+      pushStep(stream, 2, "failed");
+      stream.push(INVESTIGATION_CANCELLED);
+    }, "cancelled");
+
+    expect(said).toBe(
+      "Stopped after 2 of 6 steps, 1 failed. 1 finding supported",
+    );
+  });
+
+  it("never announces a step's failure on its own — one region, one write", async () => {
+    // The six-step run's own cadence is Story 7.2's measured p50 of 32 ms, so
+    // a per-step announcement would be six polite writes inside one frame.
+    // What this asserts is that the region holds NOTHING mid-run about a
+    // failure: the only write is the terminal one.
+    const stream = controllableSseStream();
+    stubThreeWayFor(stream.response);
+
+    const { result } = renderHook(() => useInvestigation("NVDA"));
+    act(() => {
+      result.current.start();
+    });
+    await waitFor(() => {
+      expect(result.current.checklist?.investigationId).toBe("inv-1");
+    });
+
+    act(() => {
+      stream.push(INVESTIGATION_STARTED);
+      pushStep(stream, 1, "failed");
+    });
+
+    await waitFor(() => {
+      expect(result.current.checklist?.steps[0]?.status).toBe("failed");
+    });
+    // Under the 160 ms threshold and non-terminal: silent, exactly as a
+    // completed step mid-run is.
+    expect(result.current.announcement).toBe("");
+
+    act(() => {
+      pushStep(stream, 2, "failed");
+      stream.push(INVESTIGATION_CANCELLED);
+      stream.end();
+    });
+
+    await waitFor(() => {
+      expect(result.current.checklist?.runState).toBe("cancelled");
+    });
+    expect(result.current.announcement).toBe(
+      "Stopped after 2 of 6 steps, 2 failed.",
+    );
+  });
+
+  it("still says the dropped-connection sentence where no terminal event ever arrived", async () => {
+    // The outcome sentence must not displace `connectionLost`'s own, which is
+    // checked FIRST in `liveRegionText` and is about this browser's knowledge
+    // rather than about the run.
+    const stream = controllableSseStream();
+    stubThreeWayFor(stream.response);
+
+    const { result } = renderHook(() => useInvestigation("NVDA"));
+    act(() => {
+      result.current.start();
+    });
+    await waitFor(() => {
+      expect(result.current.checklist?.investigationId).toBe("inv-1");
+    });
+    act(() => {
+      stream.push(INVESTIGATION_STARTED);
+      pushStep(stream, 1, "failed");
+      stream.end();
+    });
+
+    await waitFor(() => {
+      expect(result.current.checklist?.connectionLost).toBe(true);
+    });
+    expect(result.current.announcement).toBe(CONNECTION_LOST_SENTENCE);
+  });
+});

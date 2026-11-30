@@ -7509,4 +7509,35 @@ export const BREAKS = [
     command: ["node", "scripts/check-invariants.mjs"],
     expect: "the-analytical-tool-registry-is-one-class",
   },
+
+  {
+    name: "run-outcome-sentence-twice",
+    proves:
+      "The run-level outcome sentence reworded for the EAR inside " +
+      "`liveRegionText`, beside the one the checklist draws, puts the " +
+      "sentence in a second home — the drift a screen and a screen reader " +
+      "diverge through with nothing to notice — and " +
+      "`one-home-for-the-run-outcome-sentence` catches it.\n\n" +
+      "**The plant is the change somebody would actually make.** The spoken " +
+      "sentence and the drawn one have different readers, and a listener's " +
+      "author rewording *their* copy is the obvious, locally-correct edit: " +
+      "it never touches the component, so the screen is unchanged and the " +
+      "component's own tests stay green. The hook's tests assert the spoken " +
+      "string and would simply be updated to the new wording — which is why " +
+      "two copies that disagree are TWO green suites, and why the grep has " +
+      "to be over the words rather than over the import.\n\n" +
+      "**The plant KEEPS the found line and appends beside it** " +
+      "(2026-10-16's rule), so the registry's own `find` survives its own " +
+      "break and the red that follows is the invariant rather than a " +
+      "missing anchor.",
+    file: "apps/frontend/src/investigations/use-investigation.ts",
+    find: "    const outcome = describeRunOutcome(checklist);",
+    replace:
+      "    const outcome = describeRunOutcome(checklist);\n" +
+      "    // pnpm break: reverted automatically\n" +
+      '    if (checklist.runState === "cancelled")\n' +
+      "      return `Stopped after ${String(checklist.steps.length)} steps.`;",
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "one-home-for-the-run-outcome-sentence",
+  },
 ];

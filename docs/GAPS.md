@@ -7974,3 +7974,95 @@ model-driven runs are the first thing that will.
 **Owner: Epic 10**, which is where a run first takes long enough for a reader
 to stop it. Story 7.7's own rehearsal row is where a person first watches the
 control at all.
+
+---
+
+## A FOURTEENTH entry for the standing screen-reader item — the mechanism is unchanged and every string it speaks for a stopped or partly-failed run is new
+
+**Added 2026-11-30 by Task 7.5.3.** The thirteenth is Story 7.4's own
+(`get_related_securities` names no peer anywhere in text); this one is about the
+region that announces an investigation's end.
+
+**The mechanism is untouched, which is the whole of what can be claimed.** The
+same persistent, visually-hidden `role="status"` paragraph
+`InvestigationChecklist` has rendered since Task 7.1.4 — first in the tree,
+never removed — and the same single writer, `use-investigation.ts`'s
+`liveRegionText`, writing **once** per terminal event. No new region, no second
+live region, no per-step announcement (six steps failing independently inside
+one ~32 ms run would queue six polite writes no listener could parse, which is
+Task 7.3.3's own transcript-into-summary argument arriving at a failure rather
+than at a finding).
+
+**What is new is every string a non-ordinary run now speaks.** Before this
+task, a terminal run spoke a confidence count and nothing else, whatever had
+happened to it — a run a reader stopped after three of six steps and a run that
+completed all six spoke the identical sentence. They now differ:
+
+```
+Stopped after 3 of 6 steps. 2 findings supported, 1 possible
+5 of 6 steps completed, 1 failed. 4 findings supported
+None of the 6 steps could answer.
+The investigation failed after 4 of 6 steps.
+```
+
+**Three things only a listener can answer, and all three were reasoned.**
+
+**Whether a two-sentence polite write is heard as two facts or as one run-on.**
+The outcome sentence and the finding count are one write, separated by a full
+stop — chosen because two writes would race each other inside one frame, which
+is the defect this region was repaired for in the first place. Whether a reader
+pauses at that stop, or runs `…of 6 steps. 2 findings supported` together into
+something a listener parses as one clause, is a property of a specific reader on
+a specific platform.
+
+**Whether the region is spoken AT ALL when it has been empty for the whole
+run.** A sub-160 ms run never writes the "running" sentence (the latch never
+fires), so for the ordinary case this region goes from empty to its terminal
+sentence in one step — which is entry six's own unanswered question (_does a
+`role="status"` region that is EMPTY on mount and later filled get spoken, or
+does a reader that took its initial snapshot treat the fill as a first
+render?_), arriving here with a different string in it.
+
+**And whether a polite update written ~30 ms after the reader's own keystroke
+queues behind the "running" sentence or replaces it.** This is the same
+unanswerable this list has carried eleven times over, from Task 2.12.6 onward,
+and it is sharper here than anywhere except the topology's key-repeat case: on a
+run that DOES cross the 160 ms floor, the "running" sentence and the terminal
+one can land within a single step of each other. **Stated, not defended**: there
+is no mechanism in a DOM, a timing or an agent that answers it, and nothing in
+this task tried to.
+
+**Not mechanisable as a check.** What _is_ mechanical is already done and is not
+what is missing: `use-investigation.test.ts` asserts the exact text content (not
+a DOM snapshot) at every terminal shape, including the counted-noun agreement at
+one and two, and `run-outcome.test.ts` holds the agreement over every
+shape at denominators of 1 through 6. None of that is evidence that a person
+hears any of it.
+
+**Re-measure:** a person with a screen reader on `/securities/NVDA`, pressing
+`Investigate` to completion and listening to the terminal sentence — and then
+the partly-failed one, **which IS producible on an ordinary developer machine
+and was, on 2026-11-30, by this task's own review**. The draft of this entry
+said the other sentences _cannot be produced on any machine this product has_;
+that is true of a **store** and false of a **machine**, and the difference is
+the whole of this paragraph. A zero-bar store makes every tool **refuse**,
+which is an outcome rather than a throw — but `calculate_rolling_correlation`
+is the one step that reads a database, its `await tool.run(…)` sits inside
+`scripted-agent-provider.ts`' per-step `try`, and an unreachable database
+**rejects**. Measured: a second backend started beside the dev pair with
+`PORT=3099 DATABASE_PORT=5499 node apps/backend/dist/index.js`, one
+`POST /investigations` for `NVDA`, and the stream answered **6
+`STEP_STARTED`, 5 `STEP_COMPLETED`, 1 `STEP_FAILED`,
+`INVESTIGATION_COMPLETED`** — which is `5 of 6 steps completed, 1 failed.`
+exactly, against the same run with the database up answering 6 and 6. So that
+sentence is **listenable today**, with no code change and nothing stubbed.
+
+The other three still are not: `None of the 6 steps could answer.` needs all
+six to throw where only one reads a database, and both cancelled arms and the
+orchestrator-`failed` arm wait on the condition the entry above names —
+**a pipeline step that takes longer than a press**, which is Epic 10's
+model-driven runs.
+
+**Owner: a person with a screen reader, before Epic 11 hands this surface to an
+agent** — the same owner and the same condition every entry in this section has
+carried since the first one.

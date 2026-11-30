@@ -13238,6 +13238,101 @@ const INVARIANTS = [
       }
     },
   },
+
+  {
+    id: "one-home-for-the-run-outcome-sentence",
+    claim:
+      "Every fragment of the run-level outcome sentence — what a finished " +
+      "investigation says it did — is written in exactly one source file, " +
+      "`apps/frontend/src/investigations/run-outcome.ts`, so the drawn " +
+      "sentence and its spoken twin are one string with two renderings.",
+    check() {
+      // **Task 7.5.3, and `one-home-for-the-coverage-phrase` above is the
+      // precedent it copies rather than a shape invented here.** That check
+      // exists because a visible sentence and a spoken sentence about the
+      // same fact, written separately, agree on the day they are written and
+      // diverge on the day one of them is reworded — nothing renders both at
+      // once, no test that reads one reads the other, and a reader who can
+      // see the screen never hears the other copy. This sentence has exactly
+      // that arrangement: `InvestigationChecklist.tsx` draws it under the
+      // rows and `use-investigation.ts`'s `liveRegionText` speaks it, and
+      // both import `describeRunOutcome`.
+      //
+      // ## Why a grep rather than the import
+      //
+      // The defect is not an unused import, it is a SECOND producer: the
+      // live region's author rewords for the ear (`Stopped after three of
+      // six steps` reads better aloud than `3 of 6`), the component's author
+      // never hears it, and `describeRunOutcome` goes on being imported by
+      // one of them. Nothing else in this repository would notice — the
+      // component tests assert the drawn string and the hook tests assert the
+      // spoken one, so two copies that disagree are two green suites.
+      //
+      // ## The clause a re-implementer cannot avoid writing
+      //
+      // **The words themselves.** A second home for this sentence has to
+      // spell `Stopped after `, ` completed, `, `could answer.` or `The
+      // investigation failed ` — there is no way to produce the sentence
+      // without producing its own vocabulary, which is why the anchors are
+      // the literals rather than the function name (a copy that calls its own
+      // helper `runSummary` is the same defect and is caught identically).
+      //
+      // **Anchored on literals that must be FOUND**, for
+      // `one-home-for-the-empty-explanation`'s own reason: a check whose
+      // passing condition is "no matches" passes just as happily when the
+      // string it looks for has been reworded. If one of these is reworded
+      // this goes red and names its new home.
+      //
+      // **Comments stripped**, because `run-outcome.ts`' own header,
+      // `InvestigationChecklist.tsx`' docblock and `use-investigation.ts`'
+      // terminal-branch comment all QUOTE the sentences while explaining
+      // them — a check a correct doc comment can trip is a check nobody can
+      // keep green. Tests and stories are excluded for the same reason: both
+      // assert the exact strings, which is the mechanical half this leaves
+      // alone.
+      const FRAGMENTS = [
+        "Stopped after ",
+        " completed, ",
+        "could answer.",
+        "The investigation failed ",
+      ];
+
+      const expected = "apps/frontend/src/investigations/run-outcome.ts";
+
+      const files = sourceFilesUnder(resolve(REPO_ROOT, "apps/frontend/src"))
+        .filter(({ path }) => !/\.(?:test|stories)\.tsx?$/u.test(path))
+        .map(({ path, text }) => ({ path, text: withoutComments(text) }));
+
+      for (const fragment of FRAGMENTS) {
+        const homes = files
+          .filter(({ text }) => text.includes(fragment))
+          .map(({ path }) => relative(REPO_ROOT, path));
+
+        if (homes.length === 0) {
+          throw new InvariantFailure(
+            `No source file contains ${JSON.stringify(fragment)}. Either the ` +
+              "run-level outcome sentence was reworded — in which case " +
+              "reword it here too — or a terminal shape stopped accounting " +
+              "for itself, which is AC 8's own requirement and the defect " +
+              "this guards.",
+          );
+        }
+
+        if (homes.length > 1 || homes[0] !== expected) {
+          throw new InvariantFailure(
+            `${JSON.stringify(fragment)} should be written only in ` +
+              `${expected}, and is in:\n      ` +
+              homes.join("\n      ") +
+              "\n      The sentence is drawn by `InvestigationChecklist` " +
+              "and SPOKEN by `use-investigation.ts` — one string, two " +
+              "renderings. A second copy is the drift a screen and a screen " +
+              "reader diverge through with nothing to notice, and both " +
+              "suites stay green while they do.",
+          );
+        }
+      }
+    },
+  },
 ];
 
 const failures = [];
