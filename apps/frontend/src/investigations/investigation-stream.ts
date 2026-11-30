@@ -74,6 +74,41 @@ export async function startInvestigation(
 }
 
 /**
+ * **`POST /investigations/:id/cancel` — a reader's `Stop`** (Task 7.5.2).
+ *
+ * Answers `true` only on a success the server actually reported (202 for a
+ * running run, 200 for one that had already settled — the route's own two
+ * codes, and both are *the request was understood*). Everything else is
+ * `false`: `startInvestigation`'s own rule directly above, for the same
+ * reason — an unreachable backend is this product's vocabulary for *we could
+ * not get an answer*, never an exception a component has to catch.
+ *
+ * **The answer is deliberately not used to drive what the control says.** The
+ * control reads `Stopping…` from the press itself, because that is what the
+ * reader did; what happens next is reported by the stream's own terminal
+ * event, which is the one place the run's real state lives. This boolean
+ * exists so a test can assert the request was made and so a failed request is
+ * not silently indistinguishable from a successful one in a log.
+ */
+export async function cancelInvestigation(
+  investigationId: string,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  try {
+    const response = await fetch(
+      `${apiBaseUrl}/investigations/${investigationId}/cancel`,
+      {
+        method: "POST",
+        ...(signal === undefined ? {} : { signal }),
+      },
+    );
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Reads one `id:`/`event:`/`data:` frame at a time out of a raw SSE byte
  * stream and decodes its payload.
  *

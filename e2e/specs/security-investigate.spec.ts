@@ -129,13 +129,31 @@ test("pressing Investigate paints every row immediately, then reaches complete w
   await expectNothingFailedToRender(page);
 });
 
-test("a second press while one is already showing does nothing — no second row", async ({
+test("three rapid presses leave exactly one checklist of six rows, whatever the control said in between", async ({
   page,
 }) => {
   await page.goto(EXPLORER);
 
   const region = page.getByRole("region", { name: "Abnormal-move indicators" });
-  const button = region.getByRole("button", { name: "Investigate" });
+  // **Located by its stable handle rather than by its accessible name**
+  // (amended 2026-11-30, Task 7.5.2). The control's label now CYCLES —
+  // `Investigate` → `Stop` → `Stopping…` → `Investigate` — on one element, so
+  // a locator keyed on the name would resolve to a different thing in each
+  // state, and a second press would silently wait for the run to finish
+  // before re-finding `Investigate`. `data-investigation-control` is the one
+  // handle that is the same element throughout.
+  //
+  // **This test's subject changed with it, and that is stated rather than
+  // papered over.** The client-side second-press guard it was written for is
+  // no longer reachable from the UI at all: `start()` is wired to the control
+  // only while the run is NOT in flight, so a press during a run is a `Stop`
+  // press, and the next press is a legitimate second investigation. What is
+  // still true and still worth holding is the shape — one checklist, six
+  // rows, never a second seeded set of six appended beneath the first —
+  // which holds under every ordering these three presses can land in
+  // (Story 7.2 measured the pipeline at p50 32.0 ms, so which state each
+  // press meets is genuinely timing-dependent on a loaded runner).
+  const button = region.locator("[data-investigation-control]");
 
   await button.click();
   await button.click();
@@ -145,12 +163,11 @@ test("a second press while one is already showing does nothing — no second row
     timeout: 10_000,
   });
 
-  // Exactly one checklist, however many times the control was pressed while
-  // it was still showing — the client-side mirror of the backend's own
-  // idempotent `POST`. **Both halves since Task 7.2.7**: one row per step
-  // (not two), and `STEPS.length` rows in total rather than a second
-  // seeded set of six appended beneath the first, which is the shape a
-  // re-press that slipped past the guard would now take.
+  // Exactly one checklist, however many times the control was pressed.
+  // **Both halves since Task 7.2.7**: one row per step (not two), and
+  // `STEPS.length` rows in total rather than a second seeded set of six
+  // appended beneath the first, which is the shape a re-press that slipped
+  // past the guard would take.
   await expect(region.getByText("Measure move", { exact: true })).toHaveCount(
     1,
   );

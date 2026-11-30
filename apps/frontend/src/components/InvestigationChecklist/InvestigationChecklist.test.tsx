@@ -34,7 +34,7 @@ const QUEUED: ChecklistState = {
       stale: false,
     },
   ],
-  terminal: false,
+  runState: "running",
   connectionLost: false,
 };
 
@@ -54,7 +54,7 @@ const RUNNING: ChecklistState = {
       stale: false,
     },
   ],
-  terminal: false,
+  runState: "running",
   connectionLost: false,
 };
 
@@ -74,7 +74,7 @@ const COMPLETED: ChecklistState = {
       stale: false,
     },
   ],
-  terminal: true,
+  runState: "completed",
   connectionLost: false,
 };
 
@@ -581,7 +581,7 @@ describe("a failed row (Task 7.5.1)", () => {
         stale: false,
       },
     ],
-    terminal: true,
+    runState: "completed",
     connectionLost: false,
   };
 

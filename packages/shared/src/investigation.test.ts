@@ -348,13 +348,13 @@ describe("ToolOutcome", () => {
 });
 
 describe("INVESTIGATION_EVENT_TYPES", () => {
-  // **Eleven since Task 7.5.1, and the eleventh is the first name this
-  // product minted rather than took from `PRODUCT_SPEC.md` §33's own list.**
-  // `STEP_FAILED` is AC 3's per-step half; §33 carries the dated amendment
-  // recording the addition, and the test title no longer claims the §33 list
-  // and this vocabulary are the same length.
-  it("lists §33's ten names plus `STEP_FAILED`", () => {
-    expect(INVESTIGATION_EVENT_TYPES).toHaveLength(11);
+  // **Twelve since Task 7.5.2, and the last TWO are names this product
+  // minted rather than took from `PRODUCT_SPEC.md` §33's own list.**
+  // `STEP_FAILED` is AC 3's per-step half; `INVESTIGATION_CANCELLED` is AC 1's
+  // terminal event. §33 carries a dated amendment for each, and the test title
+  // no longer claims the §33 list and this vocabulary are the same length.
+  it("lists §33's ten names plus `STEP_FAILED` and `INVESTIGATION_CANCELLED`", () => {
+    expect(INVESTIGATION_EVENT_TYPES).toHaveLength(12);
     expect(INVESTIGATION_EVENT_TYPES).toStrictEqual([
       "INVESTIGATION_STARTED",
       "STEP_STARTED",
@@ -367,10 +367,11 @@ describe("INVESTIGATION_EVENT_TYPES", () => {
       "STEP_FAILED",
       "INVESTIGATION_COMPLETED",
       "INVESTIGATION_FAILED",
+      "INVESTIGATION_CANCELLED",
     ]);
   });
 
-  it("names the type as a union of all eleven, not only the ones this story emits", () => {
+  it("names the type as a union of all twelve, not only the ones this story emits", () => {
     expectTypeOf<InvestigationEventType>().toEqualTypeOf<
       | "INVESTIGATION_STARTED"
       | "STEP_STARTED"
@@ -383,6 +384,7 @@ describe("INVESTIGATION_EVENT_TYPES", () => {
       | "STEP_FAILED"
       | "INVESTIGATION_COMPLETED"
       | "INVESTIGATION_FAILED"
+      | "INVESTIGATION_CANCELLED"
     >();
   });
 
@@ -431,7 +433,7 @@ describe("STEP_FAILURE_REASONS", () => {
 });
 
 describe("isTerminalEventType", () => {
-  it("is true for both events that END a run", () => {
+  it("is true for every event that ENDS a run", () => {
     // **Amended 2026-11-18 (Task 7.2.1).** This read "true only for
     // INVESTIGATION_COMPLETED in this story", with
     // `isTerminalEventType("INVESTIGATION_FAILED")` asserted `false` and
@@ -440,15 +442,28 @@ describe("isTerminalEventType", () => {
     // database and a calendar where Story 7.1's read a `Map`.
     expect(isTerminalEventType("INVESTIGATION_COMPLETED")).toBe(true);
     expect(isTerminalEventType("INVESTIGATION_FAILED")).toBe(true);
+    // **Amended 2026-11-30 (Task 7.5.2).** The third member, and it is the one
+    // that keeps a stopped run from holding its SSE response open for ever.
+    expect(isTerminalEventType("INVESTIGATION_CANCELLED")).toBe(true);
     expect(isTerminalEventType("STEP_STARTED")).toBe(false);
     expect(isTerminalEventType("STEP_COMPLETED")).toBe(false);
   });
 
-  it("TERMINAL_EVENT_TYPES has exactly two members", () => {
+  it("TERMINAL_EVENT_TYPES has exactly three members", () => {
     expect(TERMINAL_EVENT_TYPES).toStrictEqual([
       "INVESTIGATION_COMPLETED",
       "INVESTIGATION_FAILED",
+      "INVESTIGATION_CANCELLED",
     ]);
+  });
+
+  it("every terminal name is a member of the event vocabulary it is drawn from", () => {
+    // A terminal name that is not an event type at all would satisfy
+    // `isTerminalEventType` for a frame nothing can send, and the drift is
+    // the quiet kind: the list is `as const` and joins nothing.
+    for (const type of TERMINAL_EVENT_TYPES) {
+      expect(INVESTIGATION_EVENT_TYPES).toContain(type);
+    }
   });
 });
 
@@ -526,7 +541,7 @@ describe("toWireInvestigationEvent", () => {
     steps: [],
   };
 
-  it("totals over all seven events this product emits — removing a case is a compile error", () => {
+  it("totals over every event this product emits — removing a case is a compile error", () => {
     // The exhaustive switch in `toWireInvestigationEvent` is the real
     // guard; this table proves every member actually produces a
     // distinct, well-formed wire object rather than merely compiling —
@@ -591,6 +606,20 @@ describe("toWireInvestigationEvent", () => {
         failedAt: new Date("2026-11-16T14:00:00.012Z"),
         stepCount: 0,
       },
+      // **A stopped run's own terminal event** (Task 7.5.2) — three counts
+      // rather than one `stepCount`, because a cancelled run's steps fall
+      // into three sets a reader is told apart, and the never-ran one is the
+      // only one no duration can reveal.
+      {
+        type: "INVESTIGATION_CANCELLED",
+        seq: 8,
+        investigationId: investigation.id,
+        status: "cancelled",
+        cancelledAt: new Date("2026-11-16T14:00:00.024Z"),
+        completedStepCount: 2,
+        failedStepCount: 1,
+        notRunStepCount: 3,
+      },
     ];
 
     const wireShapes = events.map((event) =>
@@ -621,7 +650,41 @@ describe("toWireInvestigationEvent", () => {
       ["durationMs", "investigationId", "seq", "status", "stepId", "type"],
       ["completedAt", "investigationId", "seq", "status", "stepCount", "type"],
       ["failedAt", "investigationId", "seq", "status", "stepCount", "type"],
+      [
+        "cancelledAt",
+        "completedStepCount",
+        "failedStepCount",
+        "investigationId",
+        "notRunStepCount",
+        "seq",
+        "status",
+        "type",
+      ],
     ]);
+  });
+
+  it("serialises INVESTIGATION_CANCELLED with its instant as ISO and its three counts as numbers", () => {
+    const wire = toWireInvestigationEvent({
+      type: "INVESTIGATION_CANCELLED",
+      seq: 9,
+      investigationId: investigation.id,
+      status: "cancelled",
+      cancelledAt: new Date("2026-11-16T14:00:00.024Z"),
+      completedStepCount: 2,
+      failedStepCount: 1,
+      notRunStepCount: 3,
+    });
+
+    expect(wire).toStrictEqual({
+      type: "INVESTIGATION_CANCELLED",
+      seq: 9,
+      investigationId: "inv-1",
+      status: "cancelled",
+      cancelledAt: "2026-11-16T14:00:00.024Z",
+      completedStepCount: 2,
+      failedStepCount: 1,
+      notRunStepCount: 3,
+    });
   });
 
   it("serialises every Date field as an ISO 8601 string on the wire", () => {

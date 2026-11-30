@@ -105,6 +105,17 @@ describe("highlightOutlivesChannelEnd", () => {
     expect(highlightOutlivesChannelEnd(undefined)).toBe(false);
   });
 
+  it("keeps the highlight across a CANCELLATION, by the same rule and with no change here (Task 7.5.2)", () => {
+    // **AC 6's free half, asserted rather than trusted.** The `it.each` above
+    // already covers this the moment `INVESTIGATION_CANCELLED` joins
+    // `TERMINAL_EVENT_TYPES` — which is the point of reading
+    // `isTerminalEventType` rather than a list of names — but a guarantee
+    // that is only ever implied by a loop is one a later reader cannot see
+    // was ever considered. Named here, once.
+    expect(TERMINAL_EVENT_TYPES).toContain("INVESTIGATION_CANCELLED");
+    expect(highlightOutlivesChannelEnd("INVESTIGATION_CANCELLED")).toBe(true);
+  });
+
   it("every terminal type is a member of the vocabulary it is drawn from", () => {
     // Not a tautology: `TERMINAL_EVENT_TYPES` is its own `as const` array in
     // the shared model, so a type named there and misspelled — or removed from

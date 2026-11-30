@@ -118,6 +118,28 @@ const postInvestigationSchema = {
   },
 };
 
+/**
+ * `POST /investigations/:id/cancel` (Task 7.5.2).
+ *
+ * **Two success codes and no 409.** A running investigation answers **202** —
+ * *the request is recorded, not necessarily acted on yet*, which is literally
+ * true: the orchestrator reads the flag at the top of its next loop iteration.
+ * An already-terminal one answers **200** with its current state unchanged and
+ * appends no event. A conflict status would make the ORDINARY case an error a
+ * reader meets: Story 7.2 measured the whole six-step pipeline at p50 32.0 ms,
+ * so a `Stop` press racing the run's own completion is the common outcome
+ * rather than a corner one, and the correct answer to *stop the thing that has
+ * already stopped* is *it has stopped*.
+ */
+const cancelInvestigationSchema = {
+  response: {
+    200: investigationResponseSchema,
+    202: investigationResponseSchema,
+    404: apiErrorSchema,
+    500: apiErrorSchema,
+  },
+};
+
 const eventsRouteSchema = {
   querystring: {
     type: "object",
@@ -273,11 +295,21 @@ export function createInvestigationRoutes(
 
         // Second-press idempotency (`STORY.md`'s own Gate 1 rule): a
         // running investigation for this symbol is handed back as-is.
+        //
+        // **Except one a reader has asked to stop** (Task 7.5.2). Such a run
+        // is still `status: "running"` — a cancel is a REQUEST, and the
+        // orchestrator does not write `cancelled` until its loop reads the
+        // flag — so without this clause *Stop* followed by *Investigate
+        // again* would hand back the dying run rather than starting a fresh
+        // one, and the reader's second press would appear to do nothing at
+        // all. The predicate is the store's own flag rather than a second
+        // field on `Investigation`, for the reason that interface states.
         const existing = store
           .list()
           .find(
             (investigation) =>
               investigation.status === "running" &&
+              !store.isCancelRequested(investigation.id) &&
               investigation.subjectSymbols.includes(symbol),
           );
         if (existing !== undefined) {
@@ -320,6 +352,64 @@ export function createInvestigationRoutes(
         }
 
         return reply.code(201).send(toWireInvestigation(created));
+      },
+    );
+
+    /**
+     * **A reader's `Stop`** (Task 7.5.2) — `PRODUCT_SPEC.md` §34's first
+     * human-in-the-loop control, and the only one of the three this epic can
+     * claim without a model to answer back to.
+     *
+     * **A `POST` to a sub-resource rather than a `PATCH` of the
+     * investigation**, which is the shape this application already uses for
+     * *do a thing* (nothing here exposes a mutable representation to patch),
+     * and it keeps `Investigation`'s own wire shape free of a `cancelRequested`
+     * field that would be a second home for a fact the store owns.
+     *
+     * **Idempotent: two presses, one effect.** `requestCancel` is a set
+     * insert; a second call changes nothing and appends no event.
+     */
+    app.post<{ Params: { id: string } }>(
+      "/investigations/:id/cancel",
+      { schema: cancelInvestigationSchema },
+      async (request, reply) => {
+        const investigationId = toInvestigationId(request.params.id);
+        const investigation = store.get(investigationId);
+        if (investigation === undefined) {
+          // The same sentence and the same code the events route answers an
+          // unknown id with — one vocabulary for one fact, rather than this
+          // route inventing a second way to say it.
+          return reply
+            .code(404)
+            .send(
+              apiError(
+                "NOT_FOUND",
+                "No investigation with this id.",
+                request.id,
+              ),
+            );
+        }
+
+        if (investigation.status !== "running") {
+          // **A harmless no-op, and the state it answers with is the real
+          // one.** `provider.cancel` is deliberately not called: the flag
+          // would sit on a finished run until eviction with nothing ever
+          // reading it, and — more to the point — a flag on a terminal run is
+          // exactly what `POST /investigations`' idempotency clause above now
+          // reads, so setting one here would be a fact with two readers and
+          // one of them wrong.
+          return reply.code(200).send(toWireInvestigation(investigation));
+        }
+
+        provider.cancel(investigationId);
+
+        // **Re-read rather than echo the value above**, because the two can
+        // differ: the orchestrator's loop may have noticed the flag and
+        // written `cancelled` inside the synchronous turn `cancel()` ran in.
+        // Answering the pre-cancel snapshot would be this route reporting a
+        // status that is already stale on its own wire.
+        const current = store.get(investigationId) ?? investigation;
+        return reply.code(202).send(toWireInvestigation(current));
       },
     );
 

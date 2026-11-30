@@ -44,12 +44,21 @@ const COMPARE_STEP = "Compare against sector benchmark";
  * highlight in force** — the journey the first test asserts, as a helper the
  * clearing tests start from (Task 7.4.3).
  */
-async function highlightOnTheOverview(page: Page): Promise<void> {
+async function highlightOnTheOverview(page: Page): Promise<string> {
   await page.goto(EXPLORER);
 
   const region = page.getByRole("region", { name: "Abnormal-move indicators" });
   await expect(region).toBeVisible();
-  await region.getByRole("button", { name: "Investigate" }).click();
+  // **The run's own id, captured off the real `POST` response** (Task 7.5.2)
+  // — the only way a browser-level spec can address the investigation it just
+  // started: nothing on either screen draws the id, deliberately.
+  const posted = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/investigations") &&
+      response.request().method() === "POST",
+  );
+  await region.locator("[data-investigation-control]").click();
+  const { id } = (await (await posted).json()) as { id: string };
 
   // **Wait for the step the command is sequenced BEHIND, completed.**
   // `scripted-agent-provider.ts` appends the command after that step's own
@@ -71,6 +80,8 @@ async function highlightOnTheOverview(page: Page): Promise<void> {
   await page.getByRole("link", { name: "Market Overview" }).click();
   await expect(page).toHaveURL(/\/$/u);
   await expect(highlightNote(page)).toBeVisible();
+
+  return id;
 }
 
 /** The drawn note, in the state where it says a highlight is in force. */
@@ -408,4 +419,119 @@ test("no coordinate crosses the wire in either direction", async ({ page }) => {
   expect(body).not.toMatch(/"x"\s*:/u);
   expect(body).not.toMatch(/"y"\s*:/u);
   expect(body).toContain('"subject"');
+});
+
+// **AC 6 across a CANCELLATION — Task 7.5.2.**
+//
+// `workspace-highlight.ts`' own rule reads `isTerminalEventType` rather than a
+// list of names, so `INVESTIGATION_CANCELLED` joining `TERMINAL_EVENT_TYPES`
+// makes a stopped run's highlight survive with no change there at all. That is
+// a claim, and this story's own task file is explicit that it should be
+// asserted rather than trusted — so it is asserted at three levels, and here is
+// the one that is about a real browser, a real backend and two routes:
+// `workspace-highlight.test.ts` holds the rule over every terminal name,
+// `use-investigation.test.ts` holds it over the real hook with a cancellation
+// as the stream's last word, and this holds the picture.
+//
+// **What this test deliberately does NOT claim**: that the cancel request
+// arrived in time to stop a step. It cannot — Story 7.2 measured the six-step
+// pipeline at p50 32.0 ms, and the navigation this journey performs happens
+// after the fourth step's own duration has painted, so the run has finished by
+// the time the request is sent. That is the ordinary case rather than a
+// failure, and it is the case the route's own 200 no-op path exists for. What
+// is proved here is the half a browser can see: a stop request never disturbs a
+// highlight already in force, and the holder two routes away still holds it.
+test("a stop request leaves a highlight already in force exactly where it is", async ({
+  page,
+}) => {
+  const id = await highlightOnTheOverview(page);
+
+  const cancelled = await page.request.post(
+    `${backendOrigin}/investigations/${id}/cancel`,
+  );
+  // 202 while running, 200 once settled — never a 409, because a `Stop` press
+  // racing the run's own completion is the ordinary outcome.
+  expect([200, 202]).toContain(cancelled.status());
+  expect(["running", "completed", "cancelled"]).toContain(
+    ((await cancelled.json()) as { status: string }).status,
+  );
+
+  await expect(highlightNote(page)).toBeVisible();
+  await expect(highlightNote(page)).toHaveText(
+    /^Highlighting NVDA and \d+ related securit/u,
+  );
+  await expect(structuralSentence(page)).toContainText("Highlighting NVDA");
+
+  // **And the holder still holds it**, which is the assertion the `Escape`
+  // test above makes for the opposite direction: leaving `/` and coming back
+  // re-applies whatever `App` is holding, so a highlight the cancel had
+  // quietly withdrawn would fail to come back here.
+  await page.getByRole("link", { name: "Security Explorer" }).click();
+  await expect(page).toHaveURL(/\/securities$/u);
+  await page.getByRole("link", { name: "Market Overview" }).click();
+  await expect(page).toHaveURL(/\/$/u);
+  await expect(highlightNote(page)).toBeVisible();
+
+  await expectNothingFailedToRender(page);
+});
+
+test("the cancel route is reachable, idempotent, 404s an unknown id, and the stream still terminates", async ({
+  page,
+}) => {
+  // **The real backend, driven directly rather than through the page** — the
+  // same technique the coordinate test above uses and for the same reason: the
+  // SSE route ends its HTTP response after the terminal event, so one request
+  // returns the whole run's frames as a body this spec can read. Through the
+  // page there is no way to press `Stop` inside a 32 ms window.
+  const started = await page.request.post(`${backendOrigin}/investigations`, {
+    data: { symbol: "AMD" },
+  });
+  expect(started.ok()).toBe(true);
+  const { id } = (await started.json()) as { id: string };
+
+  const first = await page.request.post(
+    `${backendOrigin}/investigations/${id}/cancel`,
+  );
+  expect([200, 202]).toContain(first.status());
+
+  // Two presses, one effect — and the second is answered rather than refused.
+  const second = await page.request.post(
+    `${backendOrigin}/investigations/${id}/cancel`,
+  );
+  expect([200, 202]).toContain(second.status());
+
+  const unknown = await page.request.post(
+    `${backendOrigin}/investigations/00000000-0000-4000-8000-000000000000/cancel`,
+  );
+  expect(unknown.status()).toBe(404);
+
+  // **The stream TERMINATED**, which is the one property that cannot be read
+  // from the store and the whole structural reason `INVESTIGATION_CANCELLED`
+  // is a member of `TERMINAL_EVENT_TYPES`: this request returning at all
+  // proves the response was ended rather than left open.
+  const stream = await page.request.get(
+    `${backendOrigin}/investigations/${id}/events?from=0`,
+  );
+  expect(stream.ok()).toBe(true);
+  const body = await stream.text();
+
+  const terminals = [
+    ...body.matchAll(
+      /^event: (INVESTIGATION_COMPLETED|INVESTIGATION_CANCELLED|INVESTIGATION_FAILED)$/gmu,
+    ),
+  ].map((match) => match[1]);
+  // **Exactly one**, whichever it is: a run that emitted two terminal events
+  // would be one whose own loop both finished and stopped.
+  expect(terminals).toHaveLength(1);
+  // Never the failure arm — nothing in this pipeline's own machinery threw.
+  expect(terminals[0]).not.toBe("INVESTIGATION_FAILED");
+
+  // And a second `POST /investigations` for the same symbol starts a FRESH run
+  // rather than handing back the one just stopped, which is the idempotency
+  // clause's own cancel-requested exception.
+  const again = await page.request.post(`${backendOrigin}/investigations`, {
+    data: { symbol: "AMD" },
+  });
+  expect(again.ok()).toBe(true);
+  expect(((await again.json()) as { id: string }).id).not.toBe(id);
 });

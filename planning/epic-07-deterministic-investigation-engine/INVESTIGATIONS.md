@@ -1016,3 +1016,169 @@ failed run.
 and component tests over the real recorded universe and by the browser spec's own
 two new assertions, not by a sitting on a deployed backend — `LIVE-REHEARSAL.md`
 still carries no row for this epic, owed by Story 7.7.
+
+---
+
+## 16. Story 7.5, Task 7.5.2 — cancellation, and the measurement that says nobody can reach it through the route
+
+`AgentProvider.cancel()` had been a documented no-op since Story 7.1. It has a
+body since 2026-11-30: a reader's `Stop` press halts the orchestrator **before
+its next queued step starts**, and never touches a step already running.
+
+### 16.1 The flag is the STORE's, and the two obvious homes are both wrong
+
+`InvestigationStore.requestCancel(id)` / `isCancelRequested(id)`, cleaned up in
+the same `evictOldestSettled` branch that already reclaims `logs` and
+`emitters`.
+
+- **Not a field on `Investigation`.** That type is the wire type, and a
+  _request_ is not a _state_: a run whose cancellation has been asked for is
+  still `running` until the loop notices, so the field would be serialised to
+  every reader of `POST /investigations` with nothing able to say what it meant.
+- **Not a closure-local `Set` in the provider.** The store evicts at its own
+  200-entry cap and nothing in that closure would hear about it, so the flag
+  would outlive its investigation for the life of the process. Held by a test
+  (`investigation-store.test.ts`, "is cleared by the same eviction that
+  reclaims the log and the emitter").
+
+### 16.2 One check, at the top of the loop, and no second one after the await
+
+`runSteps()` reads the flag once per iteration, before the `RunningStep` is
+minted and before `STEP_STARTED` is emitted — so a step a reader stopped short
+of never appears to have begun. There is deliberately **no** check after
+`await tool.run(...)` returns: AC 1 allows a running step to finish or fail on
+its own, and a post-await check would have nothing correct to do with a finding
+already in hand (discarding it contradicts AC 6; keeping it while relabelling
+the step is a lie about which of the two happened).
+
+**`runSteps` answers a boolean rather than writing a flag the caller reads**,
+which is a correction this task made to its own first draft: a `let` assigned
+only inside a nested function is invisible to control-flow analysis at the
+read, and `tsc`/`@typescript-eslint/no-unnecessary-condition` reported the
+terminal branch as dead code. The return value is honest to the compiler and
+the smaller shape.
+
+### 16.3 Queued steps stay `queued`, and that is the type system telling the truth
+
+`CancelledStep` requires both `startedAt` and `completedAt`, so a step that
+never ran is **structurally untypeable** as cancelled under
+`exactOptionalPropertyTypes`. `CancelledStep` and a `STEP_CANCELLED` wire event
+therefore ship with **no producer** — a deliberate Gate 1 decision rather than
+an omission, with a reversal trigger stated as a condition: _the first tool
+whose own call can be meaningfully aborted mid-flight_ (today, none can be; AC
+1 forbids it outright).
+
+### 16.4 `INVESTIGATION_CANCELLED` is the twelfth event name and the THIRD terminal one
+
+The terminal membership is the load-bearing half rather than a classification.
+`streamEvents` returns only on a terminal event, so a stopped run with nothing
+terminal on its log would hold every attached SSE response open for ever, never
+be evicted, and be handed back by `POST /investigations`' second-press
+idempotency — the exact stuck state Task 7.2.1 closed once already for a thrown
+tool, reached by a different producer. `PRODUCT_SPEC.md` §33 carries the dated
+amendment.
+
+Its payload is `status: "cancelled"`, `cancelledAt`, and **three counts** —
+`completedStepCount`, `failedStepCount`, `notRunStepCount` — rather than
+`INVESTIGATION_COMPLETED`'s single `stepCount`. The browser can derive all
+three from the rows it holds; they travel so that derivation has a server-side
+answer to check against rather than grading its own homework (`CLAUDE.md`'s own
+rule: a pass-through proves fidelity, never correctness). The three always sum
+to the run's step count, because no step is `running` when the event is emitted.
+
+### 16.5 The route answers 202 or 200 and NEVER 409
+
+`POST /investigations/:id/cancel`: **404** for an unknown id (the events
+route's own sentence, not a second one), **202** with the run's real current
+state for a running investigation — _the request is recorded, not necessarily
+acted on yet_, which is literally true — and **200** with the unchanged state
+for one that has already settled, appending no event and recording no flag. A
+409 would make the **ordinary** case an error a reader meets: Story 7.2
+measured the six-step pipeline at p50 32.0 ms, so a press racing the run's own
+completion is the common outcome.
+
+**`POST /investigations`' second-press idempotency gained an exception**: a
+cancel-requested run is still `status: "running"`, so without
+`!store.isCancelRequested(investigation.id)` in that predicate, _Stop_ then
+_Investigate again_ would hand back the dying run and the reader's second press
+would appear to do nothing.
+
+### 16.6 One control, three states, one element
+
+`Investigate` → `Stop` → `Stopping…` → `Investigate`, on the same `<button>`
+in `Panel`'s `meta` slot throughout — never a second button beside it and never
+one mounted and unmounted, because a control that unmounts while focused drops a
+keyboard reader to `<body>` (`Region`'s known gap, Story 6.4) and this region's
+390px tab-stop budget is what moved the button into `meta` in the first place
+(§5).
+
+**`Stopping…` is `aria-disabled` plus a real no-op handler, never native
+`disabled`** — this product's documented, once-shipped defect: a natively
+disabled control is unfocusable, drops focus mid-press, and anything
+`aria-describedby` hangs off it becomes unreachable, which is why `TextField`
+renders `aria-disabled` + `readOnly` product-wide.
+
+**Measured, so the cycle costs no layout**: the control is `94×28` /
+`48×28` / `85×28` for the three labels, **identical at 1440 and at 390**. Only
+the width moves, inside a flex row, so the panel's height is unchanged in every
+state — which matters because this panel is already 603 px before any press
+(§10's own finding).
+
+`stop()` is a no-op while the run's own id has not arrived — the `POST
+/investigations` round trip — rather than entering `stopping` for a press that
+cannot reach a server. It does **not** abort this browser's stream: a reader
+stopping an investigation and a reader walking away from one are different
+facts, and the stream is how the press gets its answer.
+
+### 16.7 The run-level state is a four-arm union, not a boolean
+
+`ChecklistState.terminal: boolean` became
+`runState: "running" | "completed" | "cancelled" | "failed"`, with
+`isTerminalRun(state)` kept as a derivation for the two readers that only want
+the yes/no (`withConnectionLost` and the second-press guard). The boolean could
+not say **which** terminal state a run reached, and the control above the
+checklist has to know. `connectionLost` stays a separate, orthogonal flag and
+is deliberately not a fifth arm: it is a fact about **this browser's own
+knowledge**, never about the investigation's real status.
+
+### 16.8 AC 6 — the highlight survives a cancellation with no change at all
+
+`highlightOutlivesChannelEnd` reads `isTerminalEventType` rather than a list of
+names, exactly as Story 7.4's own task file pre-committed, so adding the new
+member to `TERMINAL_EVENT_TYPES` was the whole change. **Asserted rather than
+trusted**, at three levels: `workspace-highlight.test.ts` (over every terminal
+name, plus one named assertion for this one), `use-investigation.test.ts` (the
+real hook, with a cancellation as the stream's last word), and
+`overview-investigation-highlight.spec.ts` (a real browser, a real backend and
+two routes).
+
+### 16.9 What NO machine and NO person can reach, and it is measured rather than assumed
+
+**Cancellation is unreachable through the HTTP route on this developer's
+store.** Measured against the running local pair on 2026-11-30: `POST
+/investigations` returned at **24.9 ms** and the cancel request was answered at
+**28.3 ms**, by which time the run had started all six steps — across five
+consecutive symbols, every run reached `INVESTIGATION_COMPLETED` with the
+cancel answered `202 · running`. The shape behind it is Story 7.2's own
+record: `calculate_rolling_correlation` is the only step that reads
+`market_bars`, so steps 1–5 complete inside the POST's own round trip and the
+cancel lands during step 6, where there is no next iteration to skip.
+
+That is Gate 1's recorded observability gap arriving with a figure, and the
+decision stands: ship the correct mechanism, verify it with a promise-gated
+fake tool through the real orchestrator, and do **not** build a
+production-only per-step delay to manufacture a window. The payoff is real the
+day Epic 10's model-driven runs take longer than a frame.
+
+**A second thing no machine can reach, found by a failing test rather than by
+reading**: `notRunStepCount === tools.length` has no producer anywhere.
+`runInvestigation` is an `async` function whose body runs synchronously up to
+its first `await` — and that `await` is `tool.run(...)` for step **one**, two
+frames down inside `runSteps` — so by the time control returns to any caller
+that could press `Stop`, step 1 has already been minted, announced and entered.
+The only way to set the flag earlier is to set it before the investigation
+exists, and `requestCancel` deliberately ignores an id the store does not hold.
+The orchestrator test asserts what IS reachable, and says so.
+
+**And no person has watched any of this.** `LIVE-REHEARSAL.md` still carries no
+row for this epic, owed by Story 7.7.

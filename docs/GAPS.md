@@ -7921,3 +7921,56 @@ exit criterion was verdicted on.
 performance-validation backlog, not a defect any shipped task owns; the next
 story that touches this region's render path, or Epic 14 itself, is the
 natural fixer.
+
+---
+
+## Cancellation is unreachable through the HTTP route on every store this product has, and the figure says why
+
+**Added 2026-11-30 (Task 7.5.2), with a measurement rather than a suspicion.**
+`AgentProvider.cancel()` has a real body since this task: a `Stop` press halts
+the orchestrator before its next queued step starts. **Nothing that goes
+through `POST /investigations/:id/cancel` has ever halted anything**, on the
+one machine that can run the real pipeline.
+
+**Measured against the running local pair.** `POST /investigations` returned at
+**24.9 ms**; the cancel request for that run's own id was answered at
+**28.3 ms** — by which time all six steps had been started and the run reached
+`INVESTIGATION_COMPLETED`. Repeated over five consecutive symbols (`NVDA`,
+`AMD`, `AAPL`, `MSFT`, `TSLA`): **5 of 5** answered `202 · running` and **5 of
+5** completed, with `6` `STEP_STARTED` frames each and no
+`INVESTIGATION_CANCELLED` anywhere.
+
+**The shape behind it is Story 7.2's own record rather than a surprise.**
+`calculate_rolling_correlation` is the only step that reads `market_bars`, so
+steps 1–5 complete inside the POST's own round trip and the cancel always lands
+during step 6 — where there is no next iteration for the check to stop.
+
+**This is Gate 1's own recorded decision arriving with a number, not a new
+finding.** Story 7.5's Gate 1 settled: ship the correct mechanism, verify it at
+the unit level with a promise-gated fake tool through the real orchestrator,
+and record the observability gap rather than build a production-only per-step
+delay to manufacture a window. Eight orchestrator-level tests and five
+`app.inject()` route tests cover the mechanism; what no machine has produced is
+a cancellation through a browser press.
+
+**A second, narrower unreachability, found by a failing test rather than by
+reading.** `notRunStepCount === tools.length` — a run where no step started at
+all — has **no producer anywhere**. `runInvestigation` is an `async` function
+whose body runs synchronously to its first `await`, and that `await` is
+`tool.run(...)` for step **one**, two frames down inside `runSteps`; so by the
+time control returns to any caller that could press `Stop`, step 1 has already
+been minted, announced and entered. The only earlier instant is before the
+investigation exists, and `requestCancel` deliberately ignores an id the store
+does not hold. The orchestrator's test asserts the earliest **reachable** press
+(step 1 completes, the rest stay `queued`) and names the unreachable one.
+
+**Re-measure:** start a run and cancel it from one process against a running
+pair —
+`node -e` with two `fetch`es and the event stream read afterwards — and read
+which terminal event the stream carries. The condition that makes this stop
+being a gap is **a pipeline step that takes longer than a press**: Epic 10's
+model-driven runs are the first thing that will.
+
+**Owner: Epic 10**, which is where a run first takes long enough for a reader
+to stop it. Story 7.7's own rehearsal row is where a person first watches the
+control at all.

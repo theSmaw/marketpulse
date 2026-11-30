@@ -45,7 +45,7 @@ const queued: ChecklistState = {
       stale: false,
     },
   ],
-  terminal: false,
+  runState: "running",
   connectionLost: false,
 };
 
@@ -65,7 +65,7 @@ const running: ChecklistState = {
       stale: false,
     },
   ],
-  terminal: false,
+  runState: "running",
   connectionLost: false,
 };
 
@@ -85,7 +85,7 @@ const completed: ChecklistState = {
       stale: false,
     },
   ],
-  terminal: true,
+  runState: "completed",
   connectionLost: false,
 };
 
@@ -96,7 +96,7 @@ const completed: ChecklistState = {
 const staleClaim: ChecklistState = {
   ...completed,
   investigationId: undefined,
-  terminal: false,
+  runState: "running",
   steps: completed.steps.map((step) => ({
     ...step,
     id: undefined,
@@ -130,7 +130,7 @@ const inapplicable: ChecklistState = {
       stale: false,
     },
   ],
-  terminal: true,
+  runState: "completed",
   connectionLost: false,
 };
 
@@ -150,7 +150,7 @@ const dropped: ChecklistState = {
       stale: false,
     },
   ],
-  terminal: false,
+  runState: "running",
   connectionLost: true,
 };
 
@@ -237,7 +237,7 @@ const wholePipeline: ChecklistState = {
       stale: false,
     },
   ],
-  terminal: false,
+  runState: "running",
   connectionLost: false,
 };
 
@@ -273,7 +273,7 @@ const wholePipelineQueued: ChecklistState = {
  */
 const oneStepFailed: ChecklistState = {
   ...wholePipeline,
-  terminal: true,
+  runState: "completed",
   steps: wholePipeline.steps.map((step, index) => {
     if (index === 3) {
       return {
@@ -364,7 +364,7 @@ const ceilingClaims: ChecklistState = {
       confidence: level,
     };
   }),
-  terminal: true,
+  runState: "completed",
 };
 
 export const ClaimsAtTheCeiling: Story = {

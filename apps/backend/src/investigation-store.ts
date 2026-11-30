@@ -58,6 +58,30 @@ export interface InvestigationStore {
    * same order of work as every other read this object does. */
   list: () => readonly Investigation[];
   size: () => number;
+  /**
+   * **Records that a reader has asked for this investigation to stop** (Task
+   * 7.5.2). A no-op for an id this store does not hold, the same treatment
+   * {@link InvestigationStore.appendEvent} gives one — an investigation may
+   * have been evicted between the reader's press and this call.
+   *
+   * ## Why the flag lives here rather than in two other obvious places
+   *
+   * **Not a field on `Investigation`.** That type is the wire type, and a
+   * *request* is not a *state*: a run whose cancellation has been asked for is
+   * still `running` until the loop notices, and a field there would be a
+   * second, premature home for one fact — serialised to every reader of
+   * `GET`/`POST /investigations` with nothing able to say what it means.
+   *
+   * **Not a closure-local `Set` inside `scripted-agent-provider.ts`.** The
+   * store evicts at its own 200-entry cap, and nothing in the provider's
+   * closure would ever hear about it — the flag would outlive its
+   * investigation for the life of the process. Here it is cleaned up in the
+   * same place `logs` and `emitters` already are.
+   */
+  requestCancel: (id: InvestigationId) => void;
+  /** Has {@link InvestigationStore.requestCancel} been called for this id, and
+   * not yet been cleaned up by eviction? `false` for an unknown id. */
+  isCancelRequested: (id: InvestigationId) => boolean;
 }
 
 export function createInvestigationStore(
@@ -69,6 +93,10 @@ export function createInvestigationStore(
   const investigations = new Map<InvestigationId, Investigation>();
   const logs = new Map<InvestigationId, InvestigationEvent[]>();
   const emitters = new Map<InvestigationId, EventEmitter>();
+  /** Every investigation a reader has asked to stop — see
+   * `InvestigationStore.requestCancel`. Cleaned up by eviction exactly as
+   * `logs` and `emitters` are. */
+  const cancelRequests = new Set<InvestigationId>();
 
   /**
    * **Widened 2026-11-18 (Task 7.2.1) from "the oldest completed" to "the
@@ -87,6 +115,7 @@ export function createInvestigationStore(
       logs.delete(id);
       emitters.get(id)?.removeAllListeners();
       emitters.delete(id);
+      cancelRequests.delete(id);
       return;
     }
     // Every entry is running. "Never evict a running one" is the rule, so
@@ -137,5 +166,17 @@ export function createInvestigationStore(
     list: () => [...investigations.values()],
 
     size: () => investigations.size,
+
+    requestCancel(id) {
+      // Scoped to an investigation this store actually holds, so a cancel for
+      // an evicted or never-created id cannot leave a flag behind that a
+      // later run reusing the id would read. Ids are `randomUUID`, so the
+      // reuse is theoretical — the real reason is that an unbounded set fed
+      // by an unauthenticated route is a leak with no cap.
+      if (!investigations.has(id)) return;
+      cancelRequests.add(id);
+    },
+
+    isCancelRequested: (id) => cancelRequests.has(id),
   };
 }
