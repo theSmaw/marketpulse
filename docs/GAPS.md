@@ -7876,10 +7876,19 @@ Then open `/securities/QQQ`, press `Investigate`, and read the panel: no
 sentence. Discharged by the first event arm that states why no command was
 produced.
 
-**Owner: Story 7.5**, which already owns what a reader is told about a failed
-run and the per-step degradation around it — the same taxonomy question with the
-same two candidate homes, and the first story that will have to tell a thrown
-producer from a subject with nothing to highlight.
+**Re-owned 2026-11-30 at Story 7.5's own Gate 1, which took the taxonomy
+question and declined this one.** Story 7.5 built the equivalent
+"honest absence vs. real failure" distinction for tools (`STEP_FAILED`
+vs. a `refused`/`inapplicable` outcome) but deliberately did not extend
+it to the `WORKSPACE_COMMAND` producer path — taking it would have been
+a third new wire shape in one story (`STEP_FAILED` and
+`INVESTIGATION_CANCELLED` are the other two), and the Product Owner
+judged that too much for one story's time budget. **Owner: the first
+surface that is supposed to tell a reader why no highlight was
+placed** — a condition rather than a story number, matching
+`workspace-highlight.ts`'s own reversal trigger for the sibling "a
+command was refused" case. Epic 8's evidence workspace is the likely
+home.
 
 ## No performance figure exists anywhere in Story 7.4, and two of its tasks added a per-live-batch cost to the one region with a published 60 FPS figure
 
@@ -8066,3 +8075,52 @@ model-driven runs.
 **Owner: a person with a screen reader, before Epic 11 hands this surface to an
 agent** — the same owner and the same condition every entry in this section has
 carried since the first one.
+
+## A tool that never resolves leaves an investigation stuck `running` forever — Story 7.5's own cancellation is a reader's action, not a timeout, and nothing in this epic answers the other half
+
+**Added 2026-11-30 at Story 7.5's Gate 1 shaping, recorded rather than
+fixed per that story's own stated scope** (`STORY.md`'s AC 1: "a
+reader's action, not a timeout").
+
+Two real safety nets now guard against an investigation sitting
+`running` forever: Task 7.2.1's original net (a thrown tool, now
+narrowed by Task 7.5.1 to catch only a genuine orchestrator-level
+failure — a store write, the clock, an event append) and Task 7.5.1's
+own per-step `try` (a thrown tool specifically, converted to
+`STEP_FAILED`). Neither catches the case where `await tool.run(...)`
+simply **never settles** — a hung database connection, a vendor API
+that never answers, a promise nobody rejects. That leaves the
+investigation `running` forever, un-evictable at the store's 200-entry
+cap (the eviction predicate explicitly never reclaims a running entry),
+with `POST /investigations`' second-press idempotency handing the stuck
+run back to every later press for that symbol — the identical
+stuck-forever shape Task 7.2.1 was written to close, reopened through a
+door neither of the two existing nets was built to watch.
+
+**Cancellation does not help here either, by this story's own design.**
+`Stop` is a reader's action: if nobody notices the run is stuck, nobody
+presses it. And even a reader who does press `Stop` only sets a flag the
+orchestrator's loop checks **between** steps — a step that never returns
+is a step the loop is still inside, so the flag is recorded and never
+read.
+
+**Why this is recorded rather than fixed here**: a timeout needs a
+chosen duration, and no tool in this pipeline has ever been measured
+against a real vendor under real failure conditions (every one of this
+epic's own figures is taken against a healthy local store or a healthy
+deployed one) — picking a number now would be invented rather than
+measured, exactly the thing `CLAUDE.md`'s own "a tolerance is measured,
+never argued" rule exists to prevent.
+
+**Re-measure:** a fake `RunnableTool` whose `run` returns a promise that
+never resolves, run through the real orchestrator with a fake clock —
+assert the investigation is still `running` after an arbitrarily long
+fake-clock advance, and that `POST /investigations` for the same symbol
+keeps returning the same stuck id.
+
+**Owner: the first tool whose own read has no timeout of its own** — a
+condition rather than a story number. Every tool this epic has shipped
+reads either an in-memory store or a local database with no vendor
+round trip in the path; the first tool that calls out to something this
+process does not control (a live vendor API, most plausibly) is the one
+that actually needs this answered rather than recorded.

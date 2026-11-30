@@ -276,3 +276,38 @@ itself holds, re-read at call time rather than addressed by name.
 of the need, in the same spirit as Story 6.1's own hand-offs to Epics 7, 13
 and 14: found going to verify sideways coherence at Epic 6's own close,
 rather than by this epic's own decomposition finding it cold.
+
+## Handed here by Story 7.5's close — 2026-11-30: two constraints this epic's own slower, model-driven runs make live for the first time
+
+**Epic 7's scripted pipeline is fast enough that two real constraints Story
+7.5 built have never fired on any machine this product has — Epic 10's own
+runs are expected to be the first that can.**
+
+**A tool call with no timeout can still leave an investigation stuck
+`running` forever, and cancellation does not help.** Story 7.5 added two
+safety nets against a thrown tool (a per-step net and a narrower
+orchestrator-level net) and a real `Stop` control, but neither net catches
+a tool call that simply never settles, and `Stop` only sets a flag the
+orchestrator's loop checks **between** steps — a step that never returns is
+a step the loop is still inside, so a reader's own press is recorded and
+never read. Every tool Epic 7 shipped reads either an in-memory store or a
+local database with no vendor round trip in the path, so this has never
+been reachable; a model call to a live LLM API is exactly the shape of
+tool this condition was written for (`docs/GAPS.md`'s own reversal
+trigger: _the first tool whose own read has no timeout of its own_). This
+epic's own tool contract should carry a timeout from the first model-backed
+tool it ships, not retrofit one after the first stuck run.
+
+**`Stop`'s own observability was measured, not assumed, and the number is
+why this epic is the one that discharges the gap.** Story 7.5's own
+pipeline completes at Story 7.2's measured p50 of 32.0 ms; a real cancel
+request measured against a real local store always landed during the
+sixth and last step, on 5 of 5 symbols tried, because every step up to the
+one reading `market_bars` finishes inside the request's own round trip.
+`Stop` is real, correct architecture verified at the unit level with a
+controllable fake tool — but no human, and no unaided browser test, has
+ever caught it mid-press against this product's real pipeline. **The
+condition that discharges this is this epic's own**: the first tool-using
+run that takes longer than a single frame to complete, which a live model
+call is expected to be by construction. `LIVE-REHEARSAL.md` row 7.5 is
+unwatched for the identical reason.

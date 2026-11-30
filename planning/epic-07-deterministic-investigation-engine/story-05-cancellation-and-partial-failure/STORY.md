@@ -1,7 +1,8 @@
 # Story 7.5 — Cancellation & Partial Failure
 
-**Status:** Gate 1 decomposed, 2026-11-30 — four tasks approved; Task 7.5.1
-starting next.
+**Status:** All four tasks complete, 2026-11-30 — 7.5.1 (PR #722), 7.5.2
+(PR #723), 7.5.3 (PR #724), 7.5.4 (sweep, this PR) — awaiting Gate 2
+acceptance.
 **Epic:** [Epic 7 — Deterministic Investigation Engine](../EPIC.md)
 **Depends on:** 7.2
 **Epic scope covered:** Cancellation; partial failure handling; the
@@ -177,6 +178,17 @@ longer than a frame; nothing in this product's history (Story 7.2's
 unmeasured sixth step, Story 7.4's CI-only-ever-`unscored` nodes) treats
 "nobody has observed this working yet" as a reason not to ship the
 correct mechanism.
+
+**Amended 2026-11-30 by Task 7.5.2: the prediction above is now a
+measurement.** Against a real local store, `POST /investigations`
+answered at 24.9 ms and the cancel for that id at 28.3 ms, with all six
+steps already started by then; over 5 consecutive symbols, 5 of 5
+answered `202 · running` and 5 of 5 still reached
+`INVESTIGATION_COMPLETED` with no `INVESTIGATION_CANCELLED` anywhere —
+`calculate_rolling_correlation` is the only step reading `market_bars`,
+so steps 1–5 finish inside the `POST`'s own round trip and a cancel
+always lands during step 6. `docs/GAPS.md` carries the figures with
+Epic 10 as owner.
 
 **The zero-peers taxonomy hand-off, deferred again** — see "Out of
 scope" above.
