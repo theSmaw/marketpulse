@@ -589,6 +589,11 @@ describe("GET /investigations/:id/events", () => {
 
   // ------------------------------------------------- the thrown-tool net
 
+  // **Rewritten 2026-11-30 (Task 7.5.1), deliberately rather than deleted.**
+  // Both properties this asserted are kept — the stream terminates rather
+  // than hanging, and the second press is a new investigation — and the
+  // terminal event is `INVESTIGATION_COMPLETED` now, because a thrown tool
+  // fails its own step and the run carries on (Story 7.5's AC 2/AC 3).
   it("a thrown tool ends the stream and leaves Investigate pressable again", async () => {
     const throwing: RunnableTool = {
       name: "get_security_snapshot",
@@ -616,17 +621,23 @@ describe("GET /investigations/:id/events", () => {
       url: `/investigations/${first.id}/events?from=0`,
     });
     const frames = parseSseFrames(response.body);
-    expect(frames.at(-1)?.event).toBe("INVESTIGATION_FAILED");
-    // The reader-facing sentence is Story 7.5's; what is on the wire
-    // today carries no reason and no thrown message.
-    expect(frames.at(-1)?.data).toStrictEqual({
-      type: "INVESTIGATION_FAILED",
+    expect(frames.at(-1)?.event).toBe("INVESTIGATION_COMPLETED");
+    // The failure is the STEP's, and it reaches the wire carrying a closed
+    // vocabulary word rather than the thrown message — the reader-facing
+    // sentence is composed in the browser from the step's own description.
+    const failed = frames.find((frame) => frame.event === "STEP_FAILED");
+    expect(failed?.data).toStrictEqual({
+      type: "STEP_FAILED",
       seq: 4,
       investigationId: first.id,
-      status: "failed",
-      failedAt: expect.any(String) as unknown,
-      stepCount: 0,
+      stepId: expect.any(String) as unknown,
+      durationMs: expect.any(Number) as unknown,
+      reason: "tool-threw",
     });
+    expect(response.body).not.toContain("the store was unreachable");
+    expect(frames.map((frame) => frame.event)).not.toContain(
+      "INVESTIGATION_FAILED",
+    );
 
     // And the second press is a NEW investigation — the whole reason this
     // net exists, because the idempotency guard looks for a `running` one.

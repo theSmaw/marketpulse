@@ -324,6 +324,76 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
   });
 });
 
+describe("readInvestigationEvent — STEP_FAILED (Task 7.5.1)", () => {
+  it("decodes one step's own failure, in the same change as the serialiser case", () => {
+    // `every-serialised-event-type-has-a-decoder-case` is what makes this a
+    // rule rather than a habit: a type the backend serialises and this bundle
+    // has no case for decodes as `unsupported` and is dropped without a word,
+    // and the drop LOOKS correct (it is the arm written for a frame from a
+    // type this bundle predates).
+    expect(
+      readInvestigationEvent({
+        type: "STEP_FAILED",
+        seq: 4,
+        investigationId: "inv-1",
+        stepId: "step-4",
+        durationMs: 12,
+        reason: "tool-threw",
+      }),
+    ).toStrictEqual({
+      kind: "event",
+      event: {
+        type: "STEP_FAILED",
+        seq: 4,
+        investigationId: "inv-1",
+        stepId: "step-4",
+        durationMs: 12,
+        reason: "tool-threw",
+      },
+    });
+  });
+
+  it("answers unreadable for a malformed one rather than throwing", () => {
+    expect(
+      readInvestigationEvent({
+        type: "STEP_FAILED",
+        seq: 4,
+        investigationId: "inv-1",
+        stepId: "step-4",
+        // `durationMs` missing.
+        reason: "tool-threw",
+      }),
+    ).toMatchObject({ kind: "unreadable" });
+    expect(
+      readInvestigationEvent({
+        type: "STEP_FAILED",
+        seq: 4,
+        investigationId: "inv-1",
+        stepId: "step-4",
+        durationMs: 12,
+        reason: "",
+      }),
+    ).toMatchObject({ kind: "unreadable" });
+  });
+
+  it("keeps a reason word this bundle does not recognise rather than dropping the event", () => {
+    // The reason is a closed vocabulary on the backend and a plain `string`
+    // here, and nothing in this bundle reads it — the row's sentence is
+    // composed from the step's own `description`. A newer backend's second
+    // word must therefore not cost a reader the failed row itself, which is
+    // `readInvestigationEvent`'s own confidence-level rule one field over.
+    const decoded = readInvestigationEvent({
+      type: "STEP_FAILED",
+      seq: 4,
+      investigationId: "inv-1",
+      stepId: "step-4",
+      durationMs: 12,
+      reason: "a-word-from-a-later-story",
+    });
+    expect(decoded.kind).toBe("event");
+  });
+});
+
 describe("readInvestigationEvent — INVESTIGATION_FAILED (the B2 repair)", () => {
   it("decodes the terminal failure event this bundle used to DROP", () => {
     // **A pre-existing defect, shipped since Task 7.2.1 and found while

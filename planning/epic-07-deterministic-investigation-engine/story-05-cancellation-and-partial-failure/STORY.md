@@ -77,14 +77,17 @@ for the argument behind each change.**
 4. ~~`INVESTIGATION_FAILED` is emitted only when the investigation
    genuinely cannot produce a usable result (e.g. the security itself
    cannot be found) — not merely because one of several tools failed.~~ —
-   **corrected at Gate 1**: `INVESTIGATION_FAILED` is given **no producer**
-   by this story. An untracked or not-found subject is unchanged from
+   **corrected at Gate 1**: `INVESTIGATION_FAILED` is given **no producer
+   from a tool's own throw, and no synthetic business-rule trigger**, by
+   this story. An untracked or not-found subject is unchanged from
    today's shipped behaviour — every tool already answers it as an honest,
    first-class `refused` outcome (`tool-universe.ts`), so the investigation
    runs all six steps and completes normally. `INVESTIGATION_FAILED`
    remains reserved for a genuine orchestrator-level failure (not a
-   thrown tool, which is AC 3's case) that this story does not manufacture
-   a trigger for.
+   thrown tool, which is AC 3's case) — Task 7.5.1's own review found this
+   needs a real, narrow safety net to keep Task 7.2.1's original
+   never-stuck guarantee, rather than zero producer at all; see that
+   task's own record.
 5. ~~A failed step's sentence offers `Retry?` only where
    `PRODUCT_SPEC.md` §36 names that exact pattern; retrying re-runs only
    that one step, not the whole investigation, and does not duplicate

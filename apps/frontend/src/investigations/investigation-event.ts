@@ -54,6 +54,14 @@ export const KNOWN_INVESTIGATION_EVENT_TYPES = [
   // `every-serialised-event-type-has-a-decoder-case` exists to refuse and
   // which it caught once already (`INVESTIGATION_FAILED`, above).
   "WORKSPACE_COMMAND",
+  // **Ten since 2026-11-30 (Task 7.5.1).** One step's own failure — AC 3's
+  // per-step half, and the first event name this product minted rather than
+  // took from `PRODUCT_SPEC.md` §33's list. Added in the SAME change as the
+  // backend's serialiser case, which is the whole lesson of
+  // `INVESTIGATION_FAILED` above: a type the backend serialises and this
+  // bundle has no case for decodes as `unsupported` and is dropped without a
+  // word, and the drop looks correct.
+  "STEP_FAILED",
 ] as const;
 
 export type KnownInvestigationEventType =
@@ -143,6 +151,28 @@ export type WireInvestigationEvent =
       readonly stepId: string;
       readonly status: "completed";
       readonly durationMs: number;
+    })
+  /**
+   * **One step's own failure** (Task 7.5.1) — the sibling of `STEP_COMPLETED`
+   * directly above, not of `INVESTIGATION_FAILED` below. It does not end the
+   * run: the remaining steps still arrive, and so does
+   * `INVESTIGATION_COMPLETED`.
+   *
+   * `reason` is a **closed vocabulary word** on the backend
+   * (`StepFailureReason`, one member today) and a plain `string` here, which
+   * is this module's own header rule: the wire's shape is a fact about JSON.
+   * It is deliberately **not** re-narrowed anywhere in this bundle, because
+   * nothing reads it — the reader-facing sentence is composed from the step's
+   * own `description`, which arrived on `STEP_STARTED`, so a reason this
+   * bundle does not recognise changes nothing a reader sees. It is decoded
+   * rather than dropped so the field is on the wire record for the first
+   * surface that does want to tell two failure kinds apart.
+   */
+  | (WireEventBase & {
+      readonly type: "STEP_FAILED";
+      readonly stepId: string;
+      readonly durationMs: number;
+      readonly reason: string;
     })
   | (WireEventBase & {
       readonly type: "INVESTIGATION_COMPLETED";
@@ -403,6 +433,21 @@ export function readInvestigationEvent(
       return {
         kind: "event",
         event: { type, seq, investigationId, stepId, status, durationMs },
+      };
+    }
+
+    case "STEP_FAILED": {
+      const { stepId, durationMs, reason } = raw;
+      if (
+        !isNonEmptyString(stepId) ||
+        !isFiniteNumber(durationMs) ||
+        !isNonEmptyString(reason)
+      ) {
+        return { kind: "unreadable", reason: "malformed STEP_FAILED" };
+      }
+      return {
+        kind: "event",
+        event: { type, seq, investigationId, stepId, durationMs, reason },
       };
     }
 

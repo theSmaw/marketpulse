@@ -2054,6 +2054,38 @@ over-read it: **eight of the ten carry a payload** today
 event — `Finding.stepId` is already the one home for _which step produced
 this_.
 
+**Amended 2026-11-30 (Task 7.5.1) on the LIST itself, which is the first time
+that has happened: there is an eleventh name, `STEP_FAILED`.** Every name
+above is unchanged and still what the wire carries; what the list above did
+not have is a word for **one step failing while the investigation carries
+on**. Its payload is `stepId`, `durationMs` and `reason` — a closed
+vocabulary (`StepFailureReason`, one member today, `"tool-threw"`) and never
+a thrown message, the same rule as "a 5xx never carries the thrown message".
+The reader-facing sentence is composed in the browser from the step's own
+`description`, which arrived on that step's `STEP_STARTED`.
+
+**It is deliberately NOT terminal, and that is Story 7.5's AC 3.** A tool
+throwing degrades only its own step: every other step still runs, and the run
+still reaches `INVESTIGATION_COMPLETED` however many steps failed, up to and
+including all of them. The consequence for `INVESTIGATION_FAILED` is worth
+stating plainly rather than leaving to be discovered — **a tool's own throw
+is never its producer again**. It carried that role from Task 7.2.1
+(2026-11-18) to Task 7.5.1, as the safety net that stopped a thrown tool
+leaving an investigation `running` for ever; that net is now per-step
+(`STEP_FAILED`), and a **second, narrower** net — found owed on this same
+task's own review — keeps `INVESTIGATION_FAILED` as the producer for
+everything the per-step net cannot see: a failure in the orchestrator's own
+machinery (a store write, an event append, the injected clock) rather than in
+a tool's call. That path is expected to fire close to never, and is
+deliberately not a trigger anyone manufactures for an untracked subject or
+any other ordinary case — Gate 1 declined that.
+
+**A new name rather than widening `STEP_COMPLETED`'s `status: "completed"`
+literal**, decided at Story 7.5's Gate 1. The precedent in this vocabulary is
+a **name per lifecycle transition** — nothing here uses a status discriminant
+to do real work — and the widening would have needed this identical amendment
+anyway.
+
 ---
 
 # 34. Human-in-the-loop controls

@@ -164,9 +164,18 @@ describe("the scripted agent provider", () => {
   //
   // `AnalyticalTool.run`'s own docblock says a tool never throws, and
   // that is a contract rather than a mechanism — Story 7.2's tools read a
-  // database and a trading calendar where Story 7.1's read a `Map`. These
-  // three assert the guarantee Task 7.2.1 added: whatever a tool does,
-  // the run reaches a terminal event and a non-`running` status.
+  // database and a trading calendar where Story 7.1's read a `Map`.
+  //
+  // **Rewritten 2026-11-30 (Task 7.5.1), deliberately rather than deleted.**
+  // These asserted Task 7.2.1's guarantee — whatever a tool does, the run
+  // reaches a terminal event and a non-`running` status — and they got there
+  // by one `try`/`catch` around the whole step loop, which aborted every
+  // remaining step. Story 7.5's AC 3 reverses that: one tool failing degrades
+  // only its own step. The guarantee each test was written for is kept and
+  // re-asserted in its new form (the run always terminates, and
+  // `Investigate` is pressable again) rather than dropped with the behaviour.
+  // `INVESTIGATION_FAILED` now has no producer anywhere in this epic, which
+  // is Gate 1's own corrected AC 4 stated plainly.
 
   /** A tool that throws rather than refusing — the shape the contract
    * forbids and nothing enforces. */
@@ -183,13 +192,10 @@ describe("the scripted agent provider", () => {
     };
   }
 
-  it("a thrown tool still reaches a terminal event, and the run rejects", async () => {
-    const store = createInvestigationStore();
-    const provider = createScriptedAgentProvider({
-      store,
-      now: createTestClock("2026-11-16T14:01:00.000Z"),
-    });
-    const runnable = toRunnableTool(
+  /** The same shape, without `toRunnableTool`'s own ceremony repeated five
+   * times — a tool that throws, run through the real orchestrator. */
+  const throwing = () =>
+    toRunnableTool(
       throwingTool(),
       () => undefined,
       (value) => value,
@@ -200,124 +206,134 @@ describe("the scripted agent provider", () => {
       () => undefined,
     );
 
-    await expect(
-      provider.runInvestigation(CONTEXT("inv-throw-1"), [runnable]),
-    ).rejects.toThrow("the store was unreachable");
-
-    const events = [...store.eventsFrom(toInvestigationId("inv-throw-1"), 0)];
-    const terminal = events.at(-1);
-    expect(terminal?.type).toBe("INVESTIGATION_FAILED");
-    // No tool completed, so the count is 0 — and the event carries no
-    // step id, no reason and no thrown message. Story 7.5 owns all three.
-    expect(terminal).toStrictEqual({
-      type: "INVESTIGATION_FAILED",
-      seq: 4,
-      investigationId: toInvestigationId("inv-throw-1"),
-      status: "failed",
-      failedAt: new Date("2026-11-16T14:01:00.024Z"),
-      stepCount: 0,
-    });
-    // `seq` is unbroken across the failure — the three events before it
-    // are the started/step-started/tool-call-started trio.
-    expect(events.map((event) => event.seq)).toStrictEqual([1, 2, 3, 4]);
-  });
-
-  it("leaves the investigation `failed` rather than `running`, which is what unsticks a second press", async () => {
-    const store = createInvestigationStore();
-    const provider = createScriptedAgentProvider({
-      store,
-      now: createTestClock("2026-11-16T14:01:00.000Z"),
-    });
-    const runnable = toRunnableTool(
-      throwingTool(),
-      () => undefined,
-      (value) => value,
-      // No claim — this suite is about the orchestration's own order and
-      // its failure path, and a tool minting no finding is the arm that
-      // emits no `FINDING_CREATED` at all (an `inapplicable` outcome's).
-      // The emission itself has its own tests further down.
-      () => undefined,
-    );
-
-    await provider
-      .runInvestigation(CONTEXT("inv-throw-2"), [runnable])
-      .catch(() => undefined);
-
-    // The whole point: `POST /investigations`' idempotency guard looks for
-    // a `running` investigation for this symbol, so anything but
-    // `running` here is what lets the next press start a fresh one.
-    expect(store.get(toInvestigationId("inv-throw-2"))?.status).toBe("failed");
-  });
-
-  it("counts the steps that DID complete before the throw", async () => {
-    const store = createInvestigationStore();
-    const provider = createScriptedAgentProvider({
-      store,
-      now: createTestClock("2026-11-16T14:01:00.000Z"),
-    });
-    const ok = toRunnableTool(
+  const okTool = () =>
+    toRunnableTool(
       spyTool({ kind: "ok", value: { answer: 1 } }).tool,
       () => undefined,
       (value) => value,
-      // No claim — this suite is about the orchestration's own order and
-      // its failure path, and a tool minting no finding is the arm that
-      // emits no `FINDING_CREATED` at all (an `inapplicable` outcome's).
-      // The emission itself has its own tests further down.
-      () => undefined,
-    );
-    const bad = toRunnableTool(
-      throwingTool(),
-      () => undefined,
-      (value) => value,
-      // No claim — this suite is about the orchestration's own order and
-      // its failure path, and a tool minting no finding is the arm that
-      // emits no `FINDING_CREATED` at all (an `inapplicable` outcome's).
-      // The emission itself has its own tests further down.
       () => undefined,
     );
 
-    await provider
-      .runInvestigation(CONTEXT("inv-throw-3"), [ok, bad])
-      .catch(() => undefined);
-
-    const events = [...store.eventsFrom(toInvestigationId("inv-throw-3"), 0)];
-    const terminal = events.at(-1);
-    expect(
-      terminal?.type === "INVESTIGATION_FAILED" && terminal.stepCount,
-    ).toBe(1);
-    // And the step that completed stays `completed` — a failed run is not
-    // a run whose own history is rewritten.
-    const steps = store.get(toInvestigationId("inv-throw-3"))?.steps ?? [];
-    expect(steps.map((step) => step.status)).toStrictEqual([
-      "completed",
-      "running",
-    ]);
-  });
-
-  it("stops the stream: streamEvents returns on INVESTIGATION_FAILED", async () => {
+  // **Was "a thrown tool still reaches a terminal event, and the run
+  // rejects".** The terminal half is kept and is now the stronger claim: the
+  // run reaches `INVESTIGATION_COMPLETED` and RESOLVES, because a failed step
+  // is a step's own outcome rather than the run's (AC 2/AC 3).
+  it("a thrown tool fails only its own step; the run completes and resolves", async () => {
     const store = createInvestigationStore();
     const provider = createScriptedAgentProvider({
       store,
       now: createTestClock("2026-11-16T14:01:00.000Z"),
     });
-    const runnable = toRunnableTool(
-      throwingTool(),
-      () => undefined,
-      (value) => value,
-      // No claim — this suite is about the orchestration's own order and
-      // its failure path, and a tool minting no finding is the arm that
-      // emits no `FINDING_CREATED` at all (an `inapplicable` outcome's).
-      // The emission itself has its own tests further down.
-      () => undefined,
+
+    const investigation = await provider.runInvestigation(
+      CONTEXT("inv-throw-1"),
+      [throwing()],
     );
 
-    await provider
-      .runInvestigation(CONTEXT("inv-throw-4"), [runnable])
-      .catch(() => undefined);
+    expect(investigation.status).toBe("completed");
 
-    // Without `INVESTIGATION_FAILED` in `TERMINAL_EVENT_TYPES` this
-    // generator never returns and the SSE response never ends — the
-    // stuck state is as much a property of the stream as of the status.
+    const events = [...store.eventsFrom(toInvestigationId("inv-throw-1"), 0)];
+    expect(events.map((event) => event.type)).toStrictEqual([
+      "INVESTIGATION_STARTED",
+      "STEP_STARTED",
+      "TOOL_CALL_STARTED",
+      // No `TOOL_CALL_COMPLETED` — a tool that threw produced no outcome an
+      // event could carry honestly — and no `FINDING_CREATED`, the same
+      // treatment an `inapplicable` outcome already gets.
+      "STEP_FAILED",
+      "INVESTIGATION_COMPLETED",
+    ]);
+
+    const failed = events.find((event) => event.type === "STEP_FAILED");
+    expect(failed).toStrictEqual({
+      type: "STEP_FAILED",
+      seq: 4,
+      investigationId: toInvestigationId("inv-throw-1"),
+      stepId: investigation.steps[0]?.id,
+      durationMs: CLOCK_TICK_MS,
+      // A closed vocabulary's word, never the thrown message.
+      reason: "tool-threw",
+    });
+    expect(JSON.stringify(failed)).not.toContain("the store was unreachable");
+
+    // `seq` is unbroken across the failure.
+    expect(events.map((event) => event.seq)).toStrictEqual([1, 2, 3, 4, 5]);
+    // And nothing anywhere says the investigation failed.
+    expect(events.map((event) => event.type)).not.toContain(
+      "INVESTIGATION_FAILED",
+    );
+  });
+
+  // **Was "leaves the investigation `failed` rather than `running`, which is
+  // what unsticks a second press".** The property that mattered — not
+  // `running` — is unchanged; the value is `completed` now, which is AC 2's
+  // corrected wording: a run with one or more failed steps, up to and
+  // including every step, still completes.
+  it("leaves a single-tool run that threw `completed`, which is what unsticks a second press", async () => {
+    const store = createInvestigationStore();
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-11-16T14:01:00.000Z"),
+    });
+
+    await provider.runInvestigation(CONTEXT("inv-throw-2"), [throwing()]);
+
+    // `POST /investigations`' idempotency guard looks for a `running`
+    // investigation for this symbol, so anything but `running` here is what
+    // lets the next press start a fresh one.
+    expect(store.get(toInvestigationId("inv-throw-2"))?.status).toBe(
+      "completed",
+    );
+    // The step itself is where the failure lives, and it carries its own
+    // reason — the fact a reader's row is drawn from.
+    const step = store.get(toInvestigationId("inv-throw-2"))?.steps[0];
+    expect(step?.status).toBe("failed");
+    expect(step?.status === "failed" && step.reason).toBe("tool-threw");
+  });
+
+  // **Was "counts the steps that DID complete before the throw".** There is
+  // no count to assert any more — `INVESTIGATION_FAILED` has no producer —
+  // and the second step's expected status moves from `running` (abandoned
+  // mid-flight by the old whole-run catch) to `failed`.
+  it("keeps a completed step's own outcome beside a failed one", async () => {
+    const store = createInvestigationStore();
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-11-16T14:01:00.000Z"),
+    });
+
+    await provider.runInvestigation(CONTEXT("inv-throw-3"), [
+      okTool(),
+      throwing(),
+    ]);
+
+    // A failed run is not a run whose own history is rewritten — and a
+    // `running` step here would mean the loop abandoned it, which is the
+    // behaviour this task reverses.
+    const steps = store.get(toInvestigationId("inv-throw-3"))?.steps ?? [];
+    expect(steps.map((step) => step.status)).toStrictEqual([
+      "completed",
+      "failed",
+    ]);
+  });
+
+  // **Was "stops the stream: streamEvents returns on INVESTIGATION_FAILED".**
+  // The property is unchanged and is what Task 7.2.1 actually bought: the
+  // generator returns, so the SSE response ends rather than hanging. The word
+  // it ends on is now `INVESTIGATION_COMPLETED`, and `STEP_FAILED` passing
+  // through WITHOUT ending it is the other half of the same claim.
+  it("stops the stream: streamEvents returns, and STEP_FAILED does not end it", async () => {
+    const store = createInvestigationStore();
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-11-16T14:01:00.000Z"),
+    });
+
+    await provider.runInvestigation(CONTEXT("inv-throw-4"), [
+      throwing(),
+      okTool(),
+    ]);
+
     const seen = [];
     for await (const event of provider.streamEvents(
       toInvestigationId("inv-throw-4"),
@@ -325,7 +341,108 @@ describe("the scripted agent provider", () => {
     )) {
       seen.push(event.type);
     }
-    expect(seen.at(-1)).toBe("INVESTIGATION_FAILED");
+    expect(seen.at(-1)).toBe("INVESTIGATION_COMPLETED");
+    // The second tool's own events are AFTER the first's failure, which is
+    // only true because `STEP_FAILED` is not terminal.
+    expect(seen).toStrictEqual([
+      "INVESTIGATION_STARTED",
+      "STEP_STARTED",
+      "TOOL_CALL_STARTED",
+      "STEP_FAILED",
+      "STEP_STARTED",
+      "TOOL_CALL_STARTED",
+      "TOOL_CALL_COMPLETED",
+      "STEP_COMPLETED",
+      "INVESTIGATION_COMPLETED",
+    ]);
+  });
+
+  // **Done-when 1, at every position and at every step.**
+  it.each([0, 1, 2, 3, 4, 5])(
+    "fails only the step at position %i, and the other five reach their own real outcome",
+    async (position) => {
+      const store = createInvestigationStore();
+      const provider = createScriptedAgentProvider({
+        store,
+        now: createTestClock("2026-11-16T14:01:00.000Z"),
+      });
+      const tools = Array.from({ length: 6 }, (_, index) =>
+        index === position ? throwing() : okTool(),
+      );
+
+      const investigation = await provider.runInvestigation(
+        CONTEXT(`inv-throw-at-${String(position)}`),
+        tools,
+      );
+
+      expect(investigation.status).toBe("completed");
+      expect(investigation.steps.map((step) => step.status)).toStrictEqual(
+        Array.from({ length: 6 }, (_, index) =>
+          index === position ? "failed" : "completed",
+        ),
+      );
+      // Every other step produced a real `TOOL_CALL_COMPLETED`; the failed
+      // one produced none.
+      const types = typesOf(store, `inv-throw-at-${String(position)}`);
+      expect(
+        types.filter((type) => type === "TOOL_CALL_COMPLETED"),
+      ).toHaveLength(5);
+      expect(types.filter((type) => type === "STEP_FAILED")).toHaveLength(1);
+    },
+  );
+
+  it("completes a run in which EVERY step throws", async () => {
+    // AC 2's own limiting case, stated at Gate 1 in as many words: "up to and
+    // including every step". A run with nothing but failures is still
+    // `completed`, because `failed` is reserved for an orchestrator-level
+    // failure this story deliberately manufactures no trigger for.
+    const store = createInvestigationStore();
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-11-16T14:01:00.000Z"),
+    });
+
+    const investigation = await provider.runInvestigation(
+      CONTEXT("inv-throw-all"),
+      Array.from({ length: 6 }, () => throwing()),
+    );
+
+    expect(investigation.status).toBe("completed");
+    expect(investigation.steps.map((step) => step.status)).toStrictEqual([
+      "failed",
+      "failed",
+      "failed",
+      "failed",
+      "failed",
+      "failed",
+    ]);
+    const types = typesOf(store, "inv-throw-all");
+    expect(types.filter((type) => type === "STEP_FAILED")).toHaveLength(6);
+    expect(types.at(-1)).toBe("INVESTIGATION_COMPLETED");
+    expect(types).not.toContain("INVESTIGATION_FAILED");
+  });
+
+  it("reports a thrown tool through the `warn` seam rather than swallowing it", async () => {
+    // The route's own `run.catch(...)` used to log this and no longer sees it
+    // at all, now that the run resolves. Without this the only trace of a
+    // thrown tool anywhere in the process is one closed-vocabulary word on
+    // the wire — `err` is where the real message legitimately goes.
+    const store = createInvestigationStore();
+    const warnings: { fields: object; message: string }[] = [];
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-11-16T14:01:00.000Z"),
+      warn: (fields, message) => warnings.push({ fields, message }),
+    });
+
+    await provider.runInvestigation(CONTEXT("inv-throw-warn"), [throwing()]);
+
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]?.message).toMatch(/an analytical tool threw/u);
+    expect(warnings[0]?.fields).toMatchObject({
+      tool: "get_security_snapshot",
+      err: expect.any(Error) as unknown,
+    });
   });
 
   it("cancel() is callable and does not change the investigation's status", async () => {
@@ -888,6 +1005,110 @@ describe("the orchestrator's workspace-command stage", () => {
     // But it is reported rather than swallowed.
     expect(warnings).toHaveLength(1);
     expect(warnings[0]?.message).toMatch(/workspace-command producer failed/u);
+  });
+
+  // **Task 7.5.1's own highest-risk interaction, proven rather than read.**
+  //
+  // The per-tool `try`/`catch` and this producer loop sit in the same loop
+  // iteration, the catch first. A boundary drawn one line too wide — around
+  // the whole iteration rather than around the tool's own call — silently
+  // takes the topology highlight out whenever `compare_securities` throws,
+  // and `compare_securities` is step 4 of 6. Nothing else in this repository
+  // would notice: the run still completes, every other step is still correct,
+  // and `/`'s graph simply does nothing.
+  //
+  // Verified in both wrong forms — a `continue;` at the end of the catch, and
+  // the catch widened to the end of the loop iteration — each time by
+  // re-running this test and reading WHICH assertion failed: the producer
+  // never runs at all in either, so the first red is this test's own
+  // `expected [] to have a length of 1 but got +0` on `producer.calls`,
+  // before the event-type assertions below it.
+  it("a THROWING peer step still reaches its workspace-command producer, and the command fires", async () => {
+    const store = createInvestigationStore();
+    const producer = recordingProducer(HIGHLIGHT);
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-11-30T14:01:00.000Z"),
+      workspaceCommands: [producer],
+    });
+
+    const throwingPeer: AnalyticalTool<undefined, { readonly answer: number }> =
+      {
+        name: "compare_securities",
+        description: "Compare against sector benchmark",
+        run: () => {
+          throw new Error("the store was unreachable");
+        },
+      };
+
+    const investigation = await provider.runInvestigation(
+      CONTEXT("inv-wc-tool-throws"),
+      [
+        toRunnableTool(
+          throwingPeer,
+          () => undefined,
+          (value) => value,
+          () => undefined,
+        ),
+      ],
+    );
+
+    // The step itself failed…
+    expect(investigation.steps[0]?.status).toBe("failed");
+    // …and the producer was still asked, and its command still reached the
+    // investigation's own history. Story 7.4's AC 3 — *asked regardless of
+    // this step's own outcome* — now covers a thrown outcome too, which is
+    // the clause that makes the highlight reachable on CI at all.
+    expect(producer.calls).toHaveLength(1);
+    const types = typesOf(store, "inv-wc-tool-throws");
+    expect(types).toContain("WORKSPACE_COMMAND");
+    // And its order is unchanged relative to the step it follows: after the
+    // step's own terminal event, which for a failed step is `STEP_FAILED`.
+    expect(types).toStrictEqual([
+      "INVESTIGATION_STARTED",
+      "STEP_STARTED",
+      "TOOL_CALL_STARTED",
+      "STEP_FAILED",
+      "WORKSPACE_COMMAND",
+      "INVESTIGATION_COMPLETED",
+    ]);
+  });
+
+  // **The mirror, and the reason it is a separate test** (Task 7.5.1's
+  // done-when 7). The two catches now nest in one iteration, and nesting them
+  // wrongly misattributes a PRODUCER's failure to the TOOL's own step — a row
+  // reading `Compare against sector benchmark — failed.` over a step whose
+  // tool answered perfectly.
+  it("a throwing PRODUCER leaves its own step `completed`, never `failed`", async () => {
+    const store = createInvestigationStore();
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-11-30T14:01:00.000Z"),
+      workspaceCommands: [
+        {
+          afterTool: "compare_securities",
+          propose: () => Promise.reject(new Error("relationships unreachable")),
+        },
+      ],
+      warn: () => undefined,
+    });
+
+    const investigation = await provider.runInvestigation(
+      CONTEXT("inv-wc-producer-throws-step"),
+      [
+        toRunnableTool(
+          peerTool({ kind: "ok", value: { answer: 1 } }),
+          () => undefined,
+          (value) => value,
+          () => undefined,
+        ),
+      ],
+    );
+
+    expect(investigation.steps[0]?.status).toBe("completed");
+    const types = typesOf(store, "inv-wc-producer-throws-step");
+    expect(types).toContain("STEP_COMPLETED");
+    expect(types).not.toContain("STEP_FAILED");
   });
 
   it("threads the investigation's own `asOf` to the producer, never a clock", async () => {
