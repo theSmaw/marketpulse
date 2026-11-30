@@ -26,7 +26,10 @@ import {
 } from "../market/index.js";
 import type { MarketFeedView } from "../use-market-feed.js";
 import { useInvestigation } from "../investigations/index.js";
-import type { WorkspaceHighlightState } from "../investigations/index.js";
+import type {
+  InvestigationControl,
+  WorkspaceHighlightState,
+} from "../investigations/index.js";
 import { useSecurities } from "../use-securities.js";
 import { securityPath } from "./paths.js";
 import { useSecuritySymbol } from "./use-security-symbol.js";
@@ -65,6 +68,29 @@ import page from "./SecurityExplorer.module.css";
 // introduces survives a change of symbol by default. Nothing in this shell
 // holds state — that is why — and a region that acquires some owes the reset
 // `useBarSeries` already does.
+
+/**
+ * **The one control's label, per state** (Task 7.5.2) — a totality-checked map
+ * rather than a chain of ternaries in the JSX, so a fourth
+ * {@link InvestigationControl} is a compile error here rather than a button
+ * that renders with no words in it.
+ *
+ * `Stopping…` carries a real ellipsis character, which is this product's own
+ * typographic convention (`…` throughout the design language, never `...`).
+ */
+const INVESTIGATION_CONTROL_LABEL = {
+  investigate: "Investigate",
+  stop: "Stop",
+  stopping: "Stopping…",
+} satisfies Record<InvestigationControl, string>;
+
+/** The `stopping` state's handler. A real no-op function rather than an absent
+ * `onClick`, because the element must stay one focusable control with one role
+ * in all three states — see the control's own comment below. */
+const NOTHING_TO_PRESS = (): void => {
+  // Deliberately empty: the request is already in flight and the run's own
+  // terminal event is what ends this state.
+};
 
 export interface SecurityExplorerProps {
   /**
@@ -635,13 +661,49 @@ export function SecurityExplorer({
              * written. `meta`'s 601px total clears that budget; the body-row
              * alternative cannot.
              */
+            /*
+             * **One control, three states** (Task 7.5.2) — `Investigate` →
+             * `Stop` → `Stopping…` → `Investigate`, on the SAME element
+             * throughout rather than a second button appearing beside it or
+             * one being mounted and unmounted under a reader's hands. Story
+             * 7.5's AC 7 asks for exactly that (*reusing the single existing
+             * tab stop*), and two separate mechanisms in this repository
+             * already say why: a control that unmounts while focused drops a
+             * keyboard reader to `<body>` (`Region`'s own known gap, Story
+             * 6.4), and this region's tab-stop budget at 390 is tight enough
+             * that the comment directly above records the button being moved
+             * into `meta` to fit at all.
+             *
+             * **`Stopping…` is `aria-disabled`, never `disabled`.** A natively
+             * disabled control is not focusable, so it drops focus mid-press
+             * and anything `aria-describedby` hangs off it is unreachable —
+             * the defect this product shipped once and rebuilt `TextField`
+             * around. The handler is a real no-op function rather than
+             * absent, so the element keeps one role and one tab stop in every
+             * state.
+             *
+             * `data-investigation-control` is the one stable handle for it: a
+             * browser spec that located this by its accessible name would be
+             * locating a DIFFERENT element in each of the three states, and
+             * the label is the thing under test.
+             */
             meta={
               <Button
                 size="small"
                 variant="secondary"
-                onClick={investigation.start}
+                data-investigation-control={investigation.control}
+                {...(investigation.control === "stopping"
+                  ? { "aria-disabled": true }
+                  : {})}
+                onClick={
+                  investigation.control === "stop"
+                    ? investigation.stop
+                    : investigation.control === "investigate"
+                      ? investigation.start
+                      : NOTHING_TO_PRESS
+                }
               >
-                Investigate
+                {INVESTIGATION_CONTROL_LABEL[investigation.control]}
               </Button>
             }
           >

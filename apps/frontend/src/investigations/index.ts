@@ -16,7 +16,10 @@ export {
   useInvestigation,
   CONNECTION_LOST_SENTENCE,
 } from "./use-investigation.js";
-export type { UseInvestigationResult } from "./use-investigation.js";
+export type {
+  InvestigationControl,
+  UseInvestigationResult,
+} from "./use-investigation.js";
 
 // **The highlight's own lifetime, Task 7.4.3.** The holder lives in `App.tsx`
 // — outside every route, because it is the one element that outlives the
@@ -32,6 +35,7 @@ export type {
 } from "./workspace-highlight.js";
 
 export type {
+  ChecklistRunState,
   ChecklistState,
   ChecklistStepStatus,
   ChecklistStepView,

@@ -22,8 +22,14 @@ import {
  * shipped, in the same change that gave `STEP_FAILED` a producer.
  *
  * It is deliberately NOT `StepStatus` (the shared five-member vocabulary):
- * this is what a CHECKLIST ROW can be, and `cancelled` has no producer until
- * Task 7.5.2 gives `cancel()` a body. A row's four states are told apart by
+ * this is what a CHECKLIST ROW can be, and `cancelled` has no producer.
+ * ~~until Task 7.5.2 gives `cancel()` a body~~ — **that condition fired on
+ * 2026-11-30 and the arity did not change, which is the interesting part.**
+ * Cancelling halts the loop *between* steps, so a never-started step stays
+ * `queued` and a running one finishes or fails on its own; `CancelledStep`
+ * requires both a start and an end instant and therefore has no producer
+ * either (see its own docblock in `packages/shared/src/investigation.ts`). A
+ * row's four states are told apart by
  * glyph shape alone — `InvestigationChecklist.tsx`'s own totality-checked
  * presenter, where a fifth member is a compile error rather than a row
  * drawing nothing.
@@ -83,19 +89,61 @@ export interface ChecklistStepView {
   readonly stale: boolean;
 }
 
+/**
+ * **What the RUN is doing, as a four-arm union** (Task 7.5.2) — ~~a boolean
+ * `terminal`~~, which this field was from Story 7.1 until a run could end in
+ * more than one way.
+ *
+ * The boolean said *has a terminal event been seen*, which is the question
+ * `withConnectionLost` and the second-press guard both ask, and it is still
+ * answerable here ({@link isTerminalRun}). What it could not say is **which**
+ * terminal state a run reached — and the control that started the run has to
+ * know, because a stopped run and a completed one are a different sentence and
+ * a cancelled run's never-ran rows are a different picture (Story 7.5's AC 8).
+ *
+ * `running` is the initial arm rather than an absence: a checklist exists only
+ * because a reader pressed something.
+ *
+ * **`connectionLost` stays a separate, orthogonal flag** and is deliberately
+ * NOT a fifth arm here. It is a fact about **this browser's own knowledge** —
+ * the stream ended and nothing more is coming — never about the
+ * investigation's real status, which `PRODUCT_SPEC.md` §13 defines as
+ * independent of any one response. A run whose stream dropped is still
+ * `running` as far as anything here can honestly say, and collapsing the two
+ * would write a guess back onto the run.
+ */
+export const CHECKLIST_RUN_STATES = [
+  "running",
+  "completed",
+  "cancelled",
+  "failed",
+] as const;
+
+export type ChecklistRunState = (typeof CHECKLIST_RUN_STATES)[number];
+
 export interface ChecklistState {
   readonly symbol: string;
   readonly investigationId: string | undefined;
   readonly steps: readonly ChecklistStepView[];
-  /** `true` once `INVESTIGATION_COMPLETED` has actually been seen — the
-   * only thing that tells a dropped stream (never reaches this) from a
-   * finished one (reaches this and then the stream ends on its own). */
-  readonly terminal: boolean;
+  /** Which of the four — see {@link ChecklistRunState}. Anything other than
+   * `running` means a terminal event has actually been seen, which is the
+   * only thing that tells a dropped stream (never reaches one) from a
+   * finished, stopped or failed run (reaches one and then the stream ends on
+   * its own). */
+  readonly runState: ChecklistRunState;
   /** The stream ended with no terminal event — a fact about this browser's
    * own knowledge, never written back onto the investigation's real
    * status (`PRODUCT_SPEC.md` §13 is independent of any one response). */
   readonly connectionLost: boolean;
 }
+
+/** **Has a terminal event actually been seen?** — the exact question the
+ * boolean `terminal` field used to be, kept as a derivation so the two
+ * readers that only want the yes/no (`withConnectionLost` and the
+ * second-press guard) are not rewritten into a list of names that would then
+ * need widening with every new terminal arm. */
+export const isTerminalRun = (state: ChecklistState): boolean =>
+  state.runState !== "running";
 
 const PLACEHOLDER_STEP: ChecklistStepView = {
   id: undefined,
@@ -148,7 +196,7 @@ export function optimisticChecklist(symbol: string): ChecklistState {
     steps: Array.from({ length: INVESTIGATION_STEP_COUNT }, () => ({
       ...PLACEHOLDER_STEP,
     })),
-    terminal: false,
+    runState: "running",
     connectionLost: false,
   };
 }
@@ -175,7 +223,7 @@ export function resetForNewRun(previous: ChecklistState): ChecklistState {
   return {
     symbol: previous.symbol,
     investigationId: undefined,
-    terminal: false,
+    runState: "running",
     connectionLost: false,
     steps: previous.steps.map((step) =>
       step.claim === undefined
@@ -405,7 +453,7 @@ export function applyInvestigationEvent(
       };
 
     case "INVESTIGATION_COMPLETED":
-      return { ...state, terminal: true };
+      return { ...state, runState: "completed" };
 
     case "INVESTIGATION_FAILED":
       // **`terminal` and nothing else, which is the whole of the repair**
@@ -422,7 +470,30 @@ export function applyInvestigationEvent(
       // Story 7.5's scope, and that story's own `STORY.md` carries this as a
       // constraint it inherits. A sentence written here would be the second
       // home that story would then have to find.
-      return { ...state, terminal: true };
+      //
+      // **Amended 2026-11-30 (Task 7.5.2): `failed` rather than
+      // `terminal: true`.** The widening is the same fact told apart from its
+      // two siblings — a run that failed in the orchestrator's own machinery,
+      // a run that completed, and a run a reader stopped are three different
+      // things for the control above the checklist to say.
+      return { ...state, runState: "failed" };
+
+    case "INVESTIGATION_CANCELLED":
+      // **A reader stopped it** (Task 7.5.2), and this arm does exactly what
+      // its two terminal siblings do and nothing more: the rows are left
+      // precisely as they are. Story 7.5's AC 6 is the reason in as many
+      // words — nothing already drawn disappears or is marked invalid — so
+      // the completed steps keep their findings, the failed ones keep their
+      // sentence, and the ones that never started stay `queued`, which is
+      // what the backend's own `notRunStepCount` counts.
+      //
+      // **The three counts on the event are deliberately NOT written onto
+      // this state.** They are derivable from `steps` here, and holding them
+      // too would be two homes for one fact with nothing saying which wins.
+      // What they are for is a check against that derivation — which is the
+      // point of their being on the wire at all (a pass-through proves
+      // fidelity, never correctness) and which this module's own test makes.
+      return { ...state, runState: "cancelled" };
 
     case "WORKSPACE_COMMAND":
       // **The checklist's state is unchanged by a workspace command, and that
@@ -444,18 +515,19 @@ export function applyInvestigationEvent(
       return state;
 
     default: {
-      // Exhaustive over the ten members `WireInvestigationEvent` has today.
+      // Exhaustive over the eleven members `WireInvestigationEvent` has
+      // today.
       const unhandled: never = event;
       return unhandled;
     }
   }
 }
 
-/** The stream ended with no `INVESTIGATION_COMPLETED` ever seen — the
- * dropped-stream sentence's own condition. A no-op once the investigation
- * has genuinely finished, so a stream that ends cleanly right after its
- * terminal event never flips this. */
+/** The stream ended with no terminal event ever seen — the dropped-stream
+ * sentence's own condition. A no-op once the investigation has genuinely
+ * settled (completed, stopped or failed), so a stream that ends cleanly right
+ * after its terminal event never flips this. */
 export function withConnectionLost(state: ChecklistState): ChecklistState {
-  if (state.terminal) return state;
+  if (isTerminalRun(state)) return state;
   return { ...state, connectionLost: true };
 }

@@ -60,9 +60,25 @@ export interface AgentProvider {
     id: InvestigationId,
     fromSeq: number,
   ) => AsyncIterable<InvestigationEvent>;
-  /** A documented no-op this story: nothing in a scripted, single-tool
-   * pipeline can be meaningfully interrupted mid-run. Story 7.5 gives
-   * this a real effect once a run can take long enough to want one. */
+  /**
+   * **Asks a run to stop before its next queued step starts** (Task 7.5.2 —
+   * ~~a documented no-op~~, which it was from Story 7.1 until this task gave
+   * it a body).
+   *
+   * It **records a request** rather than performing a stop: the orchestrator
+   * reads the flag once per loop iteration, so a step already running is
+   * allowed to finish or fail on its own (Story 7.5's AC 1 forbids
+   * interrupting one mid-call). Returns `void` and throws nothing — an
+   * unknown id, an already-terminal run and a second press are each a no-op,
+   * because a `Stop` press races the run's own completion by construction
+   * (Story 7.2 measured the whole six-step pipeline at p50 32.0 ms).
+   *
+   * Kept at `void` rather than widened to report whether it took effect:
+   * the route that calls this reads the store for existence itself (it
+   * already does for the events route), and widening the interface would
+   * widen what Epic 10's real provider has to implement for a fact its
+   * caller can already see.
+   */
   cancel: (id: InvestigationId) => void;
 }
 
@@ -136,6 +152,27 @@ export function createScriptedAgentProvider(
       return seq;
     };
 
+    /** **`true` when `runSteps` stopped early rather than ran out of tools**
+     * (Task 7.5.2) — the one bit that tells the two endings apart, so the
+     * terminal event below is `INVESTIGATION_CANCELLED` rather than
+     * `INVESTIGATION_COMPLETED`.
+     *
+     * **`runSteps`' own return value rather than a mutable local it writes**,
+     * which was this task's first draft and which `tsc` rightly narrowed to
+     * `false` for ever: a `let` assigned only inside a nested function is
+     * invisible to control-flow analysis at the read, so
+     * `@typescript-eslint/no-unnecessary-condition` reported the branch below
+     * as dead. A return value is both honest to the compiler and the smaller
+     * shape.
+     *
+     * It is deliberately **not** a re-read of `store.isCancelRequested(id)`
+     * after the loop: the two disagree in the case that matters most, a press
+     * landing in the gap between the last step completing and the loop
+     * exiting. The loop's own reading is what decides whether any step was
+     * actually skipped, and a run that ran every step is `completed` however
+     * late a request arrives. */
+    let stoppedEarly: boolean;
+
     const queuedSteps: QueuedStep[] = tools.map((tool) => ({
       id: toStepId(randomUUID()),
       description: tool.description,
@@ -202,7 +239,7 @@ export function createScriptedAgentProvider(
     // that task closed. `INVESTIGATION_FAILED`'s producer is this path
     // alone — never a tool's own throw, which is `STEP_FAILED`'s case.
     try {
-      await runSteps();
+      stoppedEarly = await runSteps();
     } catch (error) {
       const failedAt = now();
       investigation = { ...investigation, status: "failed" };
@@ -222,6 +259,49 @@ export function createScriptedAgentProvider(
       // a genuine failure would be a second, quieter lie than the stuck
       // state this net exists to prevent.
       throw error;
+    }
+
+    // **A cancelled run's own terminal event** (Task 7.5.2), and it is a
+    // terminal event rather than merely a status write for a structural
+    // reason: `streamEvents` returns only on one, so a run that stopped with
+    // nothing terminal on its log would hold every attached SSE response open
+    // for ever, never be evicted, and be handed back by `POST
+    // /investigations`' second-press idempotency — the stuck state Task 7.2.1
+    // closed once already for a thrown tool.
+    //
+    // The three counts are read off the investigation's own steps at this
+    // instant rather than tallied as the loop ran, for the same reason Task
+    // 7.5.1's outer catch counts its `stepCount` here: a counter maintained
+    // alongside is a second home for a fact the steps already hold. No step
+    // is `running` — the cancel check sits at the top of an iteration — so the
+    // three sum to `tools.length`.
+    if (stoppedEarly) {
+      const cancelledAt = now();
+      investigation = { ...investigation, status: "cancelled" };
+      store.update(id, investigation);
+      store.appendEvent(id, {
+        type: "INVESTIGATION_CANCELLED",
+        seq: nextSeq(),
+        investigationId: id,
+        status: "cancelled",
+        cancelledAt,
+        completedStepCount: investigation.steps.filter(
+          (step) => step.status === "completed",
+        ).length,
+        failedStepCount: investigation.steps.filter(
+          (step) => step.status === "failed",
+        ).length,
+        // **`queued`, which is what a never-started step STAYS** — never a
+        // `CancelledStep`, whose type requires both `startedAt` and
+        // `completedAt` and is therefore untypeable for a step that never ran
+        // (`exactOptionalPropertyTypes`). That is the type system telling the
+        // truth rather than a gap to work around.
+        notRunStepCount: investigation.steps.filter(
+          (step) => step.status === "queued",
+        ).length,
+      });
+
+      return investigation;
     }
 
     const completedAt = now();
@@ -245,13 +325,39 @@ export function createScriptedAgentProvider(
      * was Task 7.2.1's reason for naming it, and Task 7.5.1 moved the
      * `try`/`catch` inside. Kept as a named function because the early
      * `continue` below reads as a loop guard rather than as an early return
-     * from the whole run. */
-    async function runSteps(): Promise<void> {
+     * from the whole run.
+     *
+     * **Answers whether it stopped early** (Task 7.5.2) — `true` when the
+     * cancel check broke the loop, `false` when it ran out of tools. See
+     * `stoppedEarly` above for why this is a return value rather than a
+     * mutable local. */
+    async function runSteps(): Promise<boolean> {
       for (const [index, tool] of tools.entries()) {
         const queuedStep = queuedSteps[index];
         // `queuedSteps` was built by mapping over this same `tools` array,
         // so the two are always the same length.
         if (queuedStep === undefined) continue;
+
+        // **The cancellation check, and there is exactly ONE of it** (Task
+        // 7.5.2) — here, before the `RunningStep` is minted and before
+        // `STEP_STARTED` is emitted, so a step a reader stopped short of
+        // never appears to have begun.
+        //
+        // **There is deliberately no second check after `await tool.run(...)`
+        // returns.** AC 1 allows a running step to finish or fail on its own,
+        // and a post-await check would have nothing correct to do with a
+        // finding already in hand: discarding it would contradict AC 6
+        // (nothing already gathered disappears), and keeping it while
+        // relabelling the step would be a lie about which of the two it was.
+        // So the running step completes through its own path and this check
+        // catches the run one iteration later.
+        //
+        // `return true` rather than a `break` plus a flag: the loop's two
+        // exits are *a reader stopped it* and *it ran out of tools*, and
+        // answering them as two returns is what makes the distinction
+        // visible to the caller — and to `tsc` — rather than carried in a
+        // variable whose write the compiler cannot see.
+        if (store.isCancelRequested(id)) return true;
 
         const startedAt = now();
         const runningStep: RunningStep = {
@@ -498,6 +604,9 @@ export function createScriptedAgentProvider(
           });
         }
       }
+
+      // Ran out of tools: every step this run has was started.
+      return false;
     }
   }
 
@@ -542,13 +651,20 @@ export function createScriptedAgentProvider(
     })();
   }
 
-  function cancel(): void {
-    // Documented no-op for this story — see the interface comment above.
-    // No parameter: a function with fewer parameters than the
-    // `AgentProvider.cancel` type still satisfies it, and naming an
-    // argument this body never reads is the thing `no-unused-vars` exists
-    // to catch. `scripted-agent-provider.test.ts` asserts the target
-    // investigation's status is unchanged by calling this.
+  function cancel(id: InvestigationId): void {
+    // **The whole of it** (Task 7.5.2) — see `AgentProvider.cancel`'s own
+    // docblock. The flag is the store's rather than this closure's, so it is
+    // cleaned up by the same eviction that already reclaims `logs` and
+    // `emitters`; a `Set` held here would outlive its investigation for the
+    // life of the process.
+    //
+    // No existence check, no status check and no return value: the store
+    // ignores an id it does not hold, and the loop reading the flag is the one
+    // thing that can know whether a step was actually skipped. A run that has
+    // already finished keeps a flag nothing will ever read, until eviction —
+    // which is the correct no-op for a press that raced its own run's
+    // completion.
+    store.requestCancel(id);
   }
 
   return { runInvestigation, streamEvents, cancel };

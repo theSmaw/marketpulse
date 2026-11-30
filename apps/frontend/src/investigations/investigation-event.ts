@@ -62,6 +62,15 @@ export const KNOWN_INVESTIGATION_EVENT_TYPES = [
   // bundle has no case for decodes as `unsupported` and is dropped without a
   // word, and the drop looks correct.
   "STEP_FAILED",
+  // **Eleven since 2026-11-30 (Task 7.5.2).** A reader's `Stop` press, as the
+  // terminal event of the run it stopped. Added in the SAME change as the
+  // backend's serialiser case and as its own reducer arm, for the reason
+  // `STEP_FAILED` states directly above — and with one more consequence of its
+  // own: this type is a member of `TERMINAL_EVENT_TYPES`, so a bundle with no
+  // case for it would decode the one frame that ends the stream as
+  // `unsupported`, see no terminal event at all, and draw the
+  // **dropped-connection** sentence over a run the reader stopped on purpose.
+  "INVESTIGATION_CANCELLED",
 ] as const;
 
 export type KnownInvestigationEventType =
@@ -219,6 +228,26 @@ export type WireInvestigationEvent =
       readonly type: "WORKSPACE_COMMAND";
       readonly stepId: string;
       readonly outcome: WireWorkspaceCommandOutcome;
+    })
+  /**
+   * **A run a reader stopped** (Task 7.5.2) — the third terminal event, and
+   * the first one in this epic whose producer is a human press.
+   *
+   * The three counts are declared and decoded even though nothing draws them
+   * yet, which is this module's own established shape for a field the wire
+   * carries honestly (`STEP_FAILED.reason` directly above). They are the
+   * server's own answer to *which steps completed, which failed, and which
+   * never ran* — the question Story 7.5's AC 8 asks the checklist — so the
+   * surface that draws it has something to check its local derivation
+   * against rather than grading its own homework.
+   */
+  | (WireEventBase & {
+      readonly type: "INVESTIGATION_CANCELLED";
+      readonly status: "cancelled";
+      readonly cancelledAt: string;
+      readonly completedStepCount: number;
+      readonly failedStepCount: number;
+      readonly notRunStepCount: number;
     });
 
 /** A command, as it travels. See the event member above for the duplication
@@ -484,6 +513,41 @@ export function readInvestigationEvent(
       return {
         kind: "event",
         event: { type, seq, investigationId, status, failedAt, stepCount },
+      };
+    }
+
+    case "INVESTIGATION_CANCELLED": {
+      const {
+        status,
+        cancelledAt,
+        completedStepCount,
+        failedStepCount,
+        notRunStepCount,
+      } = raw;
+      if (
+        status !== "cancelled" ||
+        !isNonEmptyString(cancelledAt) ||
+        !isFiniteNumber(completedStepCount) ||
+        !isFiniteNumber(failedStepCount) ||
+        !isFiniteNumber(notRunStepCount)
+      ) {
+        return {
+          kind: "unreadable",
+          reason: "malformed INVESTIGATION_CANCELLED",
+        };
+      }
+      return {
+        kind: "event",
+        event: {
+          type,
+          seq,
+          investigationId,
+          status,
+          cancelledAt,
+          completedStepCount,
+          failedStepCount,
+          notRunStepCount,
+        },
       };
     }
 
