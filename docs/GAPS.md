@@ -7041,7 +7041,7 @@ no height ceiling exists on this region today and the gap's own "why it is
 not mechanisable" paragraph is unchanged; what closed is the predicate's own
 accuracy, not the design question.
 
-## `overview-market-topology-burst-absorption.spec.ts` has failed on FOUR separate, documentation-only PRs, with `overview-market-topology-live-mark.spec.ts` co-failing on two of the four
+## `overview-market-topology-burst-absorption.spec.ts` has failed on FIVE separate, documentation-only PRs, with `overview-market-topology-live-mark.spec.ts` co-failing on two of the five
 
 **Added 2026-11-21, found while shipping Story 7.2's close and Story 7.3's
 Gate 1 — neither of which touched any application code.** CI `e2e` runs
@@ -7085,6 +7085,22 @@ topology-burst-absorption.spec.ts:256:1 › a furnished, narrower population
   (`longtask` against `long-animation-frame`) and a figure **1 ms** over the
   ceiling, against #698's 6.6 ms over. `live-mark` co-failed again, making it
   **two of four** rather than two of three.
+- PR #725 (run `46391872839`, Story 7.5's own close, documentation-only —
+  `git diff --stat` against the PR confirms `CLAUDE.md`, `docs/GAPS.md`,
+  `LIVE-REHEARSAL.md` and three `planning/` files only): `overview-market-
+topology-burst-absorption.spec.ts:246:1 › the real subscribed population
+(516) absorbs 3 consecutive bursts with nothing over the 50 ms ceiling` —
+  the **same sub-test** PR #701 failed on. Verbatim: `real population (516):
+burst 3 produced a task over 50 ms within 1 s of arriving:
+[{"type":"longtask","ms":57,"at":9301.700000000012},{"type":"long-
+animation-frame","ms":69.09999999997672,"at":9292.200000000012}]`. **335
+  passed, 1 failed, 14.3 m total** — inside this workflow's own documented
+  range rather than grossly elevated like three of the four prior
+  occurrences, so the "was this run itself under contention" signal is
+  weaker here than for #698/#701/#707, though the sub-test, the population
+  and the shape of the failure (a `longtask`/`long-animation-frame` pair
+  just over the ceiling) are otherwise identical. `live-mark` did not
+  co-fail this time.
 
 **The pattern, read honestly rather than smoothed into "it's just flaky."**
 Every sub-test that has failed asserts the same thing — zero main-thread
@@ -7154,6 +7170,18 @@ specs rather than re-run past one** — until then, the correct response to
 a red run of either is to check whether the failing PR touched any
 application code at all before treating the failure as news, and to stop
 at that check rather than re-running CI to make the signal go away.
+
+**Amended 2026-11-30 by Story 7.5's own close (PR #725): a FIFTH
+occurrence, and the count above is corrected rather than restated.**
+Five occurrences, not four — still short of this file's own n = 24 floor,
+and the fifth is weaker evidence for contention than the three strongest
+prior ones (its run finished in 14.3 minutes, inside this workflow's own
+documented range, rather than the 18+ minutes that flagged #698/#701/
+#707 as plausibly under load) but is otherwise the same shape: the same
+real-516-population sub-test PR #701 failed on, a `longtask`/`long-
+animation-frame` pair landing just over the 50 ms ceiling, zero
+application code in the PR's own diff. `live-mark` did not co-fail this
+time, which is now two of five rather than two of four.
 
 ## A full `e2e` run took 17.0 minutes against this workflow's own documented 69–73 s, with zero test failures
 
