@@ -27,6 +27,7 @@ import {
   startInvestigation,
   streamInvestigationEvents,
 } from "./investigation-stream.js";
+import { describeRunOutcome } from "./run-outcome.js";
 import { highlightOutlivesChannelEnd } from "./workspace-highlight.js";
 import type { WorkspaceHighlightState } from "./workspace-highlight.js";
 import {
@@ -65,12 +66,31 @@ export const CONNECTION_LOST_SENTENCE =
  * in the first clause, rather than once per level.
  */
 function confidenceCountSummary(steps: readonly ChecklistStepView[]): string {
+  return (
+    findingCountClause(steps) ?? "Investigation complete — no findings produced"
+  );
+}
+
+/**
+ * **The same count, as a clause that can be absent** (Task 7.5.3) — the half
+ * of {@link confidenceCountSummary} the two new terminal arms need.
+ *
+ * `undefined` where no step minted a finding, so an outcome sentence that
+ * already says why (`None of the 6 steps could answer.`) is not followed by
+ * *Investigation complete — no findings produced*, which would be the same
+ * fact a second time in the same breath. The plain-completed arm keeps the
+ * full sentence it has had since Task 7.3.3, unchanged: that arm has no
+ * outcome sentence in front of it, so the fallback is the whole utterance.
+ */
+function findingCountClause(
+  steps: readonly ChecklistStepView[],
+): string | undefined {
   const counts = new Map<Confidence, number>();
   for (const step of steps) {
     if (step.confidence === undefined) continue;
     counts.set(step.confidence, (counts.get(step.confidence) ?? 0) + 1);
   }
-  if (counts.size === 0) return "Investigation complete — no findings produced";
+  if (counts.size === 0) return undefined;
 
   const clauses: string[] = [];
   for (const level of CONFIDENCE_LEVELS) {
@@ -109,6 +129,12 @@ function startedAnnouncement(step: ChecklistStepView): string {
  * **The terminal branch is a SUMMARY, not the last completed step's own
  * sentence** (Task 7.3.3) — `confidenceCountSummary` above carries the full
  * argument. The pre-terminal, running-step branch below is unchanged.
+ *
+ * **And since Task 7.5.3 that branch has two more arms**, for the two terminal
+ * shapes a confidence count cannot describe: a run a reader stopped, and one
+ * that completed with steps that failed. Both lead with `describeRunOutcome`'s
+ * own sentence — the same string the checklist draws — and still speak **once**
+ * per terminal event.
  */
 function liveRegionText(
   checklist: ChecklistState | undefined,
@@ -118,7 +144,23 @@ function liveRegionText(
   if (checklist.connectionLost) return CONNECTION_LOST_SENTENCE;
 
   if (isTerminalRun(checklist)) {
-    return confidenceCountSummary(checklist.steps);
+    // **Two new arms beside the confidence count, in ONE write** (Task
+    // 7.5.3). `describeRunOutcome` answers `undefined` for a run where every
+    // step completed, which is this branch exactly as Task 7.3.3 left it; a
+    // stopped run, a partly-failed one and an all-failed one each get the
+    // outcome sentence FIRST and the count after it, because *what happened
+    // to the run* is what a listener needs before *what it found*.
+    //
+    // **One region, one write, and deliberately no per-step announcement.**
+    // Six steps failing independently inside one ~32 ms run (Story 7.2's own
+    // measured p50) would queue six polite writes no listener could parse —
+    // the same structural argument Task 7.3.3 made for replacing a transcript
+    // with a summary, arriving at a failure rather than at a finding.
+    const outcome = describeRunOutcome(checklist);
+    if (outcome === undefined) return confidenceCountSummary(checklist.steps);
+
+    const findings = findingCountClause(checklist.steps);
+    return findings === undefined ? outcome : `${outcome} ${findings}`;
   }
   const runningStep = checklist.steps.find((step) => step.status === "running");
   if (runningAnnounced && runningStep !== undefined) {

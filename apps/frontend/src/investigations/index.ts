@@ -40,3 +40,9 @@ export type {
   ChecklistStepStatus,
   ChecklistStepView,
 } from "./investigation-checklist-state.js";
+
+// **The run-level sentence and the never-ran predicate** (Task 7.5.3) — part
+// of this module's API rather than its business, because the component that
+// draws them lives outside it while the hook that speaks the same sentence
+// lives inside. One home, two renderings; see `run-outcome.ts`'s own header.
+export { describeRunOutcome, stepNeverRan } from "./run-outcome.js";

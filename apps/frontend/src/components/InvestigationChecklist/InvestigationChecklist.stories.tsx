@@ -1,6 +1,7 @@
 import type { Confidence } from "@marketpulse/shared";
 import { CLAIM_CEILING, CONFIDENCE_LEVELS } from "@marketpulse/shared";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Fragment } from "react";
 
 import type { ChecklistState } from "../../investigations/index.js";
 import { CONNECTION_LOST_SENTENCE } from "../../investigations/index.js";
@@ -324,6 +325,80 @@ const everyStepFailed: ChecklistState = {
 };
 
 /**
+ * **A run the reader stopped, with steps that never started — Task 7.5.3, and
+ * the common cancelled shape.**
+ *
+ * Three steps ran, three never did, and the investigation's own terminal event
+ * was `INVESTIGATION_CANCELLED`. What to look at: whether the three
+ * never-started rows read as *this never happened* rather than as *still
+ * waiting* — the marker is deliberately the same dashed one a queued row
+ * draws, so the `not run` word in the duration column and the sentence beneath
+ * the rows are the whole difference. And whether the sentence reads as a
+ * statement of fact rather than as an apology.
+ */
+const stoppedWithStepsNeverRun: ChecklistState = {
+  ...wholePipeline,
+  runState: "cancelled",
+  steps: wholePipeline.steps.map((step, index) =>
+    index < 3
+      ? step
+      : {
+          id: undefined,
+          description: undefined,
+          status: "queued" as const,
+          startedAt: undefined,
+          completedAt: undefined,
+          durationMs: undefined,
+          claim: undefined,
+          confidence: undefined,
+          stale: false,
+        },
+  ),
+};
+
+/**
+ * **The narrower cancelled race — Task 7.5.3's second shape.**
+ *
+ * The step that was running when `Stop` was pressed finished anyway, because
+ * the orchestrator never interrupts a call in flight (AC 1): four of six ran
+ * rather than three. Visually it differs from {@link stoppedWithStepsNeverRun}
+ * by one row and by one numeral, which is the point — the picture must not
+ * claim three where four happened.
+ */
+const stoppedWithTheRunningStepFinishing: ChecklistState = {
+  ...stoppedWithStepsNeverRun,
+  steps: stoppedWithStepsNeverRun.steps.map((step, index) =>
+    index === 3
+      ? {
+          id: "step-4",
+          description: "Compare against sector benchmark",
+          status: "completed" as const,
+          startedAt: "2026-11-30T14:00:00.001Z",
+          completedAt: "2026-11-30T14:00:00.002Z",
+          durationMs: 1,
+          claim: "−3.10 pts against XLK over 5 min — 92nd of 3,180",
+          confidence: "SUPPORTED" as const,
+          stale: false,
+        }
+      : step,
+  ),
+};
+
+/**
+ * **The orchestrator's own machinery threw — `INVESTIGATION_FAILED`, whose
+ * single producer is Task 7.5.1's outer net.** Not a tool throwing (that is
+ * {@link oneStepFailed}, and the run still completes): a store write, the
+ * clock or an event append failing, which no machine has produced. Here
+ * because the run state exists and draws both of this task's treatments, and
+ * because its sentence must say *failed* where the cancelled one says
+ * *stopped* — nobody pressed anything.
+ */
+const orchestratorFailed: ChecklistState = {
+  ...stoppedWithStepsNeverRun,
+  runState: "failed",
+};
+
+/**
  * **The probe target AC 6's ceiling was taken against — the worst case, not an
  * edge case.**
  *
@@ -366,6 +441,20 @@ const ceilingClaims: ChecklistState = {
   }),
   runState: "completed",
 };
+
+/**
+ * **The six states Task 7.5.3's probe sweep compares, in one list** — read by
+ * both grids below, so the greyscale look and the colour one are the same six
+ * states rather than two lists that agree today.
+ */
+const TERMINAL_SHAPES: readonly (readonly [string, ChecklistState])[] = [
+  ["completed, nothing failed", ceilingClaims],
+  ["completed, one step failed", oneStepFailed],
+  ["completed, every step failed", everyStepFailed],
+  ["stopped, three never ran", stoppedWithStepsNeverRun],
+  ["stopped, the running step finished", stoppedWithTheRunningStepFinishing],
+  ["the orchestrator failed", orchestratorFailed],
+];
 
 export const ClaimsAtTheCeiling: Story = {
   args: {
@@ -459,6 +548,120 @@ export const EveryStepFailed: Story = {
     announcement: "",
     pastCoverThreshold: false,
   },
+};
+/** A stopped run with steps that never started — Task 7.5.3. */
+export const StoppedWithStepsNeverRun: Story = {
+  args: {
+    checklist: stoppedWithStepsNeverRun,
+    announcement: "Stopped after 3 of 6 steps. 3 findings supported",
+    pastCoverThreshold: false,
+  },
+};
+/** A stopped run whose running step finished anyway — the narrower race. */
+export const StoppedWithTheRunningStepFinishing: Story = {
+  args: {
+    checklist: stoppedWithTheRunningStepFinishing,
+    announcement: "Stopped after 4 of 6 steps. 4 findings supported",
+    pastCoverThreshold: false,
+  },
+};
+/** The orchestrator itself failed — `INVESTIGATION_FAILED`, no producer on
+ * any machine this product runs. */
+export const OrchestratorFailed: Story = {
+  args: {
+    checklist: orchestratorFailed,
+    announcement: "The investigation failed after 3 of 6 steps.",
+    pastCoverThreshold: false,
+  },
+};
+
+/**
+ * **The five terminal shapes beside a normal completed run — Task 7.5.3's own
+ * Done-when 1, and the one picture AC 8 is actually judged from.**
+ *
+ * `pnpm probe --story investigations-investigationchecklist--terminal-shapes`
+ * at all four widths is this task's acceptance evidence: nothing below
+ * `pnpm e2e` sees a layout, and `pnpm e2e` cannot force a real tool to throw
+ * (CI has zero bars and no provider, so every tool there refuses rather than
+ * throws) — so a person's look at this grid is what answers *distinguishable
+ * at a glance*, not a green suite.
+ *
+ * What to compare, in order: the first row has no sentence at all (the
+ * ordinary run is unchanged by this task), and each of the five below it
+ * states a different fact in words — a count with a failure, a count with
+ * none answering, two different stopped counts — with `not run` appearing in
+ * the duration column of exactly the rows that never started.
+ */
+export const TerminalShapes: Story = {
+  args: {
+    checklist: ceilingClaims,
+    announcement: "",
+    pastCoverThreshold: false,
+  },
+  parameters: { controls: { disable: true } },
+  render: () => (
+    <div className={gridStyles.grid}>
+      {TERMINAL_SHAPES.map(([label, state]) => (
+        <Fragment key={label}>
+          <span className={gridStyles.label}>{label}</span>
+          {/*
+           * **Wrapped, because this component renders a FRAGMENT** — a live
+           * region, the list and (since Task 7.5.3) the outcome sentence are
+           * two or three siblings, and a grid places each of them in a cell of
+           * its own. Without this the six states interleave and a label sits
+           * beside the previous state's sentence, which is what the first
+           * probe of this grid photographed.
+           */}
+          <div>
+            <InvestigationChecklist
+              checklist={state}
+              announcement=""
+              pastCoverThreshold={false}
+              subjectUntracked={false}
+            />
+          </div>
+        </Fragment>
+      ))}
+    </div>
+  ),
+};
+
+/** **`grayscale(1)` over the same six — Task 7.5.3's Done-when 1's own
+ * "never by hue alone".** Every difference between these six is a word, a
+ * numeral or a glyph silhouette; this grid is where that is confirmed rather
+ * than asserted. */
+export const TerminalShapesInGreyscale: Story = {
+  args: {
+    checklist: ceilingClaims,
+    announcement: "",
+    pastCoverThreshold: false,
+  },
+  parameters: { controls: { disable: true } },
+  render: () => (
+    <div style={{ filter: "grayscale(1)" }} className={gridStyles.grid}>
+      {TERMINAL_SHAPES.map(([label, state]) => (
+        <Fragment key={label}>
+          <span className={gridStyles.label}>{label}</span>
+          {/*
+           * **Wrapped, because this component renders a FRAGMENT** — a live
+           * region, the list and (since Task 7.5.3) the outcome sentence are
+           * two or three siblings, and a grid places each of them in a cell of
+           * its own. Without this the six states interleave and a label sits
+           * beside the previous state's sentence, which is what the first
+           * probe of this grid photographed.
+           */}
+          <div>
+            <InvestigationChecklist
+              checklist={state}
+              announcement=""
+              pastCoverThreshold={false}
+              subjectUntracked={false}
+            />
+          </div>
+        </Fragment>
+      ))}
+    </div>
+  ),
 };
 export const Dropped: Story = {
   args: {

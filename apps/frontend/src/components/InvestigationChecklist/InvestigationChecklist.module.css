@@ -162,6 +162,43 @@
 }
 
 /*
+ * **`not run`, in the duration column's own reserved `8ch`** (Task 7.5.3).
+ *
+ * It declares `--ink-disabled` and nothing else: the geometry, the alignment
+ * and the micro type are `.duration`'s already, and this class is only ever
+ * applied beside it. The ink is a step down from `.duration`'s own
+ * `--ink-secondary` for the reason `.claimStale` takes the same step — this
+ * cell is a stated absence rather than a figure a reader acts on, and both
+ * tones are achromatic, so what a greyscale simulation loses here is nothing
+ * at all. The **word** is the encoding; the ink only agrees with it.
+ */
+.notRun {
+  color: var(--ink-disabled);
+}
+
+/*
+ * **The run-level outcome sentence** (Task 7.5.3) — one line under the rows,
+ * drawn only where a run did something other than complete every step.
+ *
+ * `.untracked`'s own geometry one state over, and the same trailing margin, so
+ * the panel's height in this state is the checklist's plus one line rather
+ * than a new rhythm — but `--ink-primary` rather than `--ink-secondary`, which
+ * is the one deliberate difference between the two. That sentence qualifies a
+ * question that does not arise; this one is the **answer** to the question the
+ * reader pressed a button to ask, and it has to be the first thing read after
+ * the rows rather than the quietest. Weight and hierarchy, never ink outside
+ * the contrast floor — it spends no colour whatsoever, so a stopped run and a
+ * partly-failed one are told apart by their words alone in greyscale.
+ */
+.outcome {
+  margin: 0 0 var(--space-12);
+  color: var(--ink-primary);
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-micro);
+  font-weight: var(--font-weight-medium);
+}
+
+/*
  * **The claim — the second line of the row, and the only thing on it.**
  *
  * It spans `description` and `duration`, which is the point: the duration's
