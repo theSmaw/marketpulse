@@ -1,8 +1,8 @@
 # Story 7.5 — Cancellation & Partial Failure
 
-**Status:** All four tasks complete, 2026-11-30 — 7.5.1 (PR #722), 7.5.2
-(PR #723), 7.5.3 (PR #724), 7.5.4 (sweep, this PR) — awaiting Gate 2
-acceptance.
+**Status:** Complete — 2026-12-01, accepted by the Product Owner at
+Gate 2. All four tasks: 7.5.1 (PR #722), 7.5.2 (PR #723), 7.5.3
+(PR #724), 7.5.4 (PR #725).
 **Epic:** [Epic 7 — Deterministic Investigation Engine](../EPIC.md)
 **Depends on:** 7.2
 **Epic scope covered:** Cancellation; partial failure handling; the
