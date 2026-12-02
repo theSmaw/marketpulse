@@ -5,8 +5,10 @@ import {
   NO_INVESTIGATIONS,
   RESERVED_CURRENT_INVESTIGATIONS,
   withHeldInvestigationRows,
+  type CurrentInvestigationsFailure,
   type CurrentInvestigationsView,
 } from "../../investigations/index.js";
+import { Button } from "../Button/Button.js";
 import { useWaited } from "../MarketProxyStrip/use-waited.js";
 import { RankedList, type RankedListBar } from "../RankedList/RankedList.js";
 import styles from "./CurrentInvestigations.module.css";
@@ -95,13 +97,63 @@ const STATUS_AND_NO_BAR: RankedListBar = { kind: "none", figure: "status" };
 const LIST_NAME = "Current investigations";
 
 export interface CurrentInvestigationsProps {
-  /** The rows and the two sentences, from `currentInvestigations`. */
+  /** The rows, the two sentences and the failure, from `currentInvestigations`. */
   readonly view: CurrentInvestigationsView;
+
+  /**
+   * Ask for the list again. `useInvestigationsList().retry`, at every call
+   * site.
+   *
+   * **Required rather than optional** (Task 7.6.2), which is
+   * `MarketTopology.onRetry`'s own precedent and is the stronger contract by
+   * one failure mode: an optional handler a caller forgets to pass takes the
+   * `Try again` control off a failed region *silently*, and an absent control
+   * is exactly what this product uses to say **trying again will not help**. A
+   * caller with no retry to offer has a decision to make, not a prop to omit.
+   *
+   * It is called only from the failure state and only when that state is
+   * `retryable`; see {@link CurrentInvestigationsFailed}.
+   */
+  readonly onRetry: () => void;
 }
 
 export const CurrentInvestigations = memo(function CurrentInvestigations({
   view,
+  onRetry,
 }: CurrentInvestigationsProps) {
+  /*
+   * **The failure is a whole treatment rather than a sentence over the rows**,
+   * which is the one thing this state does not share with *the process holds
+   * none*. That sentence is laid over held rows because the rows are the
+   * honest picture and there is simply nothing in them; this one replaces
+   * them, because five empty rows under *we could not read the list* is a
+   * claim that the list is empty sitting beside a claim that it is unknown.
+   */
+  if (view.failure !== undefined) {
+    return (
+      <CurrentInvestigationsFailed failure={view.failure} onRetry={onRetry} />
+    );
+  }
+
+  return <InvestigationRows view={view} />;
+});
+
+/**
+ * **The list and its footer** — every state but the failure, and the geometry
+ * all four of them share.
+ *
+ * Internal, and it exists so the room this region holds has exactly one
+ * home: the reservation and the failure treatment each render it behind their
+ * own `visibility: hidden` box, so *five rows and a one-line claim* is
+ * measured from the real component in every state rather than restated as a
+ * `min-height` that is wrong the first time either number changes — and wrong
+ * *silently*, because nothing below `pnpm e2e` computes a layout.
+ */
+const InvestigationRows = memo(function InvestigationRows({
+  view,
+}: {
+  readonly view: CurrentInvestigationsView;
+}) {
   return (
     <>
       {/*
@@ -151,6 +203,77 @@ export const CurrentInvestigations = memo(function CurrentInvestigations({
 });
 
 /**
+ * **Three things and no more: the sentence, the control, the reference** —
+ * `MarketTopology`'s own `failed` treatment, which is this screen's only other
+ * region that reads its own request.
+ *
+ * **The held geometry sits behind it**, in the reservation's own two-box shape
+ * and for that shape's recorded reason: the region is on grid row 3, which is
+ * content-sized at 768 and 390, so a failure state shorter or taller than the
+ * drawn list would step the whole lower page the moment the service wobbled.
+ * The hidden box keeps `visibility: hidden` **and** `aria-hidden` of its own —
+ * a single box turned visible again would un-hide its children too, because
+ * `visibility` is inherited by anything that never sets it, which was a live
+ * defect for ten days on the sector region.
+ */
+const CurrentInvestigationsFailed = memo(function CurrentInvestigationsFailed({
+  failure,
+  onRetry,
+}: {
+  readonly failure: CurrentInvestigationsFailure;
+  readonly onRetry: () => void;
+}) {
+  return (
+    <div className={cx(styles.reservedRoom)}>
+      <div className={cx(styles.reserved)} aria-hidden="true">
+        <InvestigationRows view={RESERVED_CURRENT_INVESTIGATIONS} />
+      </div>
+      <div className={cx(styles.state)}>
+        <p className={cx(styles.sentence)}>{failure.sentence}</p>
+        {failure.retryable && (
+          <p className={cx(styles.action)}>
+            {/*
+             * **The subject is in the accessible name**, which is Task
+             * 2.14.7's finding and is load-bearing here rather than a
+             * flourish: a wholly unreachable backend puts this control on the
+             * same screen as `Market topology`'s own `Try again`, and two
+             * controls reading *Try again, button* are two different
+             * questions a reader cannot tell apart.
+             *
+             * **Not disabled while a retry is in flight**, for the reason
+             * `UniverseTable` records and `MarketTopology` inherited: a
+             * disabled button loses focus in every browser, and the hook
+             * supersedes its own request anyway. The word changes; the
+             * control stays where the reader left it.
+             */}
+            <Button
+              aria-label={`${failure.retrying ? "Trying again…" : "Try again"} — current investigations`}
+              variant="secondary"
+              icon="refresh"
+              onClick={onRetry}
+            >
+              {failure.retrying ? "Trying again…" : "Try again"}
+            </Button>
+          </p>
+        )}
+        {failure.requestId !== null && (
+          /*
+           * The whole correlation id and never a prefix — `api-client.ts`
+           * owns that rule — labelled, and only ever beside a failure the
+           * reader is already being told about. `null` whenever nothing
+           * arrived to carry one, which is every `unreachable` case.
+           */
+          <p className={cx(styles.reference)}>
+            Reference{" "}
+            <span className={cx(styles.command)}>{failure.requestId}</span>
+          </p>
+        )}
+      </div>
+    </div>
+  );
+});
+
+/**
  * **The paint before anything has settled: the region's geometry, held and
  * invisible** — `UnusualReservation`'s shape, one region across, and a fifth
  * copy of it rather than a fifth idea.
@@ -182,7 +305,16 @@ export const CurrentInvestigationsReservation = memo(
     return (
       <div className={cx(styles.reservedRoom)}>
         <div className={cx(styles.reserved)} aria-hidden="true">
-          <CurrentInvestigations view={RESERVED_CURRENT_INVESTIGATIONS} />
+          {/*
+           * **`InvestigationRows` rather than `CurrentInvestigations`** since
+           * Task 7.6.2, and the difference is a prop: the outer component now
+           * requires an `onRetry` it would never call from this view, and a
+           * no-op handed in here to satisfy a type is exactly the shape that
+           * prop was made required to prevent. The height still comes from the
+           * real component rather than a measured box, which is this
+           * reservation's own argument unchanged.
+           */}
+          <InvestigationRows view={RESERVED_CURRENT_INVESTIGATIONS} />
         </div>
         {/*
          * **The same noun the view uses, from the same home** —

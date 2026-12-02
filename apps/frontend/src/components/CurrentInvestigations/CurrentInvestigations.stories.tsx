@@ -1,11 +1,16 @@
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 
-import type { InvestigationStatus } from "@marketpulse/shared";
+import type {
+  InvestigationListResponse,
+  InvestigationStatus,
+} from "@marketpulse/shared";
 
+import type { ApiResult } from "../../api-client.js";
 import {
   currentInvestigations,
   type CurrentInvestigationsView,
 } from "../../investigations/index.js";
+import { toInvestigationsListView } from "../../use-investigations-list.js";
 import { Region } from "../Region/Region.js";
 import {
   CurrentInvestigations,
@@ -69,6 +74,26 @@ const read = (
     rows: [],
     claim: undefined,
     nothing: undefined,
+    failure: undefined,
+  };
+
+/**
+ * **A failure, read through the shipped collapse rather than typed** (Task
+ * 7.6.2) — `read`'s own rule at the other arm of the union, so these stories
+ * hold the three sentences the application actually produces rather than three
+ * somebody wrote into a story.
+ */
+const readFailure = (
+  result: ApiResult<InvestigationListResponse>,
+): CurrentInvestigationsView =>
+  currentInvestigations(
+    toInvestigationsListView({ state: "unknown" }, result),
+    NAMES,
+  ) ?? {
+    rows: [],
+    claim: undefined,
+    nothing: undefined,
+    failure: undefined,
   };
 
 /**
@@ -118,6 +143,13 @@ const meta = {
   component: CurrentInvestigations,
   decorators: [inTheRegion],
   parameters: { layout: "padded" },
+  /*
+   * **The retry, once, for every story** (Task 7.6.2). It is a required prop —
+   * an optional one a caller forgets takes the `Try again` off a failed region
+   * silently — and only the `Failed*` stories below can reach it, so a story
+   * arg per story would be eight copies of a no-op.
+   */
+  args: { onRetry: () => undefined },
 } satisfies Meta<typeof CurrentInvestigations>;
 
 export default meta;
@@ -207,6 +239,65 @@ export const AwaitingInput: Story = {
       row("inv-1", "NVDA", "awaiting_user", "2026-12-02T14:40:00.000Z"),
       row("inv-2", "AVGO", "completed", "2026-12-02T14:38:00.000Z"),
     ]),
+  },
+};
+
+/**
+ * **Nothing answered at the service's address** — the region owning its own
+ * fetch failure, which is `Market topology`'s precedent as the only other
+ * region on this screen that reads its own request.
+ *
+ * Three things and no more: the sentence, the control, and — in
+ * `FailedWithAReference` below — the correlation id. There is **no** id here,
+ * because nothing arrived to carry one, which is every `unreachable` case.
+ *
+ * What to review beside `Mixed` is the **height**: the held rows are still
+ * behind this, invisible, so the box is the same. A failure state that
+ * resized would step the whole lower page at 768 and 390, where this grid row
+ * is content-sized.
+ */
+export const Failed: Story = {
+  args: {
+    view: readFailure({
+      outcome: "unreachable",
+      cause: new TypeError("Failed to fetch"),
+    }),
+  },
+};
+
+/**
+ * **The service answered and could not reach the list** — retryable, with an
+ * id a reader can quote.
+ */
+export const FailedWithAReference: Story = {
+  args: {
+    view: readFailure({
+      outcome: "api-error",
+      status: 503,
+      requestId: "0199c0de-1234-7000-8000-0123456789ab",
+      error: {
+        code: "SERVICE_UNAVAILABLE",
+        message: "Market data is temporarily unavailable. Try again shortly.",
+        requestId: "0199c0de-1234-7000-8000-0123456789ab",
+      },
+    }),
+  },
+};
+
+/**
+ * **Something answered and it was not this service** — and the absence of a
+ * control is the claim: this product uses *no button* to say **trying again
+ * will not help**, which is why the sentence has to say so in words too.
+ */
+export const FailedUnrepairable: Story = {
+  args: {
+    // A 200 that is not this contract — a static host answering `index.html`,
+    // or a bundle meeting a gateway whose rows this predicate refuses.
+    view: readFailure({
+      outcome: "unreadable-body",
+      status: 200,
+      requestId: null,
+    }),
   },
 };
 

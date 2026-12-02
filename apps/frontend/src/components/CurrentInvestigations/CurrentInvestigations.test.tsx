@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -6,12 +6,20 @@ import {
   INVESTIGATION_STATUS_LABEL,
 } from "@marketpulse/shared";
 
-import type { InvestigationStatus } from "@marketpulse/shared";
+import type {
+  InvestigationListResponse,
+  InvestigationStatus,
+} from "@marketpulse/shared";
 
+import type { ApiResult } from "../../api-client.js";
 import {
   currentInvestigations,
   NO_INVESTIGATIONS,
 } from "../../investigations/index.js";
+import {
+  toInvestigationsListView,
+  toRetryingInvestigationsListView,
+} from "../../use-investigations-list.js";
 import { SAY_NOTHING_ARRIVED_AFTER_MS } from "../MarketProxyStrip/use-waited.js";
 // The rows carry ticker links, so these render under a router.
 import { renderWithContext } from "../../test-render.js";
@@ -50,6 +58,15 @@ const NAMES = new Map([
   ["AVGO", "Broadcom Inc."],
 ]);
 
+/**
+ * The retry every row-drawing render is handed and none of them calls.
+ *
+ * It is **required** rather than optional (`MarketTopology.onRetry`'s own
+ * precedent), so every render below passes it; the one place it is actually
+ * pressed is the failure describe at the foot of this file, which uses a spy.
+ */
+const RETRY = () => undefined;
+
 /** The shipped reader, so a test holds a state the application can reach. */
 const read = (rows: readonly ReturnType<typeof row>[], total = rows.length) => {
   const view = currentInvestigations({ state: "loaded", rows, total }, NAMES);
@@ -65,6 +82,7 @@ describe("CurrentInvestigations", () => {
           row("inv-1", "NVDA", "running"),
           row("inv-2", "AVGO", "completed"),
         ])}
+        onRetry={RETRY}
       />,
     );
 
@@ -87,7 +105,10 @@ describe("CurrentInvestigations", () => {
     // status drawn inside the anchor would produce, on a name that changes
     // under a reader every time the run's state does.
     renderWithContext(
-      <CurrentInvestigations view={read([row("inv-1", "NVDA", "failed")])} />,
+      <CurrentInvestigations
+        view={read([row("inv-1", "NVDA", "failed")])}
+        onRetry={RETRY}
+      />,
     );
 
     const link = screen.getByRole("link", { name: "NVDA" });
@@ -110,6 +131,7 @@ describe("CurrentInvestigations", () => {
           row("d", "NVDA", "cancelled"),
           row("e", "NVDA", "awaiting_user"),
         ])}
+        onRetry={RETRY}
       />,
     );
 
@@ -136,6 +158,7 @@ describe("CurrentInvestigations", () => {
           row("inv-retry", "NVDA", "running"),
           row("inv-first", "NVDA", "cancelled"),
         ])}
+        onRetry={RETRY}
       />,
     );
 
@@ -144,7 +167,10 @@ describe("CurrentInvestigations", () => {
 
   it("pads to five rows with held pads that carry no destination", () => {
     const { container } = renderWithContext(
-      <CurrentInvestigations view={read([row("inv-1", "NVDA", "running")])} />,
+      <CurrentInvestigations
+        view={read([row("inv-1", "NVDA", "running")])}
+        onRetry={RETRY}
+      />,
     );
 
     // The geometry: five `<li>` whatever the answer held.
@@ -160,7 +186,7 @@ describe("CurrentInvestigations", () => {
 
   it("says so when the process holds none, over five held pads", () => {
     const { container } = renderWithContext(
-      <CurrentInvestigations view={read([])} />,
+      <CurrentInvestigations view={read([])} onRetry={RETRY} />,
     );
 
     expect(screen.getByText(NO_INVESTIGATIONS).textContent).toBe(
@@ -189,12 +215,16 @@ describe("CurrentInvestigations", () => {
           ],
           9,
         )}
+        onRetry={RETRY}
       />,
     );
     expect(cut.textContent).toContain("Showing 5 of 9");
 
     const { container: whole } = renderWithContext(
-      <CurrentInvestigations view={read([row("a", "NVDA", "running")])} />,
+      <CurrentInvestigations
+        view={read([row("a", "NVDA", "running")])}
+        onRetry={RETRY}
+      />,
     );
     expect(whole.textContent).not.toContain("Showing");
   });
@@ -203,11 +233,170 @@ describe("CurrentInvestigations", () => {
     // The disc fires when a bar arrives for a security, and this row's subject
     // is a run — `currentInvestigations` sends no arrival key at all.
     const { container } = renderWithContext(
-      <CurrentInvestigations view={read([row("inv-1", "NVDA", "running")])} />,
+      <CurrentInvestigations
+        view={read([row("inv-1", "NVDA", "running")])}
+        onRetry={RETRY}
+      />,
     );
 
     expect(container.querySelectorAll("[data-arrival]")).toHaveLength(0);
     expect(container.textContent).not.toContain("%");
+  });
+});
+
+// **The region owning its own failure** (Task 7.6.2), which is the treatment
+// `Market topology` established as the only other region on this screen that
+// fetches its own data rather than reading the shared overview frame.
+//
+// Every view below is **produced** through the two shipped transitions —
+// `toInvestigationsListView` from a real `ApiResult`, then
+// `currentInvestigations` — rather than typed as a literal, which is this
+// screen's own rule since Task 4.5.5: a test then holds a state the
+// application can reach rather than one somebody wrote down.
+describe("CurrentInvestigations, when the list could not be read", () => {
+  const REQUEST_ID = "0199c0de-1234-7000-8000-0123456789ab";
+
+  /** One of the client's seven outcomes, all the way to a drawn view. */
+  const failed = (result: ApiResult<InvestigationListResponse>) => {
+    const view = currentInvestigations(
+      toInvestigationsListView({ state: "unknown" }, result),
+      NAMES,
+    );
+    if (view === undefined) throw new Error("a failure is never undefined");
+    return view;
+  };
+
+  const UNREACHABLE = failed({
+    outcome: "unreachable",
+    cause: new TypeError("Failed to fetch"),
+  });
+  const SERVICE_UNAVAILABLE = failed({
+    outcome: "api-error",
+    status: 503,
+    requestId: REQUEST_ID,
+    error: {
+      code: "SERVICE_UNAVAILABLE",
+      message: "Market data is temporarily unavailable. Try again shortly.",
+      requestId: REQUEST_ID,
+    },
+  });
+  const NOT_THIS_SERVICE = failed({
+    outcome: "unreadable-body",
+    status: 200,
+    requestId: null,
+  });
+
+  it("says what it could not do, and offers the repair, when nothing answered", () => {
+    renderWithContext(
+      <CurrentInvestigations view={UNREACHABLE} onRetry={RETRY} />,
+    );
+
+    expect(
+      screen.getByText(/Nothing answered at the service’s address/u)
+        .textContent,
+    ).toContain("we cannot say what is being investigated");
+    // No id, because nothing arrived to carry one.
+    expect(screen.queryByText(/^Reference/u)).toBeNull();
+  });
+
+  it("names its own subject on the control, because the topology's is on the same screen", () => {
+    // A wholly unreachable backend puts two `Try again` controls on `/`, and
+    // before Task 2.14.7's finding both read *Try again, button*.
+    renderWithContext(
+      <CurrentInvestigations view={UNREACHABLE} onRetry={RETRY} />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Try again — current investigations" })
+        .textContent,
+    ).toBe("Try again");
+  });
+
+  it("calls the handler it was given, once, when the control is pressed", () => {
+    const retry = vi.fn();
+    renderWithContext(
+      <CurrentInvestigations view={UNREACHABLE} onRetry={retry} />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Try again — current investigations",
+      }),
+    );
+
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("quotes the whole correlation id, labelled, when the service answered", () => {
+    renderWithContext(
+      <CurrentInvestigations view={SERVICE_UNAVAILABLE} onRetry={RETRY} />,
+    );
+
+    expect(screen.getByText(REQUEST_ID).textContent).toBe(REQUEST_ID);
+    expect(
+      screen.getByText(/could not reach the list of investigations/u)
+        .textContent,
+    ).toContain("This is usually brief");
+  });
+
+  it("offers no control where trying again would produce the same answer, and says so", () => {
+    // A 200 that is not this contract — a static host answering `index.html`,
+    // or a bundle meeting a gateway that ranks differently. Waiting does not
+    // change what is deployed there, and a reader who is not told that waits
+    // for a region that never comes good.
+    renderWithContext(
+      <CurrentInvestigations view={NOT_THIS_SERVICE} onRetry={RETRY} />,
+    );
+
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.getByText(/it was not this service/u).textContent).toContain(
+      "Trying again now would produce the same answer",
+    );
+  });
+
+  it("says `Trying again…` while a retry is in flight, on the same control", () => {
+    const retrying = currentInvestigations(
+      toRetryingInvestigationsListView(
+        toInvestigationsListView(
+          { state: "unknown" },
+          { outcome: "timeout", timeoutMs: 5_000 },
+        ),
+      ),
+      NAMES,
+    );
+    if (retrying === undefined) throw new Error("a failure is never undefined");
+
+    renderWithContext(
+      <CurrentInvestigations view={retrying} onRetry={RETRY} />,
+    );
+
+    // Not disabled, which is the decision rather than an omission: a disabled
+    // button loses focus in every browser, and the hook supersedes its own
+    // request anyway.
+    const control = screen.getByRole("button", {
+      name: "Trying again… — current investigations",
+    });
+    expect(control.textContent).toBe("Trying again…");
+    expect(control.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("claims nothing about the list it could not read", () => {
+    // The two absences Task 7.6.1 had to keep apart meeting a third: a region
+    // that could not read its list must not also say the process holds none,
+    // and must not state a denominator over rows it never saw.
+    const { container } = renderWithContext(
+      <CurrentInvestigations view={UNREACHABLE} onRetry={RETRY} />,
+    );
+
+    expect(screen.queryByText(NO_INVESTIGATIONS)).toBeNull();
+    expect(container.textContent).not.toContain("Showing");
+    // The held geometry is behind it, out of the accessibility tree: no row
+    // reaches a listener and no pad carries a destination.
+    expect(container.querySelectorAll("li")).toHaveLength(
+      CURRENT_INVESTIGATION_ROWS,
+    );
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    expect(container.querySelectorAll("a")).toHaveLength(0);
   });
 });
 

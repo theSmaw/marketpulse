@@ -133,3 +133,28 @@ export const BARS_ROUTE_PATTERN = "**/market-data/bars*";
  * silently matching nothing while reporting the state it meant to produce.
  */
 export const RELATIONSHIPS_ROUTE_PATTERN = "**/market-data/relationships*";
+
+/**
+ * A predicate matching the **investigations list endpoint** (Task 7.6.2).
+ *
+ * A predicate rather than a glob, for `SECURITIES_ROUTE_PATTERN`'s own reason
+ * turned one notch further. Three different requests live under this path and
+ * only one of them is this list:
+ *
+ *   - `GET /investigations` — the list `/`'s `Current investigations` draws.
+ *   - `POST /investigations` — a press on a security page, which two specs
+ *     perform through `page.request` and which must reach the real backend.
+ *   - `GET /investigations/:id/events` — the SSE stream, which a double-star
+ *     glob over this path with a trailing wildcard would also swallow, taking
+ *     every checklist on the security page with it. (Spelled in words: the
+ *     glob itself cannot be written in a block comment, because it ends one.)
+ *
+ * So the pathname is matched **exactly** and the port is derived from the
+ * backend's own built configuration, as that predicate's is. **A handler
+ * installed on this pattern still has to check the method**, because
+ * Playwright route patterns cannot: every spec that intercepts the list and
+ * also posts a run reads `route.request().method()` first and continues
+ * anything that is not a `GET`.
+ */
+export const INVESTIGATIONS_LIST_ROUTE_PATTERN = (url: URL): boolean =>
+  url.pathname === "/investigations" && url.port === backendPort;

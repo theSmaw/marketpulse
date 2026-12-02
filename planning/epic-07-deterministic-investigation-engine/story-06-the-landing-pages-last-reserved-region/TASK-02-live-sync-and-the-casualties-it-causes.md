@@ -1,6 +1,6 @@
 # Task 7.6.2 — Live sync, and the casualties filling this region causes
 
-**Status:** Not started
+**Status:** In progress — 2026-12-02
 **Story:** [7.6 The Landing Page's Last Reserved Region](STORY.md)
 **Depends on:** 7.6.1
 
@@ -108,3 +108,141 @@ again` + correlation-id treatment, matching `Market topology`'s
 5. Both named `pnpm break` entries are repointed and re-verified; the
    degraded-grid sibling spec exists.
 6. `pnpm verify` and the touched `pnpm e2e` specs are green.
+
+## What was done — 2026-12-02
+
+### The poll
+
+`apps/frontend/src/use-investigations-list.ts` now holds a source
+(`{ view, retry }`, `useSecurities`' shape) rather than a bare view, and polls
+`GET /investigations` while the answer it is holding contains a `running` row.
+
+**The interval is derived and both bounds are asserted.**
+`INVESTIGATIONS_POLL_INTERVAL_MS = HEALTH_POLL_INTERVAL_MS / 3` = **10,000 ms**:
+
+- `API_TIMEOUT_MS` (5,000) is the **floor**, named in that constant's own
+  docblock — _it has to sit strictly below the poll interval, or a hung request
+  is still outstanding when the next poll starts and the two overlap forever_,
+  with `use-backend-health.ts` recorded as inheriting the obligation. This is
+  the second inheritor.
+- `HEALTH_POLL_INTERVAL_MS` (30,000) is the **ceiling**: the only other poll
+  this application runs, about a fact that moves less often than an
+  investigation's status.
+- The form `ceiling / 3` is `KEEPALIVE_INTERVAL_MS = DISCONNECTED_AFTER_MS / 3`
+  and `SSE_KEEPALIVE_INTERVAL_MS = INGRESS_IDLE_TIMEOUT_MS / 3` at a third
+  transport.
+
+Both bounds have tests (`sits strictly above the request deadline`, `sits below
+the slowest poll this application already runs, and is derived from it`). The
+market feed's cadence is **not** in the derivation — Gate 1 rejected it by name.
+
+**The effect depends on a boolean, not on the view.** `somethingIsRunning(view)`
+reads each row's own `status`; a re-fetch that comes back still-running does not
+re-arm the timer, so the cadence keeps its phase rather than becoming _the
+interval plus one round trip_. A failure and an all-terminal list are both on
+the not-polling side, the first because `use-securities.ts` refuses an automatic
+retry by name.
+
+### The failure
+
+`InvestigationsListView` gained a third member, `failed`, carrying
+`failure`/`requestId`/`retryable`/`retrying` as flags on one state
+(`SecuritiesView`'s decision). `currentInvestigations` returns a `failure`
+record; `CurrentInvestigations` draws `MarketTopology`'s three-element treatment
+— sentence, control where retrying is worth offering, correlation id where one
+arrived — over the held geometry, in the reservation's two-box shape. `onRetry`
+is **required**. The three sentences are this region's own nouns, and a test
+asserts they do not contain the topology's _no market to draw_.
+
+### Measured, by looking rather than by a green suite
+
+`pnpm probe --story market-currentinvestigations--<state>` over all seven
+states at 1440 and 390: **342 × 259 at every one of them**, which is Task
+7.6.1's own ledger figure unchanged — the failure state holds the region's
+height rather than resizing the lower page. The screenshot at 390 reads
+sentence / `TRY AGAIN` / `Reference 0199c0de-…`, all inside the reserved room.
+
+### The three regression casualties
+
+1. **`overview-market-topology-degraded.spec.ts`** — already resolved by Task
+   7.6.1 (this task's own amendment says so). Re-run here as a regression check:
+   **12 passed**.
+2. **`scripts/breaks.mjs`' `a-region-stops-being-a-tab-stop` — NO repoint
+   needed, established by running it rather than by reading it.** The task
+   file's concern was that it targets this region's reserved-state text or a
+   `scrollable={children !== undefined}` condition. It targets neither:
+   `Region.tsx` passes `scrollable` **unconditionally** and the substitution
+   removes that prop, so the break is keyed on every region on both routes that
+   draw them and is indifferent to how many are `reserved`. Verbatim:
+
+   ```
+   ✓ apps/frontend/src/components/Region/Region.tsx broken → red → restored byte-identical.
+     matched: tabIndex -1
+   ```
+
+   **What DID need a repoint is the entry the task file said was already
+   fine**: `a-row-per-security-on-the-landing-page` (the task file calls it
+   `overview-no-element-per-security`, which is the spec's name rather than the
+   break's) plants its `<ul>` beside **this region's own call site in
+   `MarketOverview.tsx`**, and that call site gained an `onRetry` prop in this
+   change. Re-pointed, plant unchanged in substance. `pnpm break` refuses a
+   dirty target and this task cannot commit, so the substitution was performed
+   by hand from the registry's own `find`/`replace`: the spec went red on an
+   **assertion** (`elementsAtFullUniverse` 1223 received against 732 expected,
+   in _the landing route's document does not grow with the tracked universe_ —
+   corrected 2026-12-02 by this task's own independent review, which
+   re-performed the break and found the figures above transposed with a
+   different pair, `securitiesServedUntrimmed`/`securitiesServedTrimmed`, from
+   the same diffed object), the file
+   was restored byte-identically, and `pnpm invariants` — which carries
+   `every-break-can-still-land` — is green at **103**, which is the half that
+   checks the `find` still matches.
+
+3. **`overview-degraded-grid.spec.ts`** — an `ENUMERATED_AND_NOT_PRODUCED`
+   entry rather than a seventh surface, following Story 6.8's precedent for
+   `Market topology` exactly, plus a new sibling spec
+   `overview-current-investigations-degraded.spec.ts` (7 states × 4 widths, one
+   declared collision class, the `solid plain` treatment per row, and a
+   separate `Try again` test). The grid itself: **4 passed**.
+
+### What was run
+
+| command                                                           | result                                                                                       |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `pnpm verify`                                                     | green — **103 invariants hold**, 822 + 1,594 + 2,270 + 63 tests, no `Unhandled Errors` block |
+| `pnpm break a-region-stops-being-a-tab-stop`                      | red then restored, `matched: tabIndex -1`                                                    |
+| the hand-performed `a-row-per-security-on-the-landing-page` break | red on its own assertion, restored byte-identically                                          |
+| `pnpm e2e overview-investigations-live.spec.ts`                   | 2 passed (34.4s)                                                                             |
+| `pnpm e2e overview-current-investigations-degraded.spec.ts`       | 8 passed (42.9s)                                                                             |
+| `pnpm e2e overview-market-topology-degraded.spec.ts`              | 12 passed (43.7s)                                                                            |
+| `pnpm e2e overview-degraded-grid.spec.ts`                         | 4 passed (1.9m)                                                                              |
+| `pnpm e2e` ×6 neighbouring landing specs                          | 23 passed (16.2s)                                                                            |
+
+### Two things found by running rather than by reading
+
+**`StrictMode` makes a mount cost two list requests in the development pair**,
+the first aborted immediately and answered `aborted` — which the hook drops by
+design. The first draft of the poll spec asserted `served === 1` after the
+mount and went red on it; it now measures growth from whatever the mount cost,
+with the reason recorded beside the assertion.
+
+**Two runs of one security both show, and a spec asserting `toHaveCount(1)`
+contradicts Gate 1.** The second execution of the live spec against a backend
+that had not restarted drew **two** `COST` rows — the product working. The
+assertion is now _at least one_, plus a ground-truth read of
+`GET /investigations` through `page.request` proving **this run's id** is in the
+five rows the route answers and that the region drew that answer's tickers in
+the route's own order — grounded outside the page, which is this suite's own
+rule about pass-through specs.
+
+### What is open, recorded rather than fixed
+
+`docs/GAPS.md` gained one entry: **a run started after this list settled
+all-terminal does not appear on `/` until the next page load.** That is the
+stated cost of Gate 1's self-termination rule rather than a defect in it — AC
+8's own direction is the other one and is built — and it is owned by _the first
+producer of an investigation that is not a press on the surface currently on
+screen_ (Epic 10's agent), which is Gate 1's own recorded reversal trigger for
+this transport.
+
+`INVESTIGATIONS.md` §18 carries the fuller account.

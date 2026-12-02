@@ -7,7 +7,10 @@ import type { InvestigationStatus } from "@marketpulse/shared";
 
 import type { LifecycleState } from "../components/LifecycleGlyph/LifecycleGlyph.js";
 import { NAME_NOT_ARRIVED, type SectorRow } from "../market/index.js";
-import type { InvestigationsListView } from "../use-investigations-list.js";
+import type {
+  InvestigationsListFailure,
+  InvestigationsListView,
+} from "../use-investigations-list.js";
 
 // **What `/`'s `Current investigations` region reads as** (Task 7.6.1) — the
 // rows it draws, the padding that keeps it one height, and the sentence it says
@@ -128,6 +131,39 @@ export interface CurrentInvestigationsView {
   readonly claim: string | undefined;
   /** {@link NO_INVESTIGATIONS}, or `undefined` when there is something to draw. */
   readonly nothing: string | undefined;
+  /**
+   * **What the region owns when it could not read its own list** (Task
+   * 7.6.2), and `undefined` in every other state.
+   *
+   * A field on the one record rather than a second shape beside it, for the
+   * reason this record exists at all: the region's claims land here, and a
+   * component deciding between two view types is a component holding half of
+   * this module's own branch.
+   */
+  readonly failure: CurrentInvestigationsFailure | undefined;
+}
+
+/**
+ * **The three things a failed region says, and no more** — the sentence, the
+ * control, the reference.
+ *
+ * `MarketTopology`'s own `failed` treatment, which is this screen's only other
+ * region that fetches its own data rather than reading the shared overview
+ * frame. It is deliberately **not** `UniverseTable`'s five-element `FailedState`
+ * (a marker, a lowercase status word, a headline, a cause and a prospect): that
+ * surface *is* the tracked universe and a reader looking at it has nothing else
+ * on screen, where this is one region of seven.
+ */
+export interface CurrentInvestigationsFailure {
+  /** One of {@link investigationsFailureSentence}'s three. */
+  readonly sentence: string;
+  /** Whether asking again is worth offering — so whether there is a button. */
+  readonly retryable: boolean;
+  /** Whether a retry this reader asked for is in flight. The word changes; the
+   * control stays where they left it. */
+  readonly retrying: boolean;
+  /** The whole correlation id, or `null` where nothing arrived to carry one. */
+  readonly requestId: string | null;
 }
 
 /**
@@ -154,6 +190,25 @@ export function currentInvestigations(
   names: ReadonlyMap<string, string>,
 ): CurrentInvestigationsView | undefined {
   if (view.state === "unknown") return undefined;
+
+  if (view.state === "failed") {
+    // **No rows, no sentence and no denominator** — a region that could not
+    // read its list must not also claim it holds none, which is the two states
+    // Task 7.6.1 already had to keep apart (*nothing has settled yet* against
+    // *the process holds none*) meeting a third that would otherwise borrow
+    // the second's words.
+    return {
+      rows: [],
+      claim: undefined,
+      nothing: undefined,
+      failure: {
+        sentence: investigationsFailureSentence(view.failure, view.retryable),
+        retryable: view.retryable,
+        retrying: view.retrying,
+        requestId: view.requestId,
+      },
+    };
+  }
 
   const rows = view.rows.map((investigation, index): SectorRow => {
     const symbol = investigation.subjectSymbols[0];
@@ -190,7 +245,45 @@ export function currentInvestigations(
     rows,
     claim: claimOf(rows.length, view.total),
     nothing: rows.length === 0 ? NO_INVESTIGATIONS : undefined,
+    failure: undefined,
   };
+}
+
+/**
+ * **What this region says when its own list could not be read** (Task 7.6.2).
+ *
+ * One function so the three sentences sit together and the component renders
+ * one rather than deciding it — `topologyFailureSentence`'s shape, which is
+ * `UniverseTable.failedCopy`'s before it, and the reason is the same: a single
+ * *something went wrong* sends two thirds of its readers somewhere useless.
+ *
+ * **Its own nouns, never a copy of the topology's three.** *There is no market
+ * to draw* and *we cannot say what is being investigated* are different
+ * sentences about different subjects, and the two regions can be on one screen
+ * at one moment — a wholly unreachable backend puts both failures on `/`
+ * together, which is also why each `Try again` carries its own subject in its
+ * accessible name.
+ *
+ * **The raw `code` is nowhere near this screen and must not arrive here.** It
+ * is an internal discriminator; `requestId` is the only internal identifier
+ * this product shows.
+ */
+export function investigationsFailureSentence(
+  failure: InvestigationsListFailure,
+  retryable: boolean,
+): string {
+  if (failure === "unreachable") {
+    return "Nothing answered at the service’s address, so we cannot say what is being investigated. A service that is starting up looks exactly like this.";
+  }
+
+  if (retryable) {
+    return "The service answered and could not reach the list of investigations. This is usually brief.";
+  }
+
+  // The honest half of the same sentence, and the half that is easy to leave
+  // out: with no control on screen, a reader who is not told that waiting will
+  // not help waits for a region that never comes good.
+  return "Something answered at the service’s address and it was not this service, so there is no list to draw. Trying again now would produce the same answer.";
 }
 
 /**
@@ -272,4 +365,5 @@ export const RESERVED_CURRENT_INVESTIGATIONS: CurrentInvestigationsView = {
   rows: [],
   claim: undefined,
   nothing: undefined,
+  failure: undefined,
 };

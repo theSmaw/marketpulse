@@ -13,6 +13,7 @@ import {
   NO_INVESTIGATIONS,
   RESERVED_CURRENT_INVESTIGATIONS,
   currentInvestigations,
+  investigationsFailureSentence,
   withHeldInvestigationRows,
 } from "./current-investigations.js";
 
@@ -47,6 +48,10 @@ describe("currentInvestigations", () => {
       rows: [],
       claim: undefined,
       nothing: NO_INVESTIGATIONS,
+      // **Not a failure**, which is the distinction Task 7.6.2 added beside
+      // this one: *the process holds none* and *the list could not be read*
+      // are two states, and this is the first.
+      failure: undefined,
     });
   });
 
@@ -188,5 +193,76 @@ describe("RESERVED_CURRENT_INVESTIGATIONS", () => {
     expect(RESERVED_CURRENT_INVESTIGATIONS.nothing).toBeUndefined();
     expect(RESERVED_CURRENT_INVESTIGATIONS.claim).toBeUndefined();
     expect(RESERVED_CURRENT_INVESTIGATIONS.rows).toStrictEqual([]);
+  });
+});
+
+// **The failure arm** (Task 7.6.2) — the third state, and the one whose whole
+// content is words.
+describe("currentInvestigations, on a failed answer", () => {
+  const failed = (
+    failure: "unreachable" | "answered-badly",
+    retryable: boolean,
+    requestId: string | null = null,
+  ): InvestigationsListView => ({
+    state: "failed",
+    failure,
+    requestId,
+    retryable,
+    retrying: false,
+  });
+
+  it("claims nothing about the list it could not read", () => {
+    // The two absences this module already keeps apart meeting a third: a
+    // region that could not read its list must not also say the process holds
+    // none, and must not state a denominator over rows it never saw.
+    const view = currentInvestigations(failed("unreachable", true), NAMES);
+
+    expect(view?.rows).toStrictEqual([]);
+    expect(view?.nothing).toBeUndefined();
+    expect(view?.claim).toBeUndefined();
+    expect(view?.failure?.retryable).toBe(true);
+    expect(view?.failure?.requestId).toBeNull();
+  });
+
+  it("carries the whole correlation id where one arrived", () => {
+    const view = currentInvestigations(
+      failed("answered-badly", true, "0199c0de-1234-7000-8000-0123456789ab"),
+      NAMES,
+    );
+
+    expect(view?.failure?.requestId).toBe(
+      "0199c0de-1234-7000-8000-0123456789ab",
+    );
+  });
+
+  it("says something different for each of the three failures", () => {
+    const sentences = [
+      investigationsFailureSentence("unreachable", true),
+      investigationsFailureSentence("answered-badly", true),
+      investigationsFailureSentence("answered-badly", false),
+    ];
+
+    expect(new Set(sentences).size).toBe(3);
+    // **The one that is easy to leave out**: with no control on screen, a
+    // reader who is not told that waiting will not help waits for a region
+    // that never comes good.
+    expect(sentences[2]).toContain("would produce the same answer");
+  });
+
+  it("spells its own nouns rather than the topology's", () => {
+    // Both failures can be on `/` at one moment — a wholly unreachable backend
+    // puts them there together — so a shared sentence would be one claim read
+    // twice. `MarketTopology`'s `unreachable` sentence ends *so there is no
+    // market to draw*; this one is about a list.
+    for (const retryable of [true, false]) {
+      for (const failure of ["unreachable", "answered-badly"] as const) {
+        expect(investigationsFailureSentence(failure, retryable)).not.toContain(
+          "no market to draw",
+        );
+      }
+    }
+    expect(investigationsFailureSentence("unreachable", true)).toContain(
+      "we cannot say what is being investigated",
+    );
   });
 });

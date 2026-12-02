@@ -1333,3 +1333,128 @@ at all when it fills, and whether a polite update queues behind or replaces the
 over. Stated, not defended. And the honest re-measure today reaches **only the
 ordinary run's sentence**, because the other three shapes cannot be produced on
 any machine this product has.
+
+## 18. Story 7.6, Task 7.6.2 — the self-terminating poll, the region's own failure, and the two casualties filling it caused
+
+**`/`'s `Current investigations` region is now true after mount, not only at
+it.** Task 7.6.1 drew a correct snapshot; this task makes the snapshot keep up
+with the one thing that can change under a stationary reader — a run reaching a
+terminal state — and gives the region the failure treatment Task 7.6.1 recorded
+as owed.
+
+### 18.1 The interval is derived, and what it is NOT derived from
+
+`INVESTIGATIONS_POLL_INTERVAL_MS = HEALTH_POLL_INTERVAL_MS / 3` — **10,000 ms**,
+and every part of that is a relation rather than a figure:
+
+- **A floor: `API_TIMEOUT_MS` (5,000).** That constant's own docblock states the
+  ordering and names its inheritors — _it has to sit strictly below the poll
+  interval, or a hung request is still outstanding when the next poll starts and
+  the two overlap forever_. `use-backend-health.ts` was the first inheritor and
+  this is the second, so the ordering is asserted in a test exactly as that
+  hook's is (`use-investigations-list.test.ts`, _sits strictly above the request
+  deadline_).
+- **A ceiling: `HEALTH_POLL_INTERVAL_MS` (30,000).** The only other poll this
+  application runs, about whether the backend is up at all — a fact that moves
+  less often than an investigation's status does. A poll about the
+  faster-moving subject must not be the slower of the two.
+- **The form is `ceiling / 3`**, which is `market-gateway.ts`'
+  `KEEPALIVE_INTERVAL_MS = DISCONNECTED_AFTER_MS / 3` and `routes/
+investigations.ts`' `INGRESS_IDLE_TIMEOUT_MS / 3` at a third transport. Both
+  bounds are also asserted, so a re-measure of either figure cannot silently
+  invert the relation.
+
+**Two things are deliberately not in the derivation.** The pipeline's own speed:
+Story 7.2 measured the whole six-step run at **p50 32.0 ms**, so a run is
+terminal long before the first tick whatever this number is — the interval is
+not throughput, it is the one bounded wait a reader pays, once, per run they are
+watching. And the **market feed's cadence** (6.8–16.1 batches a minute), which
+Gate 1 rejected by name, because that is a fact about the market and an
+investigation is a fact about this process.
+
+### 18.2 The poll's dependency is a boolean, and that is the whole mechanism
+
+`somethingIsRunning(view)` reads each row's own `status` and nothing else — never
+a count, never an instant, never the `total` the selection reported. The effect
+depends on that **boolean**, so a re-fetch that comes back still-running does not
+re-arm the timer and the cadence keeps its phase; with `view` as the dependency
+the real cadence would be _the interval plus one round trip_, drifting further
+the slower the service got.
+
+It self-terminates by the same mechanism it starts by: the moment an answer holds
+no `running` row the boolean goes false, the cleanup clears the interval, and
+nothing re-arms it. **A failure is on the same side of that boolean as an
+all-terminal list** — `use-securities.ts`' recorded refusal of an automatic
+retry, which is why the repair offered is a control rather than a timer.
+
+**What that costs a reader is a real, named limitation rather than an
+oversight**: a run started on another surface after this list settled
+all-terminal does not appear until the next page load. AC 8's one buildable
+direction is the other one, and `docs/GAPS.md` carries the rest.
+
+### 18.3 The region owns its own failure, in `Market topology`'s shape and its own words
+
+`InvestigationsListView` gained a **third** state (`failed`), carrying
+`failure`/`requestId`/`retryable`/`retrying` as flags on one member rather than
+three further members — `SecuritiesView`'s decision and its recorded reasoning.
+The treatment is three things and no more: the sentence, the control where
+retrying is worth offering, and the correlation id where one arrived.
+
+Three details are load-bearing. **The sentences are this region's own, never a
+copy of the topology's three** — _we cannot say what is being investigated_
+against _there is no market to draw_ — because a wholly unreachable backend puts
+both failures on `/` at one moment; the same reason each `Try again` carries its
+own subject in its accessible name (`Try again — current investigations`), which
+is Task 2.14.7's finding arriving on the screen it was predicted for. **The held
+geometry sits behind the failure**, in the reservation's own two-box shape, so
+the region is the same height in this state as in the four others; a single box
+turned visible again would un-hide its children with it, which was a live defect
+for ten days on the sector region. And **`onRetry` is required rather than
+optional**, which is `MarketTopology.onRetry`'s precedent: an optional handler a
+caller forgets takes the control off a failed region silently, and an absent
+control is exactly what this product uses to say _trying again will not help_.
+The reservation renders an internal `InvestigationRows` rather than the outer
+component precisely so no no-op has to be handed in to satisfy a type.
+
+### 18.4 The two regression casualties, and what each one was answered with
+
+- **`scripts/breaks.mjs`' `a-region-stops-being-a-tab-stop` needed no repoint,
+  and that was established by running it rather than by reading it.** The task
+  file's concern was that it targets _this region's reserved-state text or its
+  `scrollable={children !== undefined}` condition_. It targets neither: its
+  substitution removes the **unconditional** `scrollable` prop from
+  `Region.tsx`, so it is keyed on every region on both routes that draw them and
+  is wholly indifferent to how many of them are `reserved`. The transcript of
+  the run is in this task's own record.
+- **`scripts/breaks.mjs`' `a-row-per-security-on-the-landing-page` (the break
+  behind `overview-no-element-per-security.spec.ts` — the task file names the
+  spec rather than the break, which is worth being precise about here) DID need
+  one**, for a reason the task file did not predict: its `find` is the region's
+  own call site in `MarketOverview.tsx`, which gained an `onRetry` prop in this
+  change. Re-pointed in the same change, with the plant unchanged in substance.
+- **`overview-degraded-grid.spec.ts` gained an `ENUMERATED_AND_NOT_PRODUCED`
+  entry rather than a seventh surface**, which is Story 6.8's precedent for
+  `Market topology` followed exactly: that grid's own declared rule is _a content
+  class is ONE AGGREGATE_, and this region reads no aggregate at all, so every
+  state it has would be a row holding a nine-surface key constant and moving one
+  cell. The states live in a sibling spec,
+  `overview-current-investigations-degraded.spec.ts` — seven states × four
+  widths, one declared collision class (_nothing settled and nothing held are one
+  sentence_, which is the component's own recorded admission that it cannot tell
+  those two apart), the `solid plain` treatment assertion per row, and a separate
+  test that `Try again` really asks again.
+
+### 18.5 What no gated machine and no person has seen
+
+**A run drawn in this region as `Running`.** Not for CI's usual reason — this
+region is the first surface in this epic whose whole subject is reachable on a
+zero-bar store, because a tool's refusal is an outcome and the run completes
+normally — but because of the **speed**: Story 7.2's p50 of 32.0 ms and Task
+7.5.2's cancel answered at 28.3 ms mean no backend on any machine holds a run
+`running` long enough for a browser, or a person, to catch it. So the
+`running → completed` transition this story's poll exists for is produced in
+`overview-investigations-live.spec.ts` from two furnished bodies through the
+shipped predicate, the shipped collapse and the real poll, with no synthetic
+delay added to production code — the discipline Story 7.5 established for
+`Stop`. The real `POST`-to-drawn-row direction is produced end to end in the
+same file, and `LIVE-REHEARSAL.md`'s row for this epic is still unwatched.
