@@ -3690,17 +3690,29 @@ export const BREAKS = [
     // 27-row sample of the same body — so it does not care which region grew
     // the list.
     file: "apps/frontend/src/routes/MarketOverview.tsx",
+    // **Re-pointed 2026-12-02 by Task 7.6.2**, which gave this region its own
+    // failure treatment and therefore gave the call site a second prop. The
+    // plant is unchanged in substance — it still appends one `<li>` per
+    // tracked security beside a region that is drawing correctly — and the
+    // `find` had to move with the JSX, which is `every-break-can-still-land`'s
+    // whole subject.
     find:
       "          {investigationRows === undefined ? (\n" +
       "            <CurrentInvestigationsReservation />\n" +
       "          ) : (\n" +
-      "            <CurrentInvestigations view={investigationRows} />\n" +
+      "            <CurrentInvestigations\n" +
+      "              view={investigationRows}\n" +
+      "              onRetry={investigations.retry}\n" +
+      "            />\n" +
       "          )}",
     replace:
       "          {investigationRows === undefined ? (\n" +
       "            <CurrentInvestigationsReservation />\n" +
       "          ) : (\n" +
-      "            <CurrentInvestigations view={investigationRows} />\n" +
+      "            <CurrentInvestigations\n" +
+      "              view={investigationRows}\n" +
+      "              onRetry={investigations.retry}\n" +
+      "            />\n" +
       "          )}\n" +
       "          {/* pnpm break: reverted automatically */}\n" +
       "          <ul>\n" +

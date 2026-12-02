@@ -556,6 +556,11 @@ export function MarketOverview({
    * aggregate's cadence is a fact about the market and an investigation is a
    * fact about this process. So this is the second independent request on this
    * screen, after `Market topology`'s own relationships read.
+   *
+   * **And the second source on this screen with a `retry` beside its view**
+   * (Task 7.6.2), which is `useSecurities`' own shape: the hook polls itself
+   * while something is in flight and stops when nothing is, so the one action
+   * a reader is ever offered here is the failure state's `Try again`.
    */
   const investigations = useInvestigationsList();
 
@@ -569,10 +574,16 @@ export function MarketOverview({
    * changes once per settled request, and `names`, which changes once per
    * page — so this memo holds across every one of the 13.6–32.2 renders a
    * minute the live feed already commits on this route.
+   *
+   * **`investigations.view` rather than `investigations`** since Task 7.6.2:
+   * the hook now hands back a source, and the `retry` callback beside the view
+   * is `useCallback`-stable — but depending on the whole object would make
+   * this memo's dependency a new record on every render of this route, which
+   * at 13.6–32.2 renders a minute is the memo deleted rather than loosened.
    */
   const investigationRows = useMemo(
-    () => currentInvestigations(investigations, names),
-    [investigations, names],
+    () => currentInvestigations(investigations.view, names),
+    [investigations.view, names],
   );
 
   /*
@@ -1291,9 +1302,11 @@ export function MarketOverview({
          * gateway that will never send a section. This region has no frame and
          * no section: a request either settled or it has not. So there is one
          * absence — **nothing has settled yet**, which is the first few hundred
-         * milliseconds of every load and, for now, a failed request too (see
-         * `InvestigationsListView`'s own `unknown` member, which names the
-         * owner of the sentence that state is still owed).
+         * milliseconds of every load and nothing else. ~~and, for now, a
+         * failed request too~~ — **false since Task 7.6.2**: a failure is its
+         * own state on `InvestigationsListView`, and the region draws it
+         * itself, with a sentence, a `Try again` where retrying is worth
+         * offering, and a correlation id.
          *
          * **An EMPTY list is NOT that absence**, which is `Movers`' and
          * `Unusual`'s departure inherited rather than re-decided: no rows means
@@ -1313,7 +1326,10 @@ export function MarketOverview({
           {investigationRows === undefined ? (
             <CurrentInvestigationsReservation />
           ) : (
-            <CurrentInvestigations view={investigationRows} />
+            <CurrentInvestigations
+              view={investigationRows}
+              onRetry={investigations.retry}
+            />
           )}
         </Region>
       </div>

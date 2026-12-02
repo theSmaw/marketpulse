@@ -124,6 +124,66 @@
   position: relative;
 }
 
+/*
+ * --- The failure: a sentence, a control, a reference (Task 7.6.2) ---
+ *
+ * `MarketTopology.module.css`' `.state`/`.sentence`/`.action`/`.reference`/
+ * `.command`, which is this screen's only other region that reads its own
+ * request — the same five rules at a region a quarter the width, so the
+ * `max-width` that file states in `rem` is absent here: this region is 1358 px
+ * of content at 1440 and 308 at 390, and the binding width is the narrow end,
+ * where a measure cap would do nothing but could never help.
+ *
+ * **`composes:` is deliberately NOT used.** Those rules live in another
+ * component's module, and `composes` concatenates class names rather than
+ * cascading — so which declaration wins is decided by stylesheet order, which
+ * is the trap `a-compose-never-carries-an-override` exists for. The
+ * declarations are spelled.
+ *
+ * It is laid over the held rows, `.nothingArrived`'s mechanism, so the region
+ * is the same height in this state as in the four others.
+ */
+.state {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--space-8);
+  align-content: center;
+  justify-items: center;
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-dense);
+  line-height: var(--line-height-dense);
+  text-align: center;
+}
+
+.sentence {
+  margin: 0;
+}
+
+.action {
+  margin: 0;
+}
+
+.reference {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-micro);
+}
+
+/*
+ * The id itself, in `--font-data`. A value somebody is being asked to read
+ * back to somebody else is the one string on this surface a proportional face
+ * genuinely damages — that token's own comment carries the argument.
+ */
+.command {
+  color: var(--ink-primary);
+  font-family: var(--font-data);
+  font-size: 0.92em;
+}
+
 .nothingArrived {
   position: absolute;
   inset: 0;

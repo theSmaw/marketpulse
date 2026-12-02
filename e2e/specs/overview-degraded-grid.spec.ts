@@ -1588,6 +1588,30 @@ const ENUMERATED_AND_NOT_PRODUCED = [
       "by running this.",
   },
   {
+    state: "`Current investigations`, in any of its states",
+    why:
+      "**The seventh region on this screen is deliberately not a seventh " +
+      "surface here** (Task 7.6.2). It was `reserved` until Task 7.6.1 and so " +
+      "was invisible to this grid by having nothing to say; it now says " +
+      "plenty, and none of it is a function of an aggregate. This file's own " +
+      "declared rule is *a content class is ONE AGGREGATE*, and this region " +
+      "reads no aggregate at all — it is a function of `GET /investigations` " +
+      "and of its own self-terminating poll — so every state it has would be " +
+      "a row holding this nine-surface key constant and moving one cell. " +
+      "That is the shape Story 6.8 met for `Market topology`, whose answer " +
+      "was a **sibling spec** rather than a third axis in a file whose own " +
+      "flakiness-under-load history is at seven sessions: " +
+      "`overview-current-investigations-degraded.spec.ts` carries seven " +
+      "states × four widths, its own declared collision class, and the " +
+      "`solid plain` treatment assertion Task 4.7.11 routed. " +
+      "`overview-investigations-live.spec.ts` carries the poll. **Note what " +
+      "that means for `aggregateOnlyIds` below**: it compares `Market " +
+      "topology` across the aggregate-only rows and says nothing about this " +
+      "region, by the same reasoning — this region is constant across every " +
+      "aggregate in this file, and the instrument for that claim is the " +
+      "sibling spec rather than a clause here.",
+  },
+  {
     state: "CI's shape with the market SHUT and no close anywhere",
     why:
       "Task 4.7.2 enumerated it and left it out, because `market-breadth.ts`' " +

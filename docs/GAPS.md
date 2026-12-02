@@ -8223,3 +8223,46 @@ rather than a story number. Epic 12's persistence is the first place an
 investigation outlives the process and therefore the first place an owner column
 would have somewhere to live, but it is the identity rather than the persistence
 that this needs.
+
+## A run started after this list settled all-terminal does not appear on `/` until the next page load
+
+**Added 2026-12-02 (Task 7.6.2), as the stated cost of Story 7.6's Gate 1
+decision rather than a defect in it.**
+
+`/`'s `Current investigations` region polls `GET /investigations` on a derived
+10-second interval **only while the answer it is holding contains a `running`
+row**, and stops the moment it does not. That is Gate 1's decision, taken for
+`use-securities.ts`' and `use-relationships.ts`' own reason: an all-terminal list
+has nothing left to wait on, so a poll over one is standing traffic per open tab
+to re-learn a set of facts that cannot move.
+
+**What it costs is one direction of freshness.** A reader with `/` open whose
+list is all-terminal — which is every reader a few seconds after any run they
+started, because Story 7.2 measured the whole pipeline at p50 32.0 ms — does not
+see a run started afterwards **on another surface or by another visitor** until
+they load the page again. The region is never wrong about what it drew; it is
+simply not told about a row that did not exist when it last asked.
+
+**AC 8's own direction is the other one and is built**: a `running` row this
+region is already drawing reaching its terminal state is reflected with no
+reload, which is what the poll exists for and what
+`overview-investigations-live.spec.ts` proves.
+
+**Why not a longer-lived poll, or a socket.** A poll that never terminates is
+the thing three separate hooks in this application argue against by name. A
+socket would couple this region to the market stream's cadence, which Gate 1
+rejected explicitly — three independent shaping passes found it would make the
+region silent out of hours and permanently silent on CI, because that cadence is
+a fact about the market and an investigation is a fact about this process.
+
+**Re-measure:** open `/`, wait for the region to settle with no `running` row,
+`POST /investigations` for an untracked-by-any-other-spec symbol from a second
+client, and watch the region for longer than the poll interval. Then reload and
+see the row.
+
+**Owner: the first producer of an investigation that is not a press on the
+surface currently on screen** — Epic 10's agent, which is ADR 0050's own
+amendment and Gate 1's recorded reversal trigger for this transport, stated as a
+condition rather than a story number. Until something starts runs a reader did
+not start, a list that is stale only about somebody else's work is a limitation
+nobody can meet.

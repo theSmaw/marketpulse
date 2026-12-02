@@ -57,6 +57,10 @@ export {
   NO_INVESTIGATIONS,
   RESERVED_CURRENT_INVESTIGATIONS,
   currentInvestigations,
+  investigationsFailureSentence,
   withHeldInvestigationRows,
 } from "./current-investigations.js";
-export type { CurrentInvestigationsView } from "./current-investigations.js";
+export type {
+  CurrentInvestigationsFailure,
+  CurrentInvestigationsView,
+} from "./current-investigations.js";
