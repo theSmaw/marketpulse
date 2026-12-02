@@ -1,6 +1,6 @@
 # Task 7.6.1 — The list reaches the browser
 
-**Status:** Not started
+**Status:** In progress — 2026-12-02
 **Story:** [7.6 The Landing Page's Last Reserved Region](STORY.md)
 **Depends on:** nothing (first task)
 
