@@ -1,7 +1,9 @@
 # Story 7.6 — The Landing Page's Last Reserved Region
 
-**Status:** Tasks complete — awaiting Gate 2 acceptance (all four tasks shipped
-2026-12-02; see "Gate 2 report" at the foot of this file)
+**Status:** Complete — 2026-12-02, accepted by the Product Owner at Gate 2.
+All four tasks shipped 2026-12-02: 7.6.1 (PR #728), 7.6.2 (PR #729), 7.6.3
+(PR #730), 7.6.4 (PR #731). `/`'s seventh and last reserved region now holds
+real content — every region on `/` holds something.
 **Epic:** [Epic 7 — Deterministic Investigation Engine](../EPIC.md)
 **Depends on:** 7.3, 7.5
 **Epic scope covered:** `/`'s `Current investigations` region.
