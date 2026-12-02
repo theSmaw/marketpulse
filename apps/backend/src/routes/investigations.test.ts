@@ -12,6 +12,7 @@
 import {
   REQUEST_ID_HEADER,
   excessMoveReference,
+  isInvestigationListResponse,
   toInvestigationId,
   toTicker,
 } from "@marketpulse/shared";
@@ -19,6 +20,7 @@ import type {
   ExcessMoveReference,
   Investigation,
   InvestigationEvent,
+  InvestigationListResponse,
 } from "@marketpulse/shared";
 import type { FastifyInstance } from "fastify";
 import { afterEach, describe, expect, it } from "vitest";
@@ -883,6 +885,158 @@ describe("GET /investigations/:id/events", () => {
       })
     ).json<Investigation>();
     expect(second.id).not.toBe(first.id);
+  });
+});
+
+describe("GET /investigations", () => {
+  /** One stored investigation, seeded straight into the store — this route is
+   * a read, so driving it through `POST` as well would make every assertion
+   * about the pipeline's own timing rather than about the selection. */
+  const stored = (
+    id: string,
+    status: Investigation["status"],
+    createdAt: string,
+    symbol = "NVDA",
+  ): Investigation => ({
+    id: toInvestigationId(id),
+    title: `Investigate ${symbol}`,
+    createdAt: new Date(createdAt),
+    mode: "live",
+    status,
+    subjectSymbols: [toTicker(symbol)],
+    currentTime: new Date(createdAt),
+    steps: [],
+  });
+
+  it("answers an empty envelope for a store nobody has pressed Investigate in", async () => {
+    // **CI's and every fresh process's permanent state**, and a correct answer
+    // rather than a 404: the region draws its held rows and says so.
+    const { instance } = serverWith();
+
+    const response = await instance.inject({
+      method: "GET",
+      url: "/investigations",
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toStrictEqual({ investigations: [], total: 0 });
+  });
+
+  it("answers one investigation as four fields, with no steps on the wire", async () => {
+    const { instance, store } = serverWith();
+    store.create(stored("inv-1", "running", "2026-11-16T13:00:00.000Z"));
+
+    const body = (
+      await instance.inject({ method: "GET", url: "/investigations" })
+    ).json<InvestigationListResponse>();
+
+    expect(body.total).toBe(1);
+    expect(body.investigations).toStrictEqual([
+      {
+        id: "inv-1",
+        subjectSymbols: ["NVDA"],
+        status: "running",
+        createdAt: "2026-11-16T13:00:00.000Z",
+      },
+    ]);
+  });
+
+  it("is readable by the shared predicate the browser uses", async () => {
+    // A pass-through proves fidelity and never correctness, so the thing worth
+    // asserting here is that the one reader on the other side accepts this
+    // body — the contract, not the bytes.
+    const { instance, store } = serverWith();
+    store.create(stored("inv-1", "completed", "2026-11-16T13:00:00.000Z"));
+
+    const response = await instance.inject({
+      method: "GET",
+      url: "/investigations",
+    });
+
+    expect(isInvestigationListResponse(response.json())).toBe(true);
+  });
+
+  it("caps at five rows and states the population they were drawn from", async () => {
+    const { instance, store } = serverWith();
+    for (let at = 0; at < 9; at += 1) {
+      store.create(
+        stored(
+          `inv-${String(at)}`,
+          "completed",
+          `2026-11-16T0${String(at)}:00:00.000Z`,
+        ),
+      );
+    }
+
+    const body = (
+      await instance.inject({ method: "GET", url: "/investigations" })
+    ).json<InvestigationListResponse>();
+
+    expect(body.investigations).toHaveLength(5);
+    expect(body.total).toBe(9);
+    // The five NEWEST, not the five the store happened to hand over first.
+    expect(body.investigations.map((row) => row.id)).toStrictEqual([
+      "inv-8",
+      "inv-7",
+      "inv-6",
+      "inv-5",
+      "inv-4",
+    ]);
+  });
+
+  it("puts a running investigation above a newer terminal one", async () => {
+    const { instance, store } = serverWith();
+    store.create(stored("done", "completed", "2026-11-16T14:00:00.000Z"));
+    store.create(stored("live", "running", "2026-11-16T09:00:00.000Z"));
+
+    const body = (
+      await instance.inject({ method: "GET", url: "/investigations" })
+    ).json<InvestigationListResponse>();
+
+    expect(body.investigations.map((row) => row.id)).toStrictEqual([
+      "live",
+      "done",
+    ]);
+  });
+
+  it("keeps two investigations of ONE security as two rows", async () => {
+    // Story 7.6's Gate 1: the common Story-7.5 case is a cancelled run
+    // immediately followed by a retry. They are different entities and are
+    // never deduplicated by ticker.
+    const { instance, store } = serverWith();
+    store.create(stored("first", "cancelled", "2026-11-16T13:00:00.000Z"));
+    store.create(stored("retry", "running", "2026-11-16T13:00:01.000Z"));
+
+    const body = (
+      await instance.inject({ method: "GET", url: "/investigations" })
+    ).json<InvestigationListResponse>();
+
+    expect(body.investigations.map((row) => row.id)).toStrictEqual([
+      "retry",
+      "first",
+    ]);
+    expect(
+      body.investigations.map((row) => row.subjectSymbols[0]),
+    ).toStrictEqual(["NVDA", "NVDA"]);
+  });
+
+  it("sees an investigation a POST created, through the one store", async () => {
+    // The end-to-end half: the region's rows are the same state the security
+    // page's own press writes, rather than a second copy of it.
+    const { instance } = serverWith();
+    await instance.inject({
+      method: "POST",
+      url: "/investigations",
+      payload: { symbol: "NVDA" },
+    });
+    await settle();
+
+    const body = (
+      await instance.inject({ method: "GET", url: "/investigations" })
+    ).json<InvestigationListResponse>();
+
+    expect(body.total).toBe(1);
+    expect(body.investigations[0]?.subjectSymbols).toStrictEqual(["NVDA"]);
   });
 });
 

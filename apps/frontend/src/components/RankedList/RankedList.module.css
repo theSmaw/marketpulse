@@ -245,6 +245,57 @@
 }
 
 /*
+ * --- The investigation row: FOUR tracks, and the last one holds a WORD ---
+ *
+ * Task 7.6.1, `/`'s `Current investigations` region. **The fourth use of this
+ * component and the first one in a FULL-WIDTH region**: `investigations` spans
+ * all three columns of grid row 3 at every width (`MarketOverview.module.css`'
+ * own `grid-template-areas`), so the row's content box is **1358 / 1163-ish /
+ * 686 / 308 px** at 1440 / 1024 / 768 / 390 — measured with `pnpm probe /`,
+ * and the **widest** row this component draws rather than the narrowest.
+ *
+ * That inverts `.unusual`'s own binding case, and the binding width here is
+ * **390**, where the region is one column and the row is 308 px. The track
+ * list below is therefore sized against the narrow end and has slack to spare
+ * at the other three — which the name track absorbs: it resolves to **1163 px
+ * at 1440** and **129 at 390**.
+ *
+ * ## Why this is a fourth track list and not `.unusual`
+ *
+ * `.unusual`'s last track is **44 px**, sized to three glyphs of the data face
+ * for a score. This one holds a status **word** in the sans face —
+ * `Completed`, `Cancelled`, `Running`, `Failed` — with a 12 px silhouette slot
+ * and a gap before it. Handed `.unusual`'s list, every word would be clipped to
+ * about five characters in a cell that cannot ellipsise honestly: `Cancelled`
+ * and `Completed` share their first three letters, so a truncated status is a
+ * status a reader cannot tell from its opposite. `RankedListBar.figure` is what
+ * makes the anatomy a decision rather than a consequence, and `"status"` is its
+ * third member.
+ *
+ * ## THE ARITHMETIC
+ *
+ * The widest word a reader can meet today is `Completed`/`Cancelled` at nine
+ * glyphs; `Awaiting input` is longer and has **no producer anywhere in this
+ * epic** (Story 7.1's stated boundary), so it is not what the track is sized
+ * to — it ellipsises if it ever arrives, which is the honest trade for not
+ * spending 30 px of a 308 px row on a state nothing can reach.
+ *
+ * At `--font-size-micro` in the sans face nine glyphs measure ~56 px; plus the
+ * 12 px glyph slot and the `--space-4` between them that is `72 → 76 stated`.
+ * At 1440 that leaves the name **1163 px** (`15 + 68 + 76 + 3 × 12 = 195`
+ * against 1358) and at 390 **129** (`15 + 64 + 76 + 3 × 8 = 179` against 308)
+ * — both read off `pnpm probe /` rather than inferred from this arithmetic.
+ *
+ * The hierarchy that makes the narrow end survivable is `.unusual`'s,
+ * unchanged and restated because it is the thing a reader of this track list
+ * needs: **the ticker is the identifier and never ellipsises, the name is the
+ * confirmation and does.**
+ */
+.investigations {
+  grid-template-columns: 2ch 68px minmax(0, 1fr) 76px;
+}
+
+/*
  * **The name takes the slack and ellipsises rather than painting over
  * anything** — all four declarations, because three of them do nothing without
  * the fourth: a grid item's content floor is `auto`, so `min-width: 0` is what
@@ -259,7 +310,8 @@
  * keep in step for the one that does nothing without the other three.
  */
 .movers .label,
-.unusual .label {
+.unusual .label,
+.investigations .label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -367,6 +419,85 @@
  */
 .spoken {
   composes: visuallyHidden from "../../styles/a11y.module.css";
+}
+
+/*
+ * --- The status: the investigation row's last track, 76 px ---
+ *
+ * Task 7.6.1. **Its own class rather than `.figure` or `.ordinal`**, and both
+ * halves of that are measured traps rather than taste. `.figure`'s size steps
+ * to `--font-size-micro` at 390 in a rule **unscoped to either layout**, so a
+ * word drawn there would change size with nobody deciding it — `.ordinal`'s own
+ * recorded reason for existing. And `.ordinal` is right-aligned, tabular and in
+ * the data face, which is the treatment for a figure: a status is a word, and a
+ * word set in a column of right-aligned numerals reads as one.
+ *
+ * **Left-aligned**, deliberately, which is the one place this row departs from
+ * every other last track in the component — `.quiet .figure`'s own argument,
+ * unchanged: *words are not figures, and aligning them with a column of
+ * right-set numbers is what made them look like one.*
+ *
+ * **It never tints.** A `failed` row in red would put a lifecycle state into
+ * the price and anomaly ramps' vocabulary on one screen, and `/` deliberately
+ * has no amber on it. The silhouette beside the word is the second channel, and
+ * it survives `grayscale(1)` on shape alone.
+ *
+ * `--marker-color` is set here because `Marker` reads it from whatever carries
+ * the state class above it and takes no colour prop — the cost its own header
+ * states is that a consumer which forgets renders an invisible marker, and the
+ * workshop is the check.
+ */
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  --marker-color: var(--ink-secondary);
+  color: var(--ink-secondary);
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-dense);
+  white-space: nowrap;
+}
+
+/*
+ * The silhouette's own box — `flex: none` so it cannot be squeezed out by a
+ * word that does not fit, and **both axes stated**, so the status word's left
+ * edge is in the same place on every row whichever shape is drawn beside it.
+ * `.markSlot`'s idiom one cell over, and its measured reason: a reservation
+ * that exists in a drawing and not in a stylesheet looks identical to one that
+ * works.
+ *
+ * **12 × 18 rather than `.markSlot`'s 8 × 8, and that is a measurement rather
+ * than a round number.** The five silhouettes are not one size: `Marker` draws
+ * an 8 px disc and `Icon` draws at **`1em`**, which in this cell's inherited
+ * `--font-size-micro` is 11 px. An 8 px box therefore **clipped** the check and
+ * the alert — `pnpm probe /` reported `scrolls 8/10 (+2)` on every row at every
+ * one of the four widths, and nothing below it can see that: jsdom computes no
+ * layout, and a 2 px overflow of a glyph is invisible in a screenshot taken at
+ * 1×. So the width is the next step up (`--space-12`, 12 px, ≥ the 11 px icon)
+ * and the height is the row's own line box, which centres both shapes on the
+ * word's optical centre without either reaching the edge.
+ */
+.statusGlyph {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-12);
+  height: var(--line-height-dense);
+}
+
+/*
+ * The word. **It ellipsises rather than overflowing**, all four declarations
+ * for `.movers .label`'s reason — three of them do nothing without the fourth —
+ * and it only ever reaches for them in the one state this track is not sized
+ * to, `Awaiting input`, which nothing in this epic produces.
+ */
+.statusWord {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /*
@@ -1104,6 +1235,39 @@
    */
   .unusual {
     grid-template-columns: 2ch 64px minmax(0, 1fr) 44px;
+    column-gap: var(--space-8);
+  }
+
+  /*
+   * **The investigation row at 390: the ticker narrows, the gaps step, the
+   * status does not move** — restated rather than inherited (rule 2), Task
+   * 7.6.1.
+   *
+   * The ticker takes Task 4.5.8's measured 64 for its measured reason: at 44
+   * the symbol's box is 32 px, the gap steps to 4 just below, and `GOOGL` needs
+   * 50.73 px in the cold-load face — so every five-glyph ticker overflowed into
+   * a 4 px gap and **touched the company name**.
+   *
+   * The status keeps its wide-width 76: it holds a word rather than a figure,
+   * so narrowing it buys the name pixels by clipping a `Cancelled` into
+   * something a reader cannot tell from `Completed`. Nor does the cell step its
+   * size — it is already `--font-size-micro`, which is where `.figure` steps
+   * **to** at this width.
+   *
+   * **Four tracks here too, restated and not inherited** (rule 2) — and the
+   * restatement is the thing that cannot be skipped: the `<li>` is a `subgrid`
+   * and cannot grow columns beyond the range it adopts, so a fifth child
+   * against four tracks is placed in an implicit **row** of the `<li>`, 33 px
+   * instead of 26 on every row. `.bar`, `.price` and a band chip have each paid
+   * for that lesson once.
+   *
+   * Arithmetic, against the **308 px** the grid resolves to at 390:
+   * `15 + 64 + 76 + 3 × 8 = 179`, so the name gets **129 px** — measured, and
+   * the binding case for the whole track list, because this region is
+   * full-width and gets 1163 px of name at 1440.
+   */
+  .investigations {
+    grid-template-columns: 2ch 64px minmax(0, 1fr) 76px;
     column-gap: var(--space-8);
   }
 

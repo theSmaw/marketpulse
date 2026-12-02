@@ -1,4 +1,7 @@
-// `POST /investigations` and `GET /investigations/:id/events` — the first
+// `POST /investigations`, `POST /investigations/:id/cancel`,
+// `GET /investigations` (Task 7.6.1 — the plain read `/`'s `Current
+// investigations` region draws, the only route here with no path parameter,
+// no body and no stream) and `GET /investigations/:id/events` — the first
 // Server-Sent Events route this product has ever had, and the first route
 // in this application that `reply.hijack()`s at all (Task 7.1.3).
 //
@@ -38,13 +41,16 @@
 import { randomUUID } from "node:crypto";
 
 import {
+  CURRENT_INVESTIGATION_ROWS,
   REQUEST_ID_HEADER,
   apiError,
   isTerminalEventType,
   isTicker,
+  selectCurrentInvestigations,
   toInvestigationId,
   toWireInvestigation,
   toWireInvestigationEvent,
+  toWireInvestigationSummary,
 } from "@marketpulse/shared";
 
 import { apiErrorSchema } from "../errors.js";
@@ -56,7 +62,11 @@ import type {
   AgentProvider,
   RunInvestigationContext,
 } from "../scripted-agent-provider.js";
-import type { Investigation } from "@marketpulse/shared";
+import type {
+  Investigation,
+  InvestigationListResponse,
+  WireInvestigationSummary,
+} from "@marketpulse/shared";
 import type { FastifyPluginCallback } from "fastify";
 import type { ServerResponse } from "node:http";
 
@@ -108,6 +118,63 @@ const investigationResponseSchema: JsonSchemaProperty = {
   // why `findings`/`evidence`/`workspaceState`/`messages` are not among
   // them at all, rather than present-and-empty).
   required: Object.keys(investigationResponseProperties),
+};
+
+/**
+ * **`GET /investigations`' own row — four fields and no `steps`** (Task
+ * 7.6.1).
+ *
+ * This one DOES carry the `satisfies Record<keyof T, JsonSchemaProperty>`
+ * guard that `investigationStepItemSchema` above cannot, because
+ * {@link WireInvestigationSummary} is a flat object rather than a
+ * five-member discriminated union: a field added to that type and not here is
+ * `TS1360` naming itself, and `fast-json-stringify` strips anything not named.
+ */
+const investigationSummaryProperties = {
+  id: { type: "string" },
+  // **Exactly one**, pinned at the wire rather than only in the type: the
+  // browser's own predicate refuses any body whose row carries a different
+  // count, so a schema with no bound would let this route emit something its
+  // one reader is built to reject.
+  subjectSymbols: {
+    type: "array",
+    items: { type: "string" },
+    minItems: 1,
+    maxItems: 1,
+  },
+  status: {
+    type: "string",
+    enum: ["running", "awaiting_user", "completed", "failed", "cancelled"],
+  },
+  createdAt: { type: "string" },
+} satisfies Record<keyof WireInvestigationSummary, JsonSchemaProperty>;
+
+const investigationSummarySchema: JsonSchemaProperty = {
+  type: "object",
+  properties: investigationSummaryProperties,
+  // Total: every field of the summary is always present.
+  required: Object.keys(investigationSummaryProperties),
+};
+
+/**
+ * **The envelope, never a bare array** — {@link InvestigationListResponse}'s
+ * own reason, restated where the schema is: a bare array cannot grow a sibling
+ * field, and this body already needs one.
+ */
+const investigationListProperties = {
+  investigations: { type: "array", items: investigationSummarySchema },
+  total: { type: "number" },
+} satisfies Record<keyof InvestigationListResponse, JsonSchemaProperty>;
+
+const listInvestigationsSchema = {
+  response: {
+    200: {
+      type: "object",
+      properties: investigationListProperties,
+      required: Object.keys(investigationListProperties),
+    },
+    500: apiErrorSchema,
+  },
 };
 
 const postInvestigationSchema = {
@@ -270,6 +337,65 @@ export function createInvestigationRoutes(
   const openStreams = new Set<ServerResponse>();
 
   const plugin: FastifyPluginCallback = (app, _options, done) => {
+    /**
+     * **`GET /investigations` — what `/`'s `Current investigations` region
+     * draws** (Task 7.6.1).
+     *
+     * ## It reads the store's existing list and filters nothing of its own
+     *
+     * `InvestigationStore.list()` is unchanged, deliberately: it already has a
+     * caller (`POST /investigations`' second-press idempotency scan) and
+     * pushing a filter into it would make one read answer two questions. The
+     * selection is `selectCurrentInvestigations`, in `packages/shared`, for the
+     * reason Story 4.5 ranks server-side — a browser receives an order it did
+     * not compute, so the rule has one home and the browser checks it rather
+     * than re-deriving it: `isInvestigationListResponse` runs
+     * `isCurrentInvestigationOrder` over the rows this handler sends and
+     * refuses the whole body if they are not in it.
+     *
+     * ## The clock is read HERE and passed in
+     *
+     * `packages/shared/src` may not read one at all, and this is the one place
+     * in this path entitled to: a route is where *now* is decided, exactly as
+     * `POST /investigations` decides its own `asOf` two handlers down. Epic 13's
+     * replay has a parameter to reach for rather than a clock to intercept.
+     *
+     * ## There is no query string, no path parameter and no vendor call
+     *
+     * So the declared responses are a 200 and a 500 — no 400 to answer and no
+     * 404 to answer it with, because a list of nothing is `{ investigations:
+     * [], total: 0 }`, which is a correct answer and the permanent state of
+     * every process nobody has pressed `Investigate` in.
+     *
+     * **Not scoped to a visitor**, which is a limitation rather than a
+     * decision this route can make differently: there is no authentication
+     * anywhere in this product (V1 scope excludes it), so this is every
+     * investigation the process holds, from any visitor. `docs/GAPS.md` carries
+     * it as a named, accepted limitation.
+     */
+    app.get(
+      "/investigations",
+      { schema: listInvestigationsSchema },
+      async (_request, reply) => {
+        const selected = selectCurrentInvestigations(store.list(), {
+          asOf: new Date(),
+          limit: CURRENT_INVESTIGATION_ROWS,
+        });
+
+        // Sent as the wire records the serialiser produced rather than as a
+        // typed `InvestigationListResponse`, which is this file's existing
+        // idiom (`toWireInvestigation` two handlers down): the field names are
+        // guarded by the schema's own `satisfies Record<keyof …>` and the
+        // values by `WireFields`, and an annotation here would need a cast to
+        // bridge `Readonly<Record<string, JsonValue>>` back to the row type —
+        // a cast being the one thing that idiom exists to avoid.
+        return reply.code(200).send({
+          investigations: selected.rows.map(toWireInvestigationSummary),
+          total: selected.total,
+        });
+      },
+    );
+
     app.post<{ Body: unknown }>(
       "/investigations",
       { schema: postInvestigationSchema },
@@ -304,14 +430,17 @@ export function createInvestigationRoutes(
         // one, and the reader's second press would appear to do nothing at
         // all. The predicate is the store's own flag rather than a second
         // field on `Investigation`, for the reason that interface states.
-        const existing = store
-          .list()
-          .find(
-            (investigation) =>
-              investigation.status === "running" &&
-              !store.isCancelRequested(investigation.id) &&
-              investigation.subjectSymbols.includes(symbol),
-          );
+        const existing = store.list().find(
+          (investigation) =>
+            investigation.status === "running" &&
+            !store.isCancelRequested(investigation.id) &&
+            // **`[0]` rather than `.includes(symbol)`** since Task 7.6.1:
+            // `subjectSymbols` is a one-element tuple, so a membership test
+            // is a search of a set with one member — and the index reads as
+            // the question actually being asked, *is this run's subject this
+            // symbol*.
+            investigation.subjectSymbols[0] === symbol,
+        );
         if (existing !== undefined) {
           return reply.code(201).send(toWireInvestigation(existing));
         }

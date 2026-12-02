@@ -756,13 +756,31 @@ export {
   TOOL_REFUSALS,
   TOOL_REFUSALS_COVER_THE_EXCESS_ONES,
   TOOL_REFUSALS_COVER_THE_PERCENTILE_ONES,
+  isInvestigationListResponse,
   isTerminalEventType,
   toInvestigationId,
   toStepId,
   toWireInvestigation,
   toWireInvestigationEvent,
+  toWireInvestigationSummary,
   toWireStep,
 } from "./investigation.js";
+// `/`'s `Current investigations` region (Task 7.6.1) — the selection rule, its
+// row count and its order check, on `sector-ranking.ts`' own precedent. It
+// reads a clock nowhere: the as-of instant is an argument.
+export {
+  CURRENT_INVESTIGATION_ROWS,
+  IN_FLIGHT_INVESTIGATION_STATUSES,
+  IN_FLIGHT_STATUSES_ARE_INVESTIGATION_STATUSES,
+  isCurrentInvestigationOrder,
+  isInFlightInvestigation,
+  selectCurrentInvestigations,
+} from "./current-investigations.js";
+export type {
+  CurrentInvestigations,
+  CurrentInvestigationsOptions,
+  RankableInvestigation,
+} from "./current-investigations.js";
 // Epic 7's findings and their evidence (Task 7.3.1) — `PRODUCT_SPEC.md`
 // §15/§16 and invariant 5's own domain model rather than prose. The brand is
 // NOT exported and there is no constructor beyond the two mint sites:
@@ -833,6 +851,8 @@ export type {
   InvestigationEvent,
   InvestigationEventType,
   InvestigationId,
+  InvestigationListResponse,
+  InvestigationSummary,
   InvestigationMode,
   InvestigationStatus,
   QueuedStep,
@@ -845,5 +865,6 @@ export type {
   ToolName,
   ToolOutcome,
   ToolRefusal,
+  WireInvestigationSummary,
   WireToolOutcome,
 } from "./investigation.js";

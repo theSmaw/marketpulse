@@ -1,0 +1,19 @@
+/*
+ * Workshop furniture for `LifecycleGlyph`'s stories, and it exists for the
+ * reason `Marker.stories.module.css` does: two of the five states draw a
+ * `Marker`, which reads `--marker-color` from whatever carries the state class
+ * above it — so a story that set no colour would render those two invisible,
+ * demonstrating the component's own stated failure mode by accident rather than
+ * showing the language.
+ *
+ * `Icon` draws in `currentColor`, so the same declaration has to cover both: a
+ * `color` beside the custom property, so the check and the alert are the same
+ * ink as the ring and the dashes and only the silhouette varies.
+ *
+ * Imported only by a story file, so none of it reaches the application bundle.
+ */
+
+.ink {
+  --marker-color: var(--ink-primary);
+  color: var(--ink-primary);
+}

@@ -46,3 +46,17 @@ export type {
 // draws them lives outside it while the hook that speaks the same sentence
 // lives inside. One home, two renderings; see `run-outcome.ts`'s own header.
 export { describeRunOutcome, stepNeverRan } from "./run-outcome.js";
+
+// **`/`'s `Current investigations` region's read side** (Task 7.6.1) — the rows
+// the region draws, the padding that keeps it one height and the two sentences
+// it can say. The same split every region on that screen uses: the pure half is
+// part of this module's API and the component that draws it lives under
+// `src/components/`. Nothing here orders or caps —
+// `selectCurrentInvestigations` does both, server-side.
+export {
+  NO_INVESTIGATIONS,
+  RESERVED_CURRENT_INVESTIGATIONS,
+  currentInvestigations,
+  withHeldInvestigationRows,
+} from "./current-investigations.js";
+export type { CurrentInvestigationsView } from "./current-investigations.js";

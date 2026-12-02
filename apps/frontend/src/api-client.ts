@@ -5,9 +5,11 @@ import {
   isApiError,
   isBarSeriesResponse,
   isHealthResponse,
+  isInvestigationListResponse,
   isMarketDataResponse,
   isRelationshipsResponse,
   isSecuritiesResponse,
+  type InvestigationListResponse,
   type MarketDataResponse,
   type RelationshipsResponse,
   REQUEST_ID_HEADER,
@@ -428,6 +430,36 @@ export function getRelationships(
     isRelationshipsResponse,
     options,
   );
+}
+
+/**
+ * `GET /investigations` — the investigations this backend process holds, as
+ * `/`'s `Current investigations` region draws them (Task 7.6.1).
+ *
+ * The **sixth** request shape, and a sixth call to `apiRequest` for the reason
+ * {@link getSecurities} writes out: the base URL, the five-second deadline,
+ * composing the caller's abort signal with it, reading the correlation id off a
+ * response the browser only lets us see because `exposedHeaders` names it, and
+ * the seven outcomes are each invisible at a call site.
+ *
+ * The predicate is `isInvestigationListResponse`, imported from
+ * `packages/shared` beside the shape it checks — and **one answer here looks
+ * like a failure and is not**: `{ "investigations": [], "total": 0 }` is *this
+ * process holds none*, which is the permanent state of every process nobody
+ * has pressed `Investigate` in, CI included. It is a 200 and it is accepted;
+ * the region draws its held rows and a sentence.
+ *
+ * ## No parameter, and the route's own as-of instant is deliberately not passed
+ *
+ * `getRelationships`' own rule, unchanged: a browser knows a timezone and the
+ * server knows the market date, so *the newest answer there is* is the only
+ * question this screen has. The parameter arrives at a call site when a replay
+ * has a clock to hand it.
+ */
+export function getInvestigations(
+  options?: ApiRequestOptions,
+): Promise<ApiResult<InvestigationListResponse>> {
+  return apiRequest("/investigations", isInvestigationListResponse, options);
 }
 
 /**

@@ -41,7 +41,19 @@ import type { WorkspaceCommandProducer } from "./workspace-command-pipeline.js";
 export interface RunInvestigationContext {
   readonly id: InvestigationId;
   readonly title: string;
-  readonly subjectSymbols: readonly Ticker[];
+  /**
+   * **Exactly one, because the `Investigation` this becomes carries exactly
+   * one** — narrowed with {@link Investigation.subjectSymbols} on 2026-12-02
+   * (Task 7.6.1), which is where the decision and its reversal trigger are
+   * argued.
+   *
+   * It is narrowed here rather than widened at the construction below so that
+   * the one producer (`POST /investigations`, which already mints `[symbol]`)
+   * is where the arity is decided. What a **tool** takes is unchanged and
+   * deliberately wider — `AnalyticalTool.run` accepts `readonly Ticker[]`,
+   * because a pair tool is a real shape and a tuple is assignable to it.
+   */
+  readonly subjectSymbols: readonly [Ticker];
   readonly mode: InvestigationMode;
   /** Invariant 4's own hook — threaded to every tool call this run makes,
    * never read from a clock inside this module. */

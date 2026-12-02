@@ -1,6 +1,10 @@
 # Task 7.6.1 — The list reaches the browser
 
-**Status:** In progress — 2026-12-02
+**Status:** Complete — 2026-12-02 — an independent review of the finished
+implementation found a CI-red regression and three documentation/correctness
+defects before anything was committed; all four were fixed in the same change,
+plus two cheap items bundled with them and one high-rate e2e race found by
+running the touched specs.
 **Story:** [7.6 The Landing Page's Last Reserved Region](STORY.md)
 **Depends on:** nothing (first task)
 
@@ -108,3 +112,167 @@ yet.`, at the same height as the five-row state (`pnpm probe`).
    every existing reader; `pnpm verify` green.
 6. The row's accessible name is the bare ticker (`NVDA, link`) — the
    status word sits in a sibling cell, never inside the link.
+
+## What was done — 2026-12-02
+
+`/`'s last `reserved` region draws. The whole path from the store to the
+screen exists: `Investigation.subjectSymbols` narrowed to `readonly [Ticker]`,
+a narrow summary wire type and its envelope, the selection rule as a pure
+function in `packages/shared`, `GET /investigations`, a fetching hook, a fourth
+`RankedList` track, and the region's own first paint. `LifecycleGlyph` was
+**extracted** from `InvestigationChecklist`'s own `StepGlyph` rather than
+copied, on `DirectionGlyph`'s precedent.
+
+**Diff**: 21 modified files and 8 new paths, `1610 insertions(+), 127
+deletions(-)` over the tracked files (`git diff --stat`), the new
+`CurrentInvestigations/`, `LifecycleGlyph/`, `current-investigations.ts` ×2,
+`use-investigations-list.ts` and their tests besides.
+
+**Measured on the running pair, not argued** — `pnpm probe / --within "Current
+investigations"`, with five real investigations in the dev backend's store: the
+region's `body` is **210 px at all four widths** (1440×900, 1024×900, 768×800,
+390×780) over a 47 px `header`, with the row grid resolving `15 64 129 76` at
+390 and five `.row`s at `27 27 27 27 26`. Every row carries a
+`ticker.tickerLink`, so all five are real rather than held pads. The zero-row
+height was **not** probed — no empty-store pair was built for it; the padding is
+held by `withHeldInvestigationRows`' own unit tests and by
+`overview-nothing-to-open.spec.ts`, which serves `{ investigations: [], total: 0
+}`.
+
+### What the review found, and what was changed for it
+
+**1. A CI-red regression, which is why this fix-up ran at all.**
+`e2e/specs/overview-market-topology-degraded.spec.ts`' test _"a degraded
+topology and a deferred region are two different pictures"_ used `Current
+investigations` drawing `dashed hatched` plus the text `"Epic 7"` as its own
+**positive control**, and filling this region left **zero** `reserved` regions
+anywhere on `/`. The decision `TASK-02`'s own _regression casualties_ bullet
+reserves was pulled forward and taken in the first of the two forms it names:
+the `reserved`-state assertion is retired, the surviving assertions are the
+degraded region's own treatment in absolute terms (`solid plain`, four buttons,
+a named `Try again`, no `Epic \d`), `docs/GAPS.md` carries the retired half
+owned by the condition **the next region deferred on this screen**, and
+`TASK-02` carries a dated amendment saying this casualty was closed here so its
+own remaining work is the `scripts/breaks.mjs` repoint and the
+`overview-degraded-grid.spec.ts` sibling spec. The spec's own
+`ENUMERATED_AND_NOT_PRODUCED` prose, which asserted the same now-false claim in
+its printed report, was corrected in the same change.
+
+**2. A documented mechanism that did not exist.** `GET /investigations`'
+docblock said _"`docs/GAPS.md` carries it as a named, accepted limitation"_ about
+the route not being scoped to a visitor, and no such entry existed —
+`CLAUDE.md`'s own _a claim about a mechanism reads identically whether the
+mechanism is there or not_. The entry was written: every visitor sees every
+investigation the process holds, including the region's own denominator counting
+other visitors' runs, accepted because V1 has no authentication to scope a read
+to, owned by _the first story that gives this product a real identity_.
+
+**3. `isCurrentInvestigationOrder` was dead, and three comments said otherwise.**
+It had no production consumer, and its own docblock claimed it _"can be checked
+against the wire row a browser holds"_, which was false: `RankableInvestigation.
+createdAt` is a `Date` and `WireInvestigationSummary.createdAt` is a `string`.
+It is now wired into `isInvestigationListResponse` on `readMovers`' own
+precedent — every validated row is converted to a `RankableInvestigation` and a
+`false` **refuses the whole body**, matching that predicate's existing
+malformed-row rule. An unparseable instant refuses too, since an order cannot be
+vouched for over a `NaN`. Three new tests: a misordered body refuses and its
+reverse is accepted, a terminal row above a running one refuses (the order's
+first clause), and `"not an instant"` refuses. The three stale comments
+(`routes/investigations.ts`, `apps/frontend/src/investigations/current-
+investigations.ts`, and the function's own docblock) now describe the real
+wiring.
+
+**4. `StepGlyph`'s totality guarantee had been silently weakened.** The rewritten
+function delegated straight to `LifecycleGlyph({ state: status })`, relying on
+`ChecklistStepStatus` being assignable to `LifecycleState` — and `LifecycleState`
+is a **strict superset** (it carries `cancelled`), so a new `ChecklistStepStatus`
+spelled like a lifecycle state would have compiled clean and drawn that state's
+silhouette with no decision taken: exactly the defect the deleted
+`switch`/`never` existed to catch. Restored as an explicit `STEP_GLYPH_STATE`
+map `satisfies Record<ChecklistStepStatus, LifecycleState>` at the call site;
+the rendering stays delegated, only the mapping's totality came back. The
+docblock now describes the map rather than the delegation alone.
+
+**5. (bundled) The schema did not pin the tuple.**
+`investigationSummaryProperties.subjectSymbols` was an unbounded
+`{ type: "array", items: { type: "string" } }` while the frontend predicate
+refuses any row whose `subjectSymbols.length !== 1`. `minItems: 1, maxItems: 1`
+added, which required widening `JsonSchemaProperty` — taken as that type's own
+documented kind of decision, with its trigger named and with the honest
+statement that `fast-json-stringify` serialises rather than validates, so this is
+the declared contract and not enforcement.
+
+**6. (bundled) A stale duplicate comment.** `RankedList.tsx` carried _"What the
+key handler reads this row's identity off"_ verbatim twice — above `data-ticker`,
+where it is now false, and above `data-row-key`, where it is true. The first now
+says what that attribute is actually for (which security the row opens, read by
+specs addressing a row by its subject).
+
+**7. Found by running the touched specs, not by the review.**
+`overview-nothing-to-open.spec.ts`' _"the UN-PINNABLE hold state…"_ failed **2 of
+3** whole-file runs at one worker, and `1 of 1` in the first full-file run of the
+session, while passing **6/6** in isolation. Its `expect(await tickersIn(ranked))
+.toEqual([…])` is the one non-retrying read in that file with no retrying barrier
+in front of it, and it sits on the region's **first** frame rather than a
+re-render — the failure snapshot shows all nine rows present, so the page was
+right and the read was early. Changed to `await expect.poll(() =>
+tickersIn(ranked))`, the file's own idiom four specs over. **4 of 4** whole-file
+runs at one worker green afterwards.
+
+### Gates
+
+`pnpm verify` **green, exit 0**:
+
+```
+103 invariants hold.
+packages/shared test:  Test Files  39 passed (39)
+packages/shared test:       Tests  822 passed (822)
+apps/backend test:  Test Files  85 passed (85)
+apps/backend test:       Tests  1594 passed (1594)
+apps/frontend test:  Test Files  116 passed (116)
+apps/frontend test:       Tests  2249 passed (2249)
+apps/backend test:process:  Test Files  3 passed (3)
+apps/backend test:process:       Tests  63 passed (63)
+```
+
+No `Unhandled Errors` block in any package's run.
+
+The touched browser specs, against a pair started with `pnpm dev`:
+
+```
+pnpm e2e overview-market-topology-degraded.spec.ts
+  12 passed (44.1s)
+
+pnpm e2e overview-market-topology-degraded.spec.ts -g "two different pictures"
+  ✓ 1 … at 1440 (679ms)   ✓ 2 … at 1024 (592ms)
+  ✓ 3 … at 768  (576ms)   ✓ 4 … at 390  (576ms)
+  4 passed (2.9s)
+
+pnpm e2e security-investigate.spec.ts overview-investigation-highlight.spec.ts \
+        overview-nothing-to-open.spec.ts overview-ranked-keyboard.spec.ts \
+        overview-market-topology-degraded.spec.ts
+  39 passed (53.3s)
+```
+
+`pnpm test:database` was **not** run: nothing in this change touches the data
+layer — the only backend files are a route, its schema type and its tests, all
+over an in-process `InvestigationStore`.
+
+## For a stakeholder — a status report, 2026-12-02
+
+`/`'s last placeholder is gone. The landing page's `Current investigations`
+region now lists the investigations this backend holds — up to five, running
+ones first, each a link straight to that security's page with a status word and a
+glyph beside it — where it had said `EPIC 7` since the screen was built. Live
+updating is the next task; this one ends at a correct list on load.
+
+Seven things were found and fixed before any of it was committed, and the first
+was going to turn CI red: filling this region took away the one hatched
+placeholder another browser test was using to prove that _a region that broke_
+and _a region nobody has built yet_ do not look the same. That comparison can no
+longer be made from any real screen, because there is nothing left on `/` that
+has not been built — recorded as such, with the condition under which it becomes
+answerable again rather than quietly dropped. Two of the others were claims the
+code made about itself that were not true (a documented limitation nobody had
+written down; a check described as wired in that nothing called), and one was a
+safety net that had been silently removed while looking intact.

@@ -349,9 +349,12 @@ const ENUMERATED_AND_NOT_PRODUCED = [
       "`Panel`'s reserved state is a hatched `repeating-linear-gradient` and " +
       "a dashed border, and this region draws `solid plain` in every state it " +
       "has, including the three failure states where it owns the whole box. " +
-      "The nearest reachable pair is asserted in its own test below, against " +
-      "`Current investigations`, which is the one badged hatch left on this " +
-      "screen.",
+      "**Amended 2026-12-02 (Task 7.6.1): there is no pair to assert any " +
+      "more.** `Current investigations` was the last badged hatch on this " +
+      "screen and it is now filled, so ZERO regions on `/` draw `reserved` " +
+      "and the comparison has no second half. The test below asserts this " +
+      "region's own treatment in absolute terms instead; `docs/GAPS.md` " +
+      "carries the retired half, owned by the next region deferred here.",
   },
   {
     state: "a region whose content THREW",
@@ -905,11 +908,22 @@ for (const width of WIDTHS) {
     /**
      * **The nearest reachable pair for *the region nobody has built***, which
      * is AC 5's one unproducible state asked as a question a browser can
-     * answer (Task 4.7.11's routed hand-off, closed here).
+     * answer (Task 4.7.11's routed hand-off).
      *
-     * `Current investigations` is the last badged hatch on this screen. If the
-     * topology's own failure state ever came to look like it, a reader would
-     * have no way to tell *this broke* from *this is Epic 7's*.
+     * ~~`Current investigations` is the last badged hatch on this screen. If
+     * the topology's own failure state ever came to look like it, a reader
+     * would have no way to tell *this broke* from *this is Epic 7's*.~~
+     *
+     * **Amended 2026-12-02 (Task 7.6.1): the positive control is retired,
+     * because the state it read is no longer reachable on this route.** Filling
+     * `Current investigations` leaves **zero** `reserved` regions anywhere on
+     * `/` — `Market topology`, `Unusual activity` and now this one are all
+     * filled — so there is nothing on a real route whose hatch a comparison
+     * could be made against. What survives is the half this spec can still
+     * prove from the degraded region alone: it draws a **solid, unhatched**
+     * treatment, names no epic, and offers the one repair worth offering.
+     * `docs/GAPS.md` carries the retired half, owned by *the next region
+     * deferred on this screen*.
      */
     test("a degraded topology and a deferred region are two different pictures", async ({
       page,
@@ -925,10 +939,6 @@ for (const width of WIDTHS) {
         "Nothing answered at the service’s address",
       );
 
-      const deferred = page.getByRole("region", {
-        name: "Current investigations",
-      });
-
       const treatmentOf = (locator: Locator): Promise<string> =>
         locator.evaluate((element) => {
           const style = globalThis.getComputedStyle(element);
@@ -939,16 +949,16 @@ for (const width of WIDTHS) {
           }`;
         });
 
-      // **The positive control first**: the deferred region really does draw
-      // the hatch, so the negative below is a difference rather than a
-      // selector that stopped matching.
-      expect(await treatmentOf(deferred)).toBe("dashed hatched");
+      // **No positive control any more** — see this test's own amendment: with
+      // zero `reserved` regions left on `/` there is nothing on this route
+      // drawing the hatch to compare against, so what is asserted is the
+      // degraded region's own treatment in absolute terms.
       expect(await treatmentOf(degraded)).toBe("solid plain");
 
-      // And the words differ in kind, not only in treatment: the deferred
-      // region names whose work fills it, and the degraded one says what it
-      // could not do and offers the one repair worth offering.
-      await expect(deferred).toContainText("Epic 7");
+      // And the words are a degraded region's rather than a deferred one's: it
+      // says what it could not do and offers the one repair worth offering,
+      // and names no epic.
+      //
       // **By name, because this region has FOUR buttons in its failure
       // state** — `Sector`, `Band`, `Reset view` and `Try again` (found by
       // writing this assertion the broad way first). The filter controls and

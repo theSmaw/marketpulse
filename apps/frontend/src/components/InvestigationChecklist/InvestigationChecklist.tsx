@@ -11,7 +11,8 @@ import {
 import { cx } from "../../cx.js";
 import a11y from "../../styles/a11y.module.css";
 import { ConfidenceMark } from "../ConfidenceMark/ConfidenceMark.js";
-import { Icon } from "../Icon/Icon.js";
+import { LifecycleGlyph } from "../LifecycleGlyph/LifecycleGlyph.js";
+import type { LifecycleState } from "../LifecycleGlyph/LifecycleGlyph.js";
 import { Marker } from "../Marker/Marker.js";
 import styles from "./InvestigationChecklist.module.css";
 
@@ -454,35 +455,50 @@ function Row({
 }
 
 /**
- * **One home for one row's glyph, and a fifth `ChecklistStepStatus` is a
- * compile error here** (Task 7.5.1).
+ * **This surface's mapping from a STEP status onto a lifecycle state, and a
+ * fifth `ChecklistStepStatus` is a compile error here** (Task 7.5.1, restated
+ * as a map by Task 7.6.1).
  *
- * It was two nested ternaries until `failed` arrived, which is the shape that
- * silently draws a running-step's ring for a status nobody considered. A
- * `switch` with a `never` default is the totality check `STEP_STATUS_LABEL`'s
- * own `satisfies Record<…>` idiom provides one layer up.
+ * A **total map** rather than a `switch`, so a new `ChecklistStepStatus` fails
+ * the build at this object naming itself — `STATUS_GLYPH`'s own idiom one
+ * vocabulary over, and the same `satisfies Record<keyof T, …>` guarantee this
+ * repository already spends on a response schema.
  *
- * **Shape and nothing else.** No member here sets a colour: `Icon` draws in
+ * **The map is the whole point, because the two unions are NOT the same union.**
+ * `LifecycleState` is a strict superset — it carries `cancelled`, which this
+ * surface has no producer for (a cancellation halts the loop *between* steps, so
+ * a never-started step stays `queued`). Passing a `ChecklistStepStatus` straight
+ * through to {@link LifecycleGlyph} would therefore compile for ever, and a
+ * sixth checklist status spelled like a lifecycle one would silently draw
+ * whatever that state already draws with **no decision taken** — the exact
+ * defect the `switch`/`never` this replaced was there to catch.
+ */
+const STEP_GLYPH_STATE = {
+  queued: "queued",
+  running: "running",
+  completed: "completed",
+  failed: "failed",
+} satisfies Record<ChecklistStepStatus, LifecycleState>;
+
+/**
+ * One step's glyph — {@link STEP_GLYPH_STATE} for the mapping, and
+ * {@link LifecycleGlyph} for the shape.
+ *
+ * **The silhouettes are `LifecycleGlyph`'s since Task 7.6.1**, and the `switch`
+ * that used to be here went with them: `/`'s `Current investigations` region
+ * draws the same shapes for the investigation-level vocabulary, and a second
+ * author remembering which shape means *not yet* is the cost `Marker`'s own
+ * header describes paying three times over. What stays here is the **mapping**,
+ * which is this surface's own and is where its totality is held.
+ *
+ * **Shape and nothing else.** No member there sets a colour: `Icon` draws in
  * `currentColor` and `Marker`'s two tones are the achromatic
  * `--ink-secondary`/`--ink-primary` pair the wrapper already picks. The four
  * states are therefore distinguishable in greyscale, which is this product's
  * standing rule rather than this component's preference.
  */
 function StepGlyph({ status }: { readonly status: ChecklistStepStatus }) {
-  switch (status) {
-    case "queued":
-      return <Marker shape="dashed" />;
-    case "running":
-      return <Marker shape="ring" />;
-    case "completed":
-      return <Icon name="check" />;
-    case "failed":
-      return <Icon name="alert" />;
-    default: {
-      const unhandled: never = status;
-      return unhandled;
-    }
-  }
+  return <LifecycleGlyph state={STEP_GLYPH_STATE[status]} />;
 }
 
 /**
