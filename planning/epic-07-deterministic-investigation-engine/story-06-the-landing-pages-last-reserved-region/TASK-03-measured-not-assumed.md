@@ -1,6 +1,6 @@
 # Task 7.6.3 — Measured, not assumed
 
-**Status:** Not started
+**Status:** In progress — 2026-12-02
 **Story:** [7.6 The Landing Page's Last Reserved Region](STORY.md)
 **Depends on:** 7.6.1, 7.6.2
 
