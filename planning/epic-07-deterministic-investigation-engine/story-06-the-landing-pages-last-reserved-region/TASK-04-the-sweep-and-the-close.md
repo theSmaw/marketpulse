@@ -1,8 +1,19 @@
 # Task 7.6.4 — The sweep and the close
 
-**Status:** Not started
+**Status:** In progress — 2026-12-02
 **Story:** [7.6 The Landing Page's Last Reserved Region](STORY.md)
 **Depends on:** 7.6.1, 7.6.2, 7.6.3
+
+## Note: two of the three `docs/GAPS.md` entries already exist
+
+Pulled forward during Tasks 7.6.1 and 7.6.2's own fix-up passes, for the same
+reason the degraded-topology spec's positive control was pulled forward: a
+route docblock made a claim about a `docs/GAPS.md` entry before this task
+existed to write it. Already present: the no-auth visibility limitation
+(`GET /investigations` is not scoped to a visitor...`) and the degraded-region
+entry (`Panel`'s `reserved` state is no longer reachable on any real route...`).
+This task's own remaining `docs/GAPS.md` work is the other two: AC 5's
+person's-own-look entry, and the process-lifetime-store honesty question.
 
 ## Objective
 
