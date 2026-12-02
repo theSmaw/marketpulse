@@ -3664,23 +3664,50 @@ export const BREAKS = [
     // precisely the condition Epic 14's second trigger is written against.
     // `every-break-can-still-land` is what said so.
     //
-    // The plant now sits on `Current investigations`, which is Epic 7's and
-    // is still reserved. **The claim is unchanged and so is its arithmetic**:
-    // the plant draws one `<li>` per tracked security on `/`, from the
-    // universe the route already holds, and the assertion is an EQUALITY
-    // between the full universe and a 27-row sample of the same body — so it
-    // does not care which region grew the list.
+    // The plant then sat on `Current investigations`, *which is Epic 7's and
+    // is still reserved* — and **that stopped being true on 2026-12-02 (Task
+    // 7.6.1), which is the second time this entry's own anchor has been the
+    // thing that moved**, both times because a reserved region got filled and
+    // both times reported by `every-break-can-still-land` rather than by
+    // anybody reading it.
+    //
+    // **There is no reserved region left on `/` to hide a plant in**, so the
+    // anchor is now a filled region's own children and the substitution
+    // **keeps the found text and appends the list beside it** — which is
+    // `CLAUDE.md`'s own 2026-10-16 rule arriving here for the first time: a
+    // substitution that deletes its `find` goes red twice, once from
+    // `every-break-can-still-land` about the break and once from a different
+    // clause of the check under test, and that reads exactly like a thorough
+    // proof while establishing nothing. Appending also makes the plant
+    // STRONGER than its two predecessors: the region's own five rows are still
+    // drawn, so the 516 `<li>` are an addition to a working page rather than a
+    // replacement for an empty one — which is the shape a next author
+    // actually ships.
+    //
+    // **The claim is unchanged and so is its arithmetic**: the plant draws one
+    // `<li>` per tracked security on `/`, from the universe the route already
+    // holds, and the assertion is an EQUALITY between the full universe and a
+    // 27-row sample of the same body — so it does not care which region grew
+    // the list.
     file: "apps/frontend/src/routes/MarketOverview.tsx",
-    find: '          filledBy="Investigations in flight \u2014 running, awaiting input and completed. Epic 10 lets the agent start them."\n        />',
+    find:
+      "          {investigationRows === undefined ? (\n" +
+      "            <CurrentInvestigationsReservation />\n" +
+      "          ) : (\n" +
+      "            <CurrentInvestigations view={investigationRows} />\n" +
+      "          )}",
     replace:
-      "        >\n" +
+      "          {investigationRows === undefined ? (\n" +
+      "            <CurrentInvestigationsReservation />\n" +
+      "          ) : (\n" +
+      "            <CurrentInvestigations view={investigationRows} />\n" +
+      "          )}\n" +
       "          {/* pnpm break: reverted automatically */}\n" +
       "          <ul>\n" +
       "            {[...names.keys()].map((symbol) => (\n" +
       "              <li key={symbol}>{symbol}</li>\n" +
       "            ))}\n" +
-      "          </ul>\n" +
-      "        </Region>",
+      "          </ul>",
     command: [
       "pnpm",
       "e2e",

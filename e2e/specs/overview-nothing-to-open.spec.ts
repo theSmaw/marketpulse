@@ -238,6 +238,34 @@ async function serveOverview(
     }),
   );
 
+  // **`Current investigations` answers its own request, so this file has to
+  // answer it too** (Task 7.6.1). Every other region on this screen reads the
+  // furnished frame; that one fetches `GET /investigations` from the real
+  // backend, and its rows are **real links to real securities** — which the
+  // query above cannot license, because `namedBy(FURNISHED)` only knows what
+  // the FRAME carried.
+  //
+  // It is not hypothetical and it is not about a developer's own store: the
+  // browser suite runs two workers against one backend, and
+  // `security-investigate*.spec.ts` presses `Investigate` — so a run in which
+  // that spec lands first leaves rows in the in-process store for the rest of
+  // it, and this file's assertions would depend on the order Playwright
+  // happened to schedule its files in. Produced exactly that way on a
+  // developer's pair: three of this file's tests failed with seven seeded
+  // investigations in the store.
+  //
+  // The empty envelope rather than a furnished one, because what this file is
+  // about is *the frame licensed nothing, so nothing is a destination* — and a
+  // region drawing rows from a second producer is a different claim, asserted
+  // in `CurrentInvestigations.test.tsx` and in `investigations.test.ts`.
+  await page.route("**/investigations", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ investigations: [], total: 0 }),
+    }),
+  );
+
   const frame = (furnishing: Furnishing): string =>
     encodeMarketStreamMessage({
       type: "overview",
@@ -578,17 +606,17 @@ test("the UN-PINNABLE hold state is reached by keyboard, and the stop agrees wit
     "Sector performance",
     "Sectors ranked by today’s move",
   );
-  expect(await tickersIn(ranked)).toEqual([
-    "XLK",
-    "XLC",
-    "XLY",
-    "XLI",
-    "XLF",
-    "XLV",
-    "XLB",
-    "XLP",
-    "XLE",
-  ]);
+  // **Polled rather than read once**, which is the only non-retrying read in
+  // this file with no retrying barrier in front of it: this is the region's
+  // FIRST frame (`serveOverview(page)` sent nothing on load), so the assertion
+  // races the reserved-to-drawn render rather than a re-render of rows already
+  // on screen. Measured on this branch: **2 of 3** whole-file runs at one
+  // worker failed here with `[]`, and the failure snapshot shows all nine rows
+  // present — the page was right and the read was early. Every sibling
+  // assertion in this file already sits behind an `await expect(...)` barrier.
+  await expect
+    .poll(() => tickersIn(ranked))
+    .toEqual(["XLK", "XLC", "XLY", "XLI", "XLF", "XLV", "XLB", "XLP", "XLE"]);
   await expect(sectors.getByText(/Order held/iu)).toHaveCount(0);
 
   // **The list then DOES re-order under a keyboard reader**, because nothing

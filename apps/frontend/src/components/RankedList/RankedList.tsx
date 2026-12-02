@@ -19,6 +19,8 @@ import {
   type SectorRow,
 } from "../../market/index.js";
 import { securityPath } from "../../routes/paths.js";
+import { LifecycleGlyph } from "../LifecycleGlyph/LifecycleGlyph.js";
+import type { LifecycleState } from "../LifecycleGlyph/LifecycleGlyph.js";
 import { DirectionGlyph, PriceChange } from "../PriceChange/PriceChange.js";
 import styles from "./RankedList.module.css";
 
@@ -150,14 +152,36 @@ const NOT_RANKED = "Not ranked";
 const NBSP = "\u00a0";
 
 /**
- * **Which row anatomy, and it is three rather than two since Task 5.4.3.**
+ * **A row's identity in its own list** — `rowKey` where the row carries one,
+ * the symbol otherwise (Task 7.6.1).
+ *
+ * Three things key on this and they are the three that break if two rows share
+ * an identity: the React key, the FLIP's previous position
+ * ({@link useSettle}), and the roving `tabIndex` ({@link useRovingStop}). For
+ * sectors, movers and unusual activity the symbol **is** the identity, because
+ * a ranking of securities holds each one at most once — so those three uses
+ * carry no `rowKey` and nothing about them changes.
+ *
+ * `/`'s `Current investigations` region is the use that forced this: two
+ * investigations of one security both show, keyed on the investigation's own
+ * id (Story 7.6's Gate 1), so the symbol is no longer unique down the list.
+ * See {@link SectorRow.rowKey}.
+ *
+ * **A rename rather than a new prop**, deliberately: a list-level parameter
+ * would make every call site state how its own rows are identified, which is a
+ * fact about the rows.
+ */
+const rowKeyOf = (row: SectorRow): string => row.rowKey ?? row.symbol;
+
+/**
+ * **Which row anatomy, and it is FOUR rather than three since Task 7.6.1.**
  *
  * Not a boolean and not derived from the bar alone — see
- * {@link RankedListBar}'s `figure`, which is where the argument is. The three
+ * {@link RankedListBar}'s `figure`, which is where the argument is. The four
  * differ in what the last track holds and therefore in how many tracks there
  * are: five with a bar, five with a price and a change, four with an ordinal.
  */
-type RowAnatomy = "sector" | "mover" | "unusual";
+type RowAnatomy = "sector" | "mover" | "unusual" | "investigation";
 
 /**
  * The plot class per anatomy — **a total map rather than a ternary**, so a
@@ -171,19 +195,25 @@ const ANATOMY_CLASS: Readonly<Record<RowAnatomy, string | undefined>> = {
   sector: undefined,
   mover: styles.movers,
   unusual: styles.unusual,
+  investigation: styles.investigations,
 };
 
-/** What was on screen before this commit: the symbols drawn, and their bases. */
+/** What was on screen before this commit: the rows drawn, and their bases.
+ *
+ * **Keyed on {@link rowKeyOf} rather than on the symbol since Task 7.6.1**, so
+ * that two rows naming one security cannot read each other's previous
+ * position. For every use that carries no `rowKey` this is the symbol, exactly
+ * as it was. */
 interface DrawnOrder {
-  /** `symbol` → the index it was drawn at. */
+  /** row key → the index it was drawn at. */
   readonly at: ReadonlyMap<string, number>;
-  /** `symbol` → {@link SectorRow.basis}, so a changed basis can refuse to move. */
+  /** row key → {@link SectorRow.basis}, so a changed basis can refuse to move. */
   readonly basis: ReadonlyMap<string, string | undefined>;
 }
 
 const drawnOrderOf = (rows: readonly SectorRow[]): DrawnOrder => ({
-  at: new Map(rows.map((row, index) => [row.symbol, index])),
-  basis: new Map(rows.map((row) => [row.symbol, row.basis])),
+  at: new Map(rows.map((row, index) => [rowKeyOf(row), index])),
+  basis: new Map(rows.map((row) => [rowKeyOf(row), row.basis])),
 });
 
 /**
@@ -267,7 +297,7 @@ function useSettle(rows: readonly SectorRow[]) {
     // change no positions at all — a frame carries about 7% of the universe —
     // and the whole cost of this treatment on those frames is this loop.
     const moved = rows.filter((row, index) => {
-      const was = previous.at.get(row.symbol);
+      const was = previous.at.get(rowKeyOf(row));
       return (
         // **A held row is room rather than a row and never travels** (Task
         // 4.5.3). It has no basis, so the basis clause below would admit it —
@@ -279,7 +309,7 @@ function useSettle(rows: readonly SectorRow[]) {
         row.held !== true &&
         was !== undefined &&
         was !== index &&
-        previous.basis.get(row.symbol) === row.basis
+        previous.basis.get(rowKeyOf(row)) === row.basis
       );
     });
 
@@ -300,7 +330,7 @@ function useSettle(rows: readonly SectorRow[]) {
     for (const [index, row] of rows.entries()) {
       if (!moved.includes(row)) continue;
 
-      const was = previous.at.get(row.symbol);
+      const was = previous.at.get(rowKeyOf(row));
       const from = was === undefined ? undefined : tops[was];
       const to = tops[index];
       const item = items[index];
@@ -330,19 +360,31 @@ function useSettle(rows: readonly SectorRow[]) {
 }
 
 /**
- * **The attribute the key handler reads a row's identity off.**
+ * **The attribute the key handler reads a row's identity off** — `data-row-key`
+ * since Task 7.6.1, where it was `data-ticker`.
  *
- * Not a `querySelector` built from the symbol — a ticker is not an escaped CSS
- * identifier and `BRK.B` is a class selector in the middle of one — and not an
- * index, which is the thing this whole pattern refuses. The anchors are
- * enumerated in DOM order and compared by `dataset`, so the lookup is the same
- * string the link's accessible name is.
+ * Not a `querySelector` built from the identity itself — a ticker is not an
+ * escaped CSS identifier and `BRK.B` is a class selector in the middle of one —
+ * and not an index, which is the thing this whole pattern refuses. The anchors
+ * are enumerated in DOM order and compared by attribute, so the lookup is the
+ * same string {@link rowKeyOf} produced.
+ *
+ * **The link still carries `data-ticker` beside this, and the two answer
+ * different questions.** `data-ticker` is *which security does this row open* —
+ * it is the link's own subject, it is what six browser specs read, and it must
+ * stay the ticker. This is *which row is this in this list*, which stops being
+ * the same thing the moment a list can hold two rows for one security (`/`'s
+ * `Current investigations`, where a cancelled run and its retry are two rows on
+ * one ticker). Keeping the roving group on the ticker would have made those two
+ * rows share a stop and have the FLIP read one's previous position off the
+ * other; renaming `data-ticker` would have made a spec's
+ * `a[data-ticker="NVDA"]` read an investigation id.
  */
-const TICKER_ATTRIBUTE = "data-ticker";
+const ROW_KEY_ATTRIBUTE = "data-row-key";
 
 /** Every ticker link in one list, in DOM order. */
 const linksIn = (list: HTMLElement): readonly HTMLAnchorElement[] => [
-  ...list.querySelectorAll<HTMLAnchorElement>(`a[${TICKER_ATTRIBUTE}]`),
+  ...list.querySelectorAll<HTMLAnchorElement>(`a[${ROW_KEY_ATTRIBUTE}]`),
 ];
 
 /**
@@ -441,9 +483,11 @@ function useRovingStop(rows: readonly SectorRow[]) {
 
   const members = rows.filter((row) => row.held !== true);
 
-  const stop = members.some((row) => row.symbol === focused)
+  const stop = members.some((row) => rowKeyOf(row) === focused)
     ? focused
-    : members[0]?.symbol;
+    : members[0] === undefined
+      ? undefined
+      : rowKeyOf(members[0]);
 
   /*
    * **The list element, taken off the focus event rather than from a `ref`**
@@ -467,11 +511,14 @@ function useRovingStop(rows: readonly SectorRow[]) {
   /** The members as last drawn, so a departed row's **rank** is recoverable. */
   const drawn = useRef<readonly string[]>([]);
 
-  const symbols = members.map((row) => row.symbol);
+  // **The row keys as last drawn**, {@link rowKeyOf}'s — the symbol for every
+  // use that carries no `rowKey`, which is what keeps the recovery below
+  // unchanged at the three existing call sites.
+  const keys = members.map(rowKeyOf);
 
   useLayoutEffect(() => {
     const previous = drawn.current;
-    drawn.current = symbols;
+    drawn.current = keys;
 
     const was = held.current;
     if (was === null || was.isConnected) return;
@@ -490,7 +537,7 @@ function useRovingStop(rows: readonly SectorRow[]) {
      * ordinals and the vertical order are *meant* to disagree, and what the
      * reader was looking at is the position on screen.
      */
-    const rank = previous.indexOf(was.getAttribute(TICKER_ATTRIBUTE) ?? "");
+    const rank = previous.indexOf(was.getAttribute(ROW_KEY_ATTRIBUTE) ?? "");
     const box = list.current;
     const links = box?.isConnected === true ? linksIn(box) : [];
     const landing = links[Math.min(Math.max(rank, 0), links.length - 1)];
@@ -507,9 +554,9 @@ function useRovingStop(rows: readonly SectorRow[]) {
   });
 
   function onFocus(event: FocusEvent<HTMLElement>) {
-    const ticker = event.target.getAttribute(TICKER_ATTRIBUTE);
-    if (ticker === null) return;
-    setFocused(ticker);
+    const key = event.target.getAttribute(ROW_KEY_ATTRIBUTE);
+    if (key === null) return;
+    setFocused(key);
     list.current = event.currentTarget;
     section.current = event.currentTarget.closest("section");
     held.current = event.target;
@@ -571,7 +618,7 @@ function useRovingStop(rows: readonly SectorRow[]) {
    * `symbol | undefined` instead would change a prop on every row on every
    * move.
    */
-  const tabIndexFor = (symbol: string): 0 | -1 => (stop === symbol ? 0 : -1);
+  const tabIndexFor = (key: string): 0 | -1 => (stop === key ? 0 : -1);
 
   return { tabIndexFor, onFocus, onKeyDown };
 }
@@ -638,7 +685,7 @@ export type RankedListBar =
        * each one, which is this component's own *a third use decides rather
        * than inherits* rule applied to a use changing its mind.
        */
-      readonly figure: "change" | "score";
+      readonly figure: "change" | "score" | "status";
     };
 
 export interface RankedListProps {
@@ -790,7 +837,9 @@ export const RankedList = memo(function RankedList({
     ? "sector"
     : bar.figure === "score"
       ? "unusual"
-      : "mover";
+      : bar.figure === "status"
+        ? "investigation"
+        : "mover";
 
   return (
     <div className={cx(styles.plot, ANATOMY_CLASS[layout])}>
@@ -847,10 +896,11 @@ export const RankedList = memo(function RankedList({
         >
           {ranked.map((row) => (
             <Row
-              key={row.symbol}
+              key={rowKeyOf(row)}
               layout={layout}
               symbol={row.symbol}
-              tabIndex={rankedStop.tabIndexFor(row.symbol)}
+              rowKey={rowKeyOf(row)}
+              tabIndex={rankedStop.tabIndexFor(rowKeyOf(row))}
               label={row.label}
               rank={row.rank}
               change={row.move?.change}
@@ -860,6 +910,8 @@ export const RankedList = memo(function RankedList({
               ordinal={row.reading?.drawn}
               spoken={row.reading?.spoken}
               ordinalDirection={row.reading?.direction}
+              statusWord={row.status?.word}
+              statusGlyph={row.status?.glyph}
               absent={row.absent}
               arrival={row.arrival}
               scale={bar.scale}
@@ -967,10 +1019,11 @@ export const RankedList = memo(function RankedList({
         >
           {quiet.map((row) => (
             <Row
-              key={row.symbol}
+              key={rowKeyOf(row)}
               layout={layout}
               symbol={row.symbol}
-              tabIndex={quietStop.tabIndexFor(row.symbol)}
+              rowKey={rowKeyOf(row)}
+              tabIndex={quietStop.tabIndexFor(rowKeyOf(row))}
               label={row.label}
               rank={undefined}
               change={row.move?.change}
@@ -995,6 +1048,15 @@ export const RankedList = memo(function RankedList({
               ordinal={undefined}
               spoken={undefined}
               ordinalDirection={undefined}
+              /*
+               * **No status in the quiet group, and the reason is the group's
+               * own**: it belongs to the sector anatomy, which has no status
+               * cell at any width — and an investigation row is never
+               * rankless, because `selectCurrentInvestigations` hands this
+               * list a position for every row it sends.
+               */
+              statusWord={undefined}
+              statusGlyph={undefined}
               absent={row.absent}
               arrival={row.arrival}
               /*
@@ -1052,6 +1114,7 @@ export const RankedList = memo(function RankedList({
 const Row = memo(function Row({
   layout,
   symbol,
+  rowKey,
   label,
   rank,
   change,
@@ -1061,6 +1124,8 @@ const Row = memo(function Row({
   ordinal,
   spoken,
   ordinalDirection,
+  statusWord,
+  statusGlyph,
   absent,
   arrival,
   scale,
@@ -1079,6 +1144,14 @@ const Row = memo(function Row({
    */
   readonly layout: RowAnatomy;
   readonly symbol: string;
+  /**
+   * This row's identity in its own list — {@link rowKeyOf}'s answer, which is
+   * the symbol for every use that carries no `rowKey`.
+   *
+   * A **primitive**, like every other prop here, so the memo boundary holds:
+   * see {@link tabIndex}'s own docblock for the trap.
+   */
+  readonly rowKey: string;
   readonly label: string;
   readonly rank: number | undefined;
   readonly change: string | undefined;
@@ -1117,6 +1190,18 @@ const Row = memo(function Row({
    * decoration standing where meaning normally is.
    */
   readonly ordinalDirection: PriceDirection | undefined;
+  /**
+   * The status word — `INVESTIGATION_STATUS_LABEL`'s own string — **rendered
+   * in the `investigation` anatomy only**, where it is the whole of the last
+   * track beside its glyph (Task 7.6.1).
+   *
+   * Two primitives rather than the {@link SectorRow.status} object, which is
+   * this component's memo boundary rather than a style — `ordinal`/`spoken`/
+   * `ordinalDirection`'s own split, for the reason {@link tabIndex} records.
+   */
+  readonly statusWord: string | undefined;
+  /** Which silhouette stands beside {@link statusWord}. */
+  readonly statusGlyph: LifecycleState | undefined;
   readonly absent: string | undefined;
   readonly arrival: string | undefined;
   /** Absent when the bar is off — see {@link RankedListBar}. */
@@ -1217,12 +1302,21 @@ const Row = memo(function Row({
          */
         tabIndex={tabIndex}
         /*
-         * **What the key handler reads this row's identity off.** The link's
-         * accessible name is the bare ticker and nothing else: the mark slot is
-         * `aria-hidden` and empty, so a listener gets `NVDA, link` rather than
-         * a name that changes sixteen times a minute.
+         * **Which security this row OPENS** — read by specs that address a row
+         * by its subject (`a[data-ticker="NVDA"]`), never by the key handler,
+         * which reads `data-row-key` below.
+         *
+         * The link's accessible name is the bare ticker and nothing else: the
+         * mark slot is `aria-hidden` and empty, so a listener gets `NVDA, link`
+         * rather than a name that changes sixteen times a minute.
          */
         data-ticker={symbol}
+        /*
+         * **What the key handler reads this row's identity off** — see
+         * {@link ROW_KEY_ATTRIBUTE} for why this is a second attribute beside
+         * `data-ticker` rather than a rename of it.
+         */
+        data-row-key={rowKey}
       >
         <span className={cx(styles.symbol)}>{symbol}</span>
         {/*
@@ -1357,6 +1451,50 @@ const Row = memo(function Row({
       </span>
     );
 
+  /*
+   * **The status cell: a silhouette and a word, and never a hue alone** (Task
+   * 7.6.1).
+   *
+   * ## It is its own class rather than `.figure` or `.ordinal`
+   *
+   * `.ordinal`'s own measured trap, one cell over: the `@media (width < 37rem)`
+   * block at the foot of `RankedList.module.css` ends with `.figure {
+   * font-size: var(--font-size-micro) }` **unscoped to either layout**, so a
+   * status drawn in `.figure` would step at 390 with nobody deciding it. And
+   * `.ordinal` is a right-aligned tabular **figure** cell in the data face,
+   * which is the wrong treatment for a word.
+   *
+   * ## Word and shape together, in every state
+   *
+   * The word is `INVESTIGATION_STATUS_LABEL`'s, read by the producer — this
+   * file spells none of the five, and `LifecycleGlyph` owns the silhouettes so
+   * the checklist and this row cannot diverge. The glyph is **`aria-hidden`**
+   * for `Marker`'s own stated reason — a silhouette read aloud is nothing, *the
+   * state is: circle* — so a listener gets the word, which is the whole of the
+   * fact.
+   *
+   * **No colour at all is spent here**, which is this region's own decision
+   * rather than an inheritance: a `failed` row tinted red would put the
+   * anomaly/price ramps and a lifecycle state in one vocabulary on one screen,
+   * and `/` has no amber on it (`amber-appears-once-in-the-rail`). The
+   * silhouette is the second channel.
+   */
+  const statusCell =
+    statusWord === undefined || statusGlyph === undefined ? (
+      // **Room and nothing else**, so a held pad's cell is a grid item with the
+      // same line box as a drawn one — `.ordinalCell`'s rule, and `.markSlot`'s
+      // before it: a cell that comes and goes is a track whose content floor
+      // comes and goes with it.
+      <span className={cx(styles.status)} />
+    ) : (
+      <span className={cx(styles.status)}>
+        <span className={cx(styles.statusGlyph)} aria-hidden="true">
+          <LifecycleGlyph state={statusGlyph} />
+        </span>
+        <span className={cx(styles.statusWord)}>{statusWord}</span>
+      </span>
+    );
+
   const figureCell = (
     <span className={cx(styles.figure)}>
       {change === undefined || direction === undefined ? (
@@ -1397,7 +1535,31 @@ const Row = memo(function Row({
       className={cx(styles.row, held === true ? styles.held : undefined)}
       aria-hidden={held}
     >
-      {layout === "unusual" ? (
+      {layout === "investigation" ? (
+        /*
+         * **FOUR children against four tracks** — rank, ticker, name, status.
+         *
+         * **The count is load-bearing in a way nothing below `pnpm probe` can
+         * see**: the `<li>` is a `subgrid`, which **cannot grow columns beyond
+         * the range it adopts**, so a grid item with no track is placed in an
+         * implicit **row** of the `<li>` — 33 px instead of 26 on every row.
+         * `.bar`, `.price` and a band chip have each paid for that lesson once
+         * already, at 390, found by `pnpm probe /` and by nothing else. So
+         * `.investigations`' track list is restated in **both** width bands of
+         * `RankedList.module.css`.
+         *
+         * No price cell and no bar cell: a `bar: "none"` use renders no
+         * `barCell` at all (`scale` is `undefined`), and a price would be a
+         * fifth grid item with nowhere to go — on a row whose subject is an
+         * investigation rather than a quote.
+         */
+        <>
+          {rankCell}
+          {tickerCell}
+          {nameCell}
+          {statusCell}
+        </>
+      ) : layout === "unusual" ? (
         /*
          * **FOUR children against four tracks** — rank, ticker, name, score.
          *

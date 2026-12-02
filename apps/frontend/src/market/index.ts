@@ -272,6 +272,7 @@ export {
 } from "./sector-performance.js";
 export type {
   RankedReading,
+  RankedStatus,
   SectorMove,
   SectorPerformance,
   SectorRow,
@@ -292,6 +293,7 @@ export type {
 // frame's own section. `moverSymbols` is the subscription's half: a section
 // that draws an arrival mark owes `MarketOverview.tsx`' symbol key a line.
 export {
+  NAME_NOT_ARRIVED,
   RESERVED_MOVERS,
   marketMovers,
   moverSymbols,

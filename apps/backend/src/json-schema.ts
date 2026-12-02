@@ -62,6 +62,28 @@ export interface JsonSchemaProperty {
   readonly items?: JsonSchemaProperty;
 
   /**
+   * For an array field whose length is part of the contract.
+   *
+   * **Task 7.6.1 took that widening decision, and its trigger was a tuple**:
+   * `WireInvestigationSummary.subjectSymbols` is exactly one element — the
+   * browser's own predicate refuses a body where it is not — so an unbounded
+   * `{ type: "array", items: { type: "string" } }` declared a wider contract
+   * than either end holds.
+   *
+   * **What this buys and what it does not.** It is the declared contract, read
+   * by anything generating from the schema and by the next person reading it;
+   * it is **not** enforcement, because `fast-json-stringify` serialises rather
+   * than validates and will happily emit a two-element array against a
+   * `maxItems: 1`. The enforcement for this field is the type
+   * (`readonly [Ticker]`) on the producing side and the predicate on the
+   * reading side.
+   */
+  readonly minItems?: number;
+
+  /** See {@link JsonSchemaProperty.minItems}. */
+  readonly maxItems?: number;
+
+  /**
    * For an object field: what its properties are.
    *
    * **The `satisfies Record<keyof T, JsonSchemaProperty>` guard does not reach

@@ -4,6 +4,26 @@
 **Story:** [7.6 The Landing Page's Last Reserved Region](STORY.md)
 **Depends on:** 7.6.1
 
+## Amended by Task 7.6.1 — 2026-12-02: the degraded-topology spec's positive control was already resolved there
+
+The **first** of the three regression casualties below — the
+`overview-market-topology-degraded.spec.ts` positive control — is **done**, and
+not by this task. `pnpm e2e` is a required CI check, so the moment Task 7.6.1
+filled this region that spec went red at all four widths and could not be left
+for a later task; the decision this bullet asks for was pulled forward and taken
+there, in the first of the two forms it names. The `reserved`-state assertion
+(`dashed hatched` and the text `"Epic 7"`) is retired, the surviving assertions
+are the degraded region's own treatment in absolute terms, and `docs/GAPS.md`
+carries the retired half under _`Panel`'s `reserved` state is no longer
+reachable on any real route_, owned by the condition **the next region deferred
+on this screen**.
+
+**So this task's remaining regression-casualty work is the other two bullets
+only**: the `scripts/breaks.mjs` `a-region-stops-being-a-tab-stop` repoint (with
+`every-break-can-still-land` confirming it), and the
+`overview-degraded-grid.spec.ts` sibling-spec work for a region that varies with
+its own poll rather than with the overview aggregate.
+
 ## Objective
 
 Task 7.6.1 draws a correct snapshot on mount. This task makes it true

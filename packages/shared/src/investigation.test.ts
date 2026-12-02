@@ -30,11 +30,13 @@ import {
   TOOL_INAPPLICABILITIES,
   TOOL_NAMES,
   TOOL_REFUSALS,
+  isInvestigationListResponse,
   isTerminalEventType,
   toInvestigationId,
   toStepId,
   toWireInvestigation,
   toWireInvestigationEvent,
+  toWireInvestigationSummary,
   toWireStep,
 } from "./investigation.js";
 import type { Ticker } from "./ticker.js";
@@ -478,13 +480,29 @@ describe("Investigation", () => {
     expectTypeOf<Investigation>().not.toHaveProperty("messages");
   });
 
-  it("carries subjectSymbols as a list, never a single symbol", () => {
-    // A future tool (Story 7.4's peer comparison) can have more than one
-    // subject — an id or a field keyed on "the symbol" would already be
-    // wrong the day that lands.
+  it("carries EXACTLY ONE subject symbol, as a one-element tuple", () => {
+    // Narrowed from `readonly Ticker[]` on 2026-12-02 (Task 7.6.1), per Story
+    // 7.6's own Gate 1 correction: `/`'s `Current investigations` region has to
+    // answer *which security does this row open*, and a list type leaves that
+    // open. A non-empty tuple would too — it makes *at least one* structural
+    // and *which one* unanswered — which is why this asserts the arity rather
+    // than non-emptiness.
     expectTypeOf<Investigation["subjectSymbols"]>().toEqualTypeOf<
-      readonly Ticker[]
+      readonly [Ticker]
     >();
+  });
+
+  it("refuses a second subject symbol at the type level", () => {
+    const one: Investigation["subjectSymbols"] = ["NVDA" as Ticker];
+    expect(one).toHaveLength(1);
+
+    // @ts-expect-error — two subjects is the reversal trigger's own condition
+    // (Epic 8's workspace), not a shape this type admits today.
+    const two: Investigation["subjectSymbols"] = [
+      "NVDA" as Ticker,
+      "AMD" as Ticker,
+    ];
+    expect(two).toHaveLength(2);
   });
 
   it("serialises to a wire object with ISO instants and nested wire steps", () => {
@@ -518,6 +536,191 @@ describe("Investigation", () => {
         status: "queued",
       },
     ]);
+  });
+});
+
+describe("toWireInvestigationSummary", () => {
+  const investigation: Investigation = {
+    id: toInvestigationId("inv-1"),
+    title: "Investigate NVDA",
+    createdAt: new Date("2026-12-02T14:00:00Z"),
+    mode: "live",
+    status: "running",
+    subjectSymbols: ["NVDA" as Ticker],
+    currentTime: new Date("2026-12-02T14:00:00Z"),
+    steps: [
+      {
+        id: toStepId("step-1"),
+        description: "Measure move",
+        tool: "get_security_snapshot",
+        status: "queued",
+      },
+    ],
+  };
+
+  it("carries four fields and the instant as ISO 8601", () => {
+    expect(toWireInvestigationSummary(investigation)).toStrictEqual({
+      id: "inv-1",
+      subjectSymbols: ["NVDA"],
+      status: "running",
+      createdAt: "2026-12-02T14:00:00.000Z",
+    });
+  });
+
+  it("does not carry the steps, the title, the mode or the as-of instant", () => {
+    // `toWire` walks the MAP's keys, never the value's — so this is the
+    // narrowing rather than a field somebody remembered to leave out.
+    const wire = toWireInvestigationSummary(investigation);
+
+    expect(Object.keys(wire).sort()).toStrictEqual([
+      "createdAt",
+      "id",
+      "status",
+      "subjectSymbols",
+    ]);
+  });
+});
+
+describe("isInvestigationListResponse", () => {
+  const row = {
+    id: "inv-1",
+    subjectSymbols: ["NVDA"],
+    status: "running",
+    createdAt: "2026-12-02T14:00:00.000Z",
+  };
+
+  it("accepts an envelope with rows and a total", () => {
+    expect(
+      isInvestigationListResponse({ investigations: [row], total: 9 }),
+    ).toBe(true);
+  });
+
+  it("accepts an empty list — every fresh process is in that state", () => {
+    expect(isInvestigationListResponse({ investigations: [], total: 0 })).toBe(
+      true,
+    );
+  });
+
+  it("refuses a bare array, which is the shape the envelope exists to avoid", () => {
+    expect(isInvestigationListResponse([row])).toBe(false);
+  });
+
+  it("refuses a missing or non-integer total", () => {
+    expect(isInvestigationListResponse({ investigations: [row] })).toBe(false);
+    expect(
+      isInvestigationListResponse({ investigations: [row], total: 1.5 }),
+    ).toBe(false);
+    expect(
+      isInvestigationListResponse({ investigations: [row], total: -1 }),
+    ).toBe(false);
+  });
+
+  it("refuses a status outside the vocabulary", () => {
+    expect(
+      isInvestigationListResponse({
+        investigations: [{ ...row, status: "queued" }],
+        total: 1,
+      }),
+    ).toBe(false);
+  });
+
+  it("refuses a row carrying two subjects rather than drawing the first", () => {
+    expect(
+      isInvestigationListResponse({
+        investigations: [{ ...row, subjectSymbols: ["NVDA", "AMD"] }],
+        total: 1,
+      }),
+    ).toBe(false);
+  });
+
+  it("refuses a row carrying no subject at all", () => {
+    expect(
+      isInvestigationListResponse({
+        investigations: [{ ...row, subjectSymbols: [] }],
+        total: 1,
+      }),
+    ).toBe(false);
+  });
+
+  it("refuses a malformed ticker, rather than dropping the row", () => {
+    // A dropped row would be a shorter list beside an unchanged denominator.
+    expect(
+      isInvestigationListResponse({
+        investigations: [{ ...row, subjectSymbols: ["nvda!"] }],
+        total: 1,
+      }),
+    ).toBe(false);
+  });
+
+  it("refuses a body whose rows are not in the selection's own order", () => {
+    // Newest first is the comparator's second clause, so an older row above a
+    // newer one is a body this reader cannot vouch for — and refusing it whole
+    // is `readMovers`' own treatment of `isRankedByMove`, one route over.
+    expect(
+      isInvestigationListResponse({
+        investigations: [
+          { ...row, id: "inv-old", createdAt: "2026-12-02T13:00:00.000Z" },
+          { ...row, id: "inv-new", createdAt: "2026-12-02T14:00:00.000Z" },
+        ],
+        total: 2,
+      }),
+    ).toBe(false);
+
+    expect(
+      isInvestigationListResponse({
+        investigations: [
+          { ...row, id: "inv-new", createdAt: "2026-12-02T14:00:00.000Z" },
+          { ...row, id: "inv-old", createdAt: "2026-12-02T13:00:00.000Z" },
+        ],
+        total: 2,
+      }),
+    ).toBe(true);
+  });
+
+  it("refuses a terminal row above a running one — the order's first clause", () => {
+    expect(
+      isInvestigationListResponse({
+        investigations: [
+          {
+            ...row,
+            id: "inv-done",
+            status: "completed",
+            createdAt: "2026-12-02T14:00:00.000Z",
+          },
+          {
+            ...row,
+            id: "inv-running",
+            status: "running",
+            createdAt: "2026-12-02T13:00:00.000Z",
+          },
+        ],
+        total: 2,
+      }),
+    ).toBe(false);
+  });
+
+  it("refuses an unparseable instant — an order cannot be vouched for over a NaN", () => {
+    expect(
+      isInvestigationListResponse({
+        investigations: [{ ...row, createdAt: "not an instant" }],
+        total: 1,
+      }),
+    ).toBe(false);
+  });
+
+  it("refuses an empty id or an empty instant", () => {
+    expect(
+      isInvestigationListResponse({
+        investigations: [{ ...row, id: "" }],
+        total: 1,
+      }),
+    ).toBe(false);
+    expect(
+      isInvestigationListResponse({
+        investigations: [{ ...row, createdAt: "" }],
+        total: 1,
+      }),
+    ).toBe(false);
   });
 });
 

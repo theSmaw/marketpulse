@@ -1,6 +1,9 @@
+import { isCurrentInvestigationOrder } from "./current-investigations.js";
 import { toWireFinding } from "./finding.js";
+import { isTicker } from "./ticker.js";
 import { toWireWorkspaceCommandOutcome } from "./workspace-command.js";
 import { asInstant, asIs, toWire } from "./wire-serialiser.js";
+import type { RankableInvestigation } from "./current-investigations.js";
 import type { Finding } from "./finding.js";
 import type { WorkspaceCommandOutcome } from "./workspace-command.js";
 import type { JsonValue, WireFields } from "./wire-serialiser.js";
@@ -102,10 +105,18 @@ export type InvestigationMode = "live" | "replay";
 // -------------------------------------------------------------------- ids
 
 /** Opaque, server-minted — never a symbol, never derived from a symbol.
- * `subjectSymbols` is a list even in this story, because a future tool
+ * ~~`subjectSymbols` is a list even in this story, because a future tool
  * (Story 7.4's peer comparison) can have more than one subject, and an
  * id keyed on the first symbol would already be wrong the day that
- * lands. */
+ * lands.~~
+ *
+ * **Corrected 2026-12-02 (Task 7.6.1): the prediction did not come true and
+ * the field is now a one-element tuple.** Story 7.4's peer comparison ships
+ * with one subject and reads its peers from the graph model; nothing in this
+ * epic ever minted a second subject symbol. The **conclusion is unchanged and
+ * is the part worth keeping** — an id is opaque and is never derived from a
+ * symbol, because the reversal trigger on
+ * {@link Investigation.subjectSymbols} can still fire. */
 export type InvestigationId = string & { readonly __brand: "InvestigationId" };
 
 export type StepId = string & { readonly __brand: "StepId" };
@@ -540,7 +551,35 @@ export interface Investigation {
   readonly createdAt: Date;
   readonly mode: InvestigationMode;
   readonly status: InvestigationStatus;
-  readonly subjectSymbols: readonly Ticker[];
+  /**
+   * **Exactly one subject, structurally** — narrowed from `readonly Ticker[]`
+   * to a one-element tuple on 2026-12-02 (Task 7.6.1), per Story 7.6's own
+   * Gate 1 correction to its AC 4.
+   *
+   * Every investigation this product has ever created carries one subject:
+   * `POST /investigations` takes a single `symbol` and mints `[symbol]`, and
+   * there is no other producer. So the single-subject fact was a convention
+   * held by one call site, and `/`'s `Current investigations` region is the
+   * first surface that has to answer *which security does this row open* —
+   * a question a list type leaves open and a reader cannot be told *several*.
+   *
+   * **A one-element tuple rather than a non-empty tuple (`[Ticker,
+   * ...Ticker[]]`)**, which was the drafted shape and was rejected at Gate 1
+   * for exactly that reason: a non-empty tuple makes *at least one* structural
+   * and leaves *which one* unanswered, so the row would still need a rule
+   * nothing checks.
+   *
+   * **Reversal trigger, as a condition**: *the first investigation with more
+   * than one subject symbol* — Epic 8's evidence workspace, where a reader
+   * compares two securities under one investigation. At that point this widens
+   * and every surface drawing a row owes a decision about what it names.
+   *
+   * It stays a **tuple** rather than becoming a bare `Ticker`, so that
+   * widening is a change of arity in one place rather than a change of kind at
+   * every reader: `AnalyticalTool.run` already takes `readonly Ticker[]` by
+   * design (a pair tool is a real shape), and a tuple is assignable to it.
+   */
+  readonly subjectSymbols: readonly [Ticker];
   /** The as-of instant. Invariant 4's own hook: every tool receives this
    * and reads no clock of its own, so a replay is structurally isolated
    * rather than told to be. */
@@ -973,6 +1012,203 @@ export const toWireInvestigation = (
   investigation: Investigation,
 ): Readonly<Record<string, JsonValue>> =>
   toWire(investigationFields, investigation);
+
+/**
+ * **The four fields a cross-security list of investigations needs** (Task
+ * 7.6.1) — `GET /investigations`' own row, and a `Pick` of
+ * {@link Investigation} rather than a parallel interface beside it.
+ *
+ * ## Why a narrow summary and not {@link Investigation} itself
+ *
+ * `/`'s `Current investigations` region draws a ticker, a status word and a
+ * link. The full object carries `title`, `mode`, `currentTime` and — the
+ * expensive one — `steps`, which at Story 7.2's six-step pipeline is six
+ * objects of up to seven fields each: roughly nine times the bytes per row for
+ * fields the row never draws, on a response that is read on every entry to
+ * this route. ADR 0050's own dated amendment (Story 7.6's Gate 1) is the
+ * decision.
+ *
+ * ## It is a projection, so a field cannot silently stop travelling
+ *
+ * `Pick` means the member names, their types and their serialisers are the
+ * ones {@link Investigation} declares: a rename there is a compile error here,
+ * and `WireFields`' own `-?` mapped type means a field added to this `Pick` and
+ * not to the map below fails the build naming itself.
+ *
+ * ## `subjectSymbols` keeps its name and travels as the one-element array it is
+ *
+ * The honest alternative — a `symbol: string` field projected out of the tuple
+ * — would make this a **hand-built parallel object** rather than a projection,
+ * because `WireFields` is keyed on the source type's own keys. The one-ness is
+ * carried by the type (see {@link Investigation.subjectSymbols}), which is
+ * where Gate 1 put it, rather than by a field name on the wire.
+ */
+export type InvestigationSummary = Pick<
+  Investigation,
+  "id" | "subjectSymbols" | "status" | "createdAt"
+>;
+
+/**
+ * {@link InvestigationSummary} as it travels — every field a JSON type, and
+ * **no `steps`**.
+ *
+ * Declared as its own interface rather than derived from the domain type
+ * because a route's response schema is checked with `satisfies Record<keyof T,
+ * JsonSchemaProperty>` and that guard is only worth having over the shape the
+ * wire actually carries: `createdAt` is an instant here and a `Date` there.
+ */
+export interface WireInvestigationSummary {
+  readonly id: string;
+  /** Exactly one, for {@link Investigation.subjectSymbols}' reason. */
+  readonly subjectSymbols: readonly [string];
+  readonly status: InvestigationStatus;
+  /** ISO 8601, `asInstant`'s own shape. */
+  readonly createdAt: string;
+}
+
+/**
+ * **`GET /investigations`' body: an ENVELOPE, never a bare array** (Task
+ * 7.6.1).
+ *
+ * A bare array cannot grow a sibling field without breaking every reader, and
+ * this body already needs one: {@link InvestigationListResponse.total}, which
+ * a browser **cannot** derive from a capped selection. The envelope is what
+ * makes the next one — a `truncated` flag, a cap, a pass's own figures —
+ * additive rather than a wire break.
+ */
+export interface InvestigationListResponse {
+  /**
+   * The selection, in the order it is to be drawn — `selectCurrentInvestigations`'
+   * own order, applied server-side for the reason Story 4.5 ranks server-side:
+   * an order a browser did not compute is one it can check and must not
+   * re-derive.
+   */
+  readonly investigations: readonly WireInvestigationSummary[];
+  /**
+   * **How many investigations the selection was made FROM** — the region's own
+   * denominator (`Showing 5 of 9`), and the producer's figure rather than a
+   * browser's count of the rows it was sent.
+   *
+   * `investigations.length` answers a different question — *how many are
+   * drawn* — and the two are equal exactly when nothing was cut, which is the
+   * state the region says nothing in. `Movers`' own rule: *a top-N over a
+   * population that is not stated looks exactly as confident as one over all
+   * of it.*
+   */
+  readonly total: number;
+}
+
+const investigationSummaryFields: WireFields<InvestigationSummary> = {
+  id: asIs,
+  subjectSymbols: asIs,
+  status: asIs,
+  createdAt: asInstant,
+};
+
+/**
+ * One investigation as the list route sends it — `toWireInvestigation`'s own
+ * idiom, over a projection.
+ *
+ * It takes a whole {@link Investigation} and reads four fields, because
+ * {@link toWire} walks **the map's** keys: every other field of the value is
+ * never read, so it cannot reach the wire. That is the same property the full
+ * serialiser above relies on and the reason this needs no `Pick` at the call
+ * site.
+ */
+export const toWireInvestigationSummary = (
+  investigation: InvestigationSummary,
+): Readonly<Record<string, JsonValue>> =>
+  toWire(investigationSummaryFields, investigation);
+
+/**
+ * Is this body `GET /investigations`' own?
+ *
+ * **The predicate lives beside the type rather than in the browser**, which is
+ * `isRelationshipsResponse`'s precedent: both ends depend on the same fact, and
+ * a second spelling of *what a well-formed row is* in the one place that reads
+ * it is the shape this repository has paid for.
+ *
+ * **A malformed row refuses the whole body** rather than being dropped. A list
+ * with a row missing is a shorter list, which is a **claim about how many
+ * investigations exist** — and the region states its own denominator, so a
+ * silently dropped row would make that figure disagree with the rows under it.
+ *
+ * **And the ORDER is checked here, not only the rows** — `readMovers`' own
+ * check 5 (`isRankedByMove`) arriving on this body. The order is computed
+ * server-side by `selectCurrentInvestigations`, so a browser receives one it did
+ * not compute and cannot re-derive without a second copy of the rule; what it
+ * can do is **verify** it, which is the only thing that tells a **ranked** body
+ * from a furnished one. A misordered body refuses whole, for the identical
+ * reason a malformed row does: the rows are drawn in the order they arrive, so
+ * a wrong order is a wrong claim about which run is most current rather than a
+ * cosmetic slip.
+ *
+ * The conversion to {@link RankableInvestigation} happens here because the wire
+ * carries `createdAt` as an instant **string** and the comparator reads a
+ * `Date`; an unparseable instant refuses too, since an order cannot be vouched
+ * for over a `NaN`.
+ */
+export function isInvestigationListResponse(
+  value: unknown,
+): value is InvestigationListResponse {
+  if (typeof value !== "object" || value === null) return false;
+
+  const { investigations, total } = value as {
+    investigations?: unknown;
+    total?: unknown;
+  };
+
+  if (typeof total !== "number" || !Number.isInteger(total) || total < 0) {
+    return false;
+  }
+  if (!Array.isArray(investigations)) return false;
+
+  const rows = investigations as readonly unknown[];
+  if (!rows.every(isWireInvestigationSummary)) return false;
+
+  const rankable: RankableInvestigation[] = [];
+  for (const row of rows) {
+    const createdAt = new Date(row.createdAt);
+    if (Number.isNaN(createdAt.getTime())) return false;
+    rankable.push({ id: row.id, status: row.status, createdAt });
+  }
+
+  return isCurrentInvestigationOrder(rankable);
+}
+
+/** One row's own shape. See {@link isInvestigationListResponse}. */
+function isWireInvestigationSummary(
+  value: unknown,
+): value is WireInvestigationSummary {
+  if (typeof value !== "object" || value === null) return false;
+
+  const { id, subjectSymbols, status, createdAt } = value as {
+    id?: unknown;
+    subjectSymbols?: unknown;
+    status?: unknown;
+    createdAt?: unknown;
+  };
+
+  if (typeof id !== "string" || id === "") return false;
+  if (typeof createdAt !== "string" || createdAt === "") return false;
+  if (
+    typeof status !== "string" ||
+    !(INVESTIGATION_STATUSES as readonly string[]).includes(status)
+  ) {
+    return false;
+  }
+
+  // **Exactly one**, which is the wire half of the narrowing above: a body
+  // carrying two subjects is a producer this reader does not understand, and
+  // drawing the first of them would be a guess about which security the row
+  // opens.
+  if (!Array.isArray(subjectSymbols) || subjectSymbols.length !== 1) {
+    return false;
+  }
+
+  const [symbol] = subjectSymbols as readonly unknown[];
+  return typeof symbol === "string" && isTicker(symbol);
+}
 
 // ------------------------------------------------------------ event wire shape
 

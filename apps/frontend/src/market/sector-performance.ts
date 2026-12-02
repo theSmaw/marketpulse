@@ -10,6 +10,7 @@ import {
   type WireOverviewFigure,
 } from "@marketpulse/shared";
 
+import type { LifecycleState } from "../components/LifecycleGlyph/LifecycleGlyph.js";
 import { arrivalKey } from "./arrival.js";
 import {
   directionOf,
@@ -377,6 +378,89 @@ export interface SectorRow {
    * glyph and not the hue is what says which.
    */
   readonly reading?: RankedReading | undefined;
+  /**
+   * **This row's identity in its own list, where the ticker is not one** (Task
+   * 7.6.1).
+   *
+   * ## Why it exists at all
+   *
+   * `RankedList` keyed three things on {@link SectorRow.symbol} — the React
+   * key, the FLIP's previous position, and the roving `tabIndex` — and for
+   * sectors, movers and unusual activity that is exactly right: a ranking of
+   * securities holds each one at most once, so the symbol *is* the row.
+   *
+   * `/`'s `Current investigations` region breaks that, by design rather than by
+   * accident: **two investigations of one security both show**, keyed on the
+   * investigation's own id and never deduplicated by ticker (Story 7.6's own
+   * Gate 1 — the common Story-7.5 case is a cancelled run immediately followed
+   * by a retry). Keyed on the symbol, those two rows would share a React key,
+   * share a roving stop and have the FLIP read one's previous position off the
+   * other.
+   *
+   * ## Optional, so the three existing uses say nothing about it
+   *
+   * {@link SectorRow.held}'s rule: absent means *the symbol is the identity*,
+   * which is what every ranking of securities means. The list reads
+   * `rowKey ?? symbol`, so the three symbol-keyed call sites are unchanged in
+   * behaviour and in markup.
+   *
+   * It is **never drawn and never spoken** — the link's accessible name is the
+   * bare ticker, which is what `data-ticker` still carries for the browser
+   * specs that read it. This travels in `data-row-key`, which only the key
+   * handler reads.
+   */
+  readonly rowKey?: string | undefined;
+  /**
+   * **A lifecycle state and the word for it, for the `investigation` anatomy
+   * only** — the row's last track (Task 7.6.1).
+   *
+   * ## Why it is on this type rather than on a row of its own
+   *
+   * {@link SectorRow.price}' and {@link SectorRow.reading}' reason, now applied
+   * a fourth time: `RankedList` is drawn once for four uses, and a fifth
+   * interface with eight shared members is the thing `movers.ts`' header
+   * refuses on its own behalf. The other three anatomies render it nowhere,
+   * exactly as this one renders no price, no bar and no reading.
+   *
+   * ## It is NOT a figure, and that is why it is neither `move` nor `reading`
+   *
+   * A move is a signed percentage and a reading is a 0–100 score; this is a
+   * **state**, drawn as a word with a silhouette beside it and no digits
+   * anywhere. The word comes from `INVESTIGATION_STATUS_LABEL` — one home for
+   * the five spellings, never a synonym composed in a region's own files — and
+   * the glyph is `LifecycleGlyph`'s, shared with the checklist so the two
+   * granularities cannot diverge.
+   */
+  readonly status?: RankedStatus | undefined;
+}
+
+/**
+ * **A lifecycle state as a row draws it** — the silhouette and the word
+ * together, because neither is sufficient alone (Task 7.6.1).
+ *
+ * One object rather than two fields for {@link SectorMove}'s reason: a glyph
+ * and a word that can be set independently are two speakers in one cell, and
+ * this product's standing rule is that shape and word carry a state **together**
+ * — colour never carries it at all.
+ */
+export interface RankedStatus {
+  /**
+   * Which silhouette — **`LifecycleGlyph`'s own vocabulary, type-imported**, so
+   * a region cannot invent a shape for a state and the five spellings have one
+   * home.
+   *
+   * It is the one import in this module that points at `src/components/`, which
+   * is the opposite of this application's usual direction and is a judgement
+   * rather than an oversight. Two things make it the lesser evil: the import is
+   * **type-only**, so it is erased at build and adds no edge to the bundle; and
+   * this interface is already a **presentational** row shape living in this
+   * module beside {@link RankedReading} and {@link SectorMove}, so the
+   * alternative is a second spelling of the five states — which is the defect
+   * this field exists to make impossible.
+   */
+  readonly glyph: LifecycleState;
+  /** `INVESTIGATION_STATUS_LABEL`'s own string, verbatim. */
+  readonly word: string;
 }
 
 /**

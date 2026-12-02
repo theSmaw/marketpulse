@@ -1,0 +1,138 @@
+/*
+ * `Current investigations` — the landing page's last reserved region, filled
+ * (Task 7.6.1).
+ *
+ * **The height ledger**, every term borrowed from a figure that already exists
+ * exactly once rather than chosen here:
+ *
+ * | term                              | px  |
+ * | --------------------------------- | --- |
+ * | border, top + bottom              | 2   |
+ * | `Panel` header, filled state      | 47  |
+ * | `Panel.body` padding-top          | 16  |
+ * | `Region.content` margin-top       | 16  |
+ * | five rows, `27 × 5 − 1`           | 134 |
+ * | footer padding-top                | 12  |
+ * | footer, one reserved line         | 16  |
+ * | `Panel.body` padding-bottom       | 16  |
+ * | **content**                       | 259 |
+ *
+ * **Measured rather than predicted**: `pnpm probe /` reports this region at
+ * **1392 × 259 / 976 × 259 / 720 × 259 / 342 × 259** at the four widths — the
+ * ledger exactly, and the same height at all four, because `investigations` is
+ * grid row 3 and that row is `auto` in every one of
+ * `MarketOverview.module.css`' three templates. There is no `1fr` share to
+ * absorb a change here: **every pixel this region grows pushes the source note
+ * and the page down**, which is the opposite of `Unusual activity`'s position
+ * and is why the footer's room is reserved unconditionally.
+ *
+ * **Five rows rather than `Unusual`'s ten, and it is Story 7.6's Gate 1
+ * decision rather than this file's.** `Movers`' halved geometry: five rows fit
+ * grid row 3 without the scrolling risk ten would carry at **1440×500**, the
+ * one width/height pair at which `Unusual activity` was already measured
+ * scrolling. **Task 7.6.3 owns the height pairs**; what is measured here is
+ * the four widths at their default heights.
+ *
+ * **The region is also the WIDEST on this screen**, which is the thing a reader
+ * of `.investigations`' track list needs to know and the opposite of what
+ * `Unusual` taught: the area spans all three columns, so the row is 1358 px of
+ * content at 1440 and 308 at 390. The binding width is the narrow end.
+ *
+ * **One thing in this ledger moves in the direction nobody expects**: a filled
+ * region's `header` is 47 px and a *reserved* one's is **51**, because the
+ * `EPIC 7` tag renders a 26 px `meta` where a filled region's head slot is 22.
+ * So deleting the placeholder makes the chrome **four pixels shorter**.
+ */
+
+/*
+ * --- The list, and the room its sentence is laid into ---
+ *
+ * `Unusual`'s `.body`, for its measured reason: the list keeps five rows in
+ * every state because `withHeldInvestigationRows` pads it, so the
+ * honest-nothing sentence is laid **over** that room rather than above it.
+ * Placed above, it would add a line to the region's content — and at 768 and
+ * 390 the grid row is content-sized, so the whole lower page would step the
+ * first time a reader started an investigation.
+ *
+ * Unconditional, because a `position: relative` that comes and goes is a
+ * containing block that comes and goes.
+ */
+.body {
+  position: relative;
+}
+
+/*
+ * The sentence, centred in the room the held rows hold. `--ink-secondary` at
+ * 4.48:1 rather than `--ink-disabled`: this is a sentence a person has to read.
+ */
+.empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-dense);
+  line-height: var(--line-height-dense);
+  color: var(--ink-secondary);
+  text-align: center;
+}
+
+/*
+ * --- The denominator's room, held in every state ---
+ *
+ * **One line rather than `Unusual`'s four or `Movers`' three**, and the
+ * difference is the sentence rather than the width: this region's footer is
+ * `Showing 5 of 9` — fourteen glyphs, against the 59 the micro size fits in a
+ * 308 px column — so one line holds every string `claimOf` can build, up to and
+ * past `Showing 5 of 200` (the store's own cap is 200 entries).
+ *
+ * **Reserved unconditionally**, which is the half that matters: the sentence
+ * appears the moment a sixth investigation exists, and a region whose height
+ * depends on how many runs a process happens to hold would step the whole lower
+ * page at 390 the first time somebody pressed `Investigate` six times.
+ *
+ * **Reversal trigger**, as a condition: the first clause added to this footer —
+ * a population, an age, a basis. At that point the reserve is owed a re-take
+ * at 308 px, because every one of this screen's other footers needed more than
+ * one line the moment it stated two things.
+ */
+.claim {
+  margin: var(--space-12) 0 0;
+  min-height: var(--line-height-micro);
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-micro);
+  color: var(--ink-secondary);
+}
+
+/*
+ * --- The reservation: two boxes, never one ---
+ *
+ * The held geometry keeps `visibility: hidden` and `aria-hidden` of its own in
+ * every state, and the sentence is a **sibling** in the room that box holds.
+ * The one-box version — `visibility: visible` back on the same element once the
+ * floor elapses — un-hides the geometry with it, because `visibility` is
+ * inherited by children that never set it. It was a live defect for ten days on
+ * the sector region and it leaked internal slugs into the accessibility tree.
+ */
+.reserved {
+  visibility: hidden;
+}
+
+.reservedRoom {
+  position: relative;
+}
+
+.nothingArrived {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--font-size-dense);
+  line-height: var(--line-height-dense);
+  color: var(--ink-secondary);
+}

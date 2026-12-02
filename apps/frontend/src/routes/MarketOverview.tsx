@@ -7,6 +7,10 @@ import {
   BreadthLedgerReservation,
 } from "../components/BreadthLedger/BreadthLedger.js";
 import { Button } from "../components/Button/Button.js";
+import {
+  CurrentInvestigations,
+  CurrentInvestigationsReservation,
+} from "../components/CurrentInvestigations/CurrentInvestigations.js";
 import { MarketProxyStrip } from "../components/MarketProxyStrip/MarketProxyStrip.js";
 import { MarketTopology } from "../components/MarketTopology/MarketTopology.js";
 import type { MarketTopologyHandle } from "../components/MarketTopology/MarketTopology.js";
@@ -42,7 +46,9 @@ import {
   unusualActivity,
   type LiveFeedView,
 } from "../market/index.js";
+import { currentInvestigations } from "../investigations/index.js";
 import type { WorkspaceHighlightCommand } from "../investigations/index.js";
+import { useInvestigationsList } from "../use-investigations-list.js";
 import type { MarketFeedView } from "../use-market-feed.js";
 import { useRelationships } from "../use-relationships.js";
 import { useSecurities } from "../use-securities.js";
@@ -537,6 +543,37 @@ export function MarketOverview({
    * second meaning for one mark is this product's most-repeated defect.
    */
   const unusualHold = useOrderHold(unusual?.rows);
+
+  /**
+   * **What investigations this process holds** (Task 7.6.1) — the region's own
+   * fetch, beside the universe and the relationships rather than inside the
+   * component, which is this route's arrangement for every other region's
+   * data.
+   *
+   * **It does not ride the overview frame, and that is Gate 1's decision**:
+   * three independent shaping passes found that coupling would make this
+   * region silent out of hours and permanently silent on CI, because the
+   * aggregate's cadence is a fact about the market and an investigation is a
+   * fact about this process. So this is the second independent request on this
+   * screen, after `Market topology`'s own relationships read.
+   */
+  const investigations = useInvestigationsList();
+
+  /*
+   * **The region's rows, derived once per answer — the route's fifth memo
+   * boundary** (Task 7.6.1).
+   *
+   * Its dependency list is **not** the four the siblings above share: this
+   * region reads no observation and no aggregate, so neither `overview` nor
+   * `observations` is in it. What it depends on is the list answer, which
+   * changes once per settled request, and `names`, which changes once per
+   * page — so this memo holds across every one of the 13.6–32.2 renders a
+   * minute the live feed already commits on this route.
+   */
+  const investigationRows = useMemo(
+    () => currentInvestigations(investigations, names),
+    [investigations, names],
+  );
 
   /*
    * **The set is served and this route renders what it is given.** The overview
@@ -1236,12 +1273,49 @@ export function MarketOverview({
           )}
         </Region>
 
+        {/*
+         * **The landing page's last reserved region, filled** (Task 7.6.1) —
+         * and the sentence that stood here goes with the hatch rather than
+         * being rewritten, which is this screen's own judgement every time a
+         * region has been filled: a caption for a list immediately below it is
+         * a second home for what the list says. What it said —
+         * *"Investigations in flight — running, awaiting input and completed.
+         * Epic 10 lets the agent start them."* — was also two-thirds false by
+         * the time it came off: `awaiting input` has no producer anywhere in
+         * this epic, and an agent starting one is still Epic 10's.
+         *
+         * ## `investigationRows === undefined` is ONE state here, not two
+         *
+         * Its four siblings tell *a frame arrived carrying no section* from *no
+         * frame yet* by reading `overview`, because a rollback can pin a
+         * gateway that will never send a section. This region has no frame and
+         * no section: a request either settled or it has not. So there is one
+         * absence — **nothing has settled yet**, which is the first few hundred
+         * milliseconds of every load and, for now, a failed request too (see
+         * `InvestigationsListView`'s own `unknown` member, which names the
+         * owner of the sentence that state is still owed).
+         *
+         * **An EMPTY list is NOT that absence**, which is `Movers`' and
+         * `Unusual`'s departure inherited rather than re-decided: no rows means
+         * *this process holds none*, which is CI's permanent state, every fresh
+         * deployment's, and every session before a reader's first press. The
+         * region draws it — five held rows with its own sentence over them —
+         * rather than reserving itself invisibly for ever.
+         *
+         * **No `filledBy` and no `awaiting`.** `Region` keys `reserved` on
+         * `children === undefined`, so passing children is what flips it — but
+         * the tag is a string and a string has to be deleted.
+         */}
         <Region
           className={styles.areaInvestigations}
           name="Current investigations"
-          awaiting="Epic 7"
-          filledBy="Investigations in flight — running, awaiting input and completed. Epic 10 lets the agent start them."
-        />
+        >
+          {investigationRows === undefined ? (
+            <CurrentInvestigationsReservation />
+          ) : (
+            <CurrentInvestigations view={investigationRows} />
+          )}
+        </Region>
       </div>
 
       {/*

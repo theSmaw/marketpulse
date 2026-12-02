@@ -8152,3 +8152,74 @@ reads either an in-memory store or a local database with no vendor
 round trip in the path; the first tool that calls out to something this
 process does not control (a live vendor API, most plausibly) is the one
 that actually needs this answered rather than recorded.
+
+## `Panel`'s `reserved` state is no longer reachable on any real route, so _a degraded region reads as one nobody has built_ is no longer provable from `/`
+
+**Added 2026-12-02 (Task 7.6.1), as the recorded half of a decision Task 7.6.2's
+own task file named and handed forward.**
+
+Task 4.7.11 routed a finding rather than repairing it: a **degraded** region
+borrowed the **deferred** region's hatch, so _a gateway that is behind_ and
+_this is next year's_ were one picture. `overview-market-topology-degraded.spec.ts`
+answered the nearest reachable form of that question with a pair — the degraded
+topology beside `Current investigations`' `reserved` hatch as its **positive
+control**, so that the difference it asserted was a difference rather than a
+selector that had stopped matching.
+
+**That control is gone, because the state is.** `/`'s three remaining
+`reserved` regions were filled in order — `Market topology` (Story 6.2),
+`Unusual activity` (Story 5.4) and `Current investigations` (Task 7.6.1) — and
+with the last of them there are **zero** `reserved` regions anywhere in the
+shipped product. The spec's positive control was retired in the same change
+rather than patched around: what it still asserts is the degraded region's own
+treatment in absolute terms (`solid plain`, no `Epic \d` anywhere in it, four
+buttons and a named `Try again`), which is the half a single region can carry.
+
+**Why not held at Storybook level instead.** `Panel`'s `reserved` state is
+already reviewed side by side in its own stories, so the shape is not
+unverified — what cannot be verified is the **comparison**, and a comparison
+between two stories in a workshop is not the claim Task 4.7.11 made. The claim
+is about two regions a reader meets on one screen, and that screen no longer
+holds one of them.
+
+**Re-measure:** when a region on `/` is next deferred, restore the pair — the
+degraded topology's treatment against that region's hatch, at all four widths,
+in `overview-market-topology-degraded.spec.ts`' own test.
+
+**Owner: the next region deferred on this screen** — a condition rather than a
+story number, and one that may never fire. Until it does, Task 4.7.11's finding
+is **undischargeable** rather than discharged, which is the honest status and
+the reason this entry exists at all.
+
+## `GET /investigations` is not scoped to a visitor — every visitor sees every investigation this process holds
+
+**Added 2026-12-02 (Task 7.6.1), the task that added the route.**
+
+`/`'s `Current investigations` region reads `GET /investigations`, which answers
+`selectCurrentInvestigations` over **the whole store** — every investigation the
+backend process holds, whoever pressed `Investigate` to start it. So one
+visitor's run appears on another visitor's landing page, with that run's subject
+ticker and its status word.
+
+**This is accepted rather than a decision the route can make differently.**
+There is no authentication anywhere in this product — _real authentication_ is
+in `CLAUDE.md`'s own out-of-scope list for V1 — so there is no identity to scope
+a read to and no session to key one on. A per-browser scoping invented here
+would have to be a client-supplied token the server trusts, which is scoping in
+appearance only, and `InvestigationStore` is a 200-entry process-lifetime cache
+with no owner field to filter on.
+
+What follows from it is worth stating because it is a **product** consequence
+rather than only a security one: the region's own denominator (`Showing 5 of 9`)
+counts other visitors' runs, so two readers on one deployment see one list and
+neither is told it is shared.
+
+**Re-measure:** two browsers against one deployment, `Investigate` pressed in
+one, `/` opened in the other — the row appears. Nothing mechanical guards this,
+because the behaviour is correct for the route as specified.
+
+**Owner: the first story that gives this product a real identity** — a condition
+rather than a story number. Epic 12's persistence is the first place an
+investigation outlives the process and therefore the first place an owner column
+would have somewhere to live, but it is the identity rather than the persistence
+that this needs.

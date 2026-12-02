@@ -1,4 +1,4 @@
-import { toInvestigationId, toStepId } from "@marketpulse/shared";
+import { toInvestigationId, toStepId, toTicker } from "@marketpulse/shared";
 import { describe, expect, it } from "vitest";
 
 import { createInvestigationStore } from "./investigation-store.js";
@@ -14,7 +14,9 @@ const investigationAt = (
   createdAt: new Date("2026-11-16T14:00:00.000Z"),
   mode: "live",
   status,
-  subjectSymbols: [],
+  // One subject, because `Investigation.subjectSymbols` is a one-element
+  // tuple since Task 7.6.1 — an empty list is no longer representable.
+  subjectSymbols: [toTicker("NVDA")],
   currentTime: new Date("2026-11-16T14:00:00.000Z"),
   steps: [],
 });
