@@ -1090,3 +1090,832 @@ export function screen(samples, calibration) {
     discardedSamples: discarded.slice(0, 20),
   };
 }
+
+// --- The investigations arm — Task 7.6.3 -----------------------------------
+//
+// **An arm on this instrument rather than a new instrument**, which is Task
+// 7.6.3's own instruction and the reason it is worth obeying: every channel
+// here is already proved against a planted effect by `prove-instrument.mjs`,
+// and a second file measuring `/` would be a second set of unproved channels.
+// It is reached from a terminal rather than imported:
+//
+//   pnpm build
+//   node scripts/overview-instrument.mjs --investigations
+//   node scripts/overview-instrument.mjs --investigations --batches 4 --loads 10
+//   node scripts/overview-instrument.mjs --investigations --ceiling 1.4
+//
+// ## The question, and why it is TWO figures rather than one
+//
+// Story 7.6's AC 7 is the cost of `/`'s `Current investigations` region, and
+// Gate 1 decided that region's data does **not** ride the market-feed frame:
+// it fetches on mount and polls on its own interval while a `running` row is
+// held. So there are two costs and they are paid by different mechanisms:
+//
+//   1. **The commit count per applied batch** — the figure Epic 4 published
+//      (`2` per batch on `/`, Task 4.8.2) and the one this region could move
+//      by being on the page at all. It is the headline because it is the arm
+//      load cannot corrupt: a count is a count whatever the machine is doing,
+//      which is why 4.8.2 and not 4.8.4 owns that figure.
+//   2. **The poll's own cost** — requests, bytes and the commits those
+//      answers cause. Epic 4's per-batch figures contain **no poll at all**,
+//      so adding one into a per-batch number would misattribute it: a reader
+//      of `2 renders a batch` would be reading a figure that is partly a
+//      timer. It is reported on its own axis, in requests and bytes a minute.
+//
+// ## Two conditions, because the poll only exists in one of them
+//
+// `somethingIsRunning()` is the poll's whole condition, so an arm with no
+// `running` row measures a region that fetched once on mount and then went
+// quiet for ever — which is CI's permanent state and every ordinary
+// out-of-hours visit. The second arm holds five rows with one `running`, so
+// the self-terminating interval is actually running while the batches land.
+//
+// **How the `running` row is produced, and what is real in it.** The five
+// investigations are real: a `POST /investigations` each, against the
+// harness's own backend, run through the real orchestrator. The **`running`
+// status** is furnished, because no backend this product has can hold a run
+// in flight long enough to measure anything — Story 7.2 measured the six-step
+// pipeline at p50 32.0 ms and Task 7.5.2 measured a cancel answered at
+// 28.3 ms always landing during step 6. So the body is the real route's own
+// answer with one field rewritten, through `route.fetch()`, which keeps the
+// byte figure honest to within the length of one status word.
+//
+// ## Every absolute figure here is a BROWSER figure, so it carries ×1.00
+//
+// Task 4.8.4 measured this instrument's own fixed-cost calibrator at **×1.00**
+// in a Chromium renderer at gaps of 3.7 s and 8.8 s, five arms of five, where
+// the same loop reads ×2.4–3.5 in Node. The Node tight-loop inflation caveat
+// that every backend figure in Epic 4 carries therefore does **not** apply to
+// anything below; what does apply is the calibrator's own discard count,
+// printed beside every arm.
+
+/** How close after a batch's frames a commit is still that batch's. */
+const BATCH_ATTRIBUTION_MS = 150;
+
+/** How close after a poll's answer a commit is still that poll's. */
+const POLL_ATTRIBUTION_MS = 400;
+
+/** Frames further apart than this are two batches rather than one. */
+const BATCH_GAP_MS = 100;
+
+/**
+ * The phase of a wall-clock second below which a commit may be the market
+ * clock's own.
+ *
+ * `useMarketClock` schedules to the second boundary (`1000 - instant % 1000`),
+ * so its commit lands at phase ~0–5 ms — Task 4.8.2 measured a dense column at
+ * `p997–p3`. A commit inside an attribution window **and** at that phase
+ * cannot be told apart from the clock's, so it is counted and named rather
+ * than silently kept or silently dropped.
+ */
+const CLOCK_PHASE_MS = 20;
+
+/** The calibrator's band, as `prove-instrument.mjs` measured it. */
+const CALIBRATOR_BAND = 1.6;
+
+/**
+ * Map the page's `performance.now()` onto the wall clock.
+ *
+ * Every `note()` row carries both, so the offset is read off the rows rather
+ * than asked for — and the **median** of every row's own difference rather
+ * than one row's, because a single row is one sample of two clocks read a few
+ * microseconds apart.
+ */
+export function timeOriginFrom(rows) {
+  const offsets = rows
+    .filter(
+      (row) => typeof row.now === "number" && typeof row.wall === "number",
+    )
+    .map((row) => row.wall - row.now);
+
+  return offsets.length === 0 ? null : quantile(offsets, 0.5);
+}
+
+/**
+ * Cluster frame rows into applied batches.
+ *
+ * A batch on `/` is an `overview` frame and a `bars` frame, sent back to back
+ * by `sendSnapshot`/`publishObservations` — Task 4.8.2 measured the real
+ * gateway's own gap between them at **4.4–33.1 ms** — so the cluster rule is a
+ * gap rather than a count, and a batch that delivered only one frame is still
+ * a batch.
+ */
+export function batchesFrom(frames) {
+  // **`overview` and `bars` only, and that is a real finding rather than a
+  // filter.** The first run of this arm reported `1 commit a batch` against
+  // Epic 4's published `2`, and the batches it had found were **`feed`
+  // frames** — the 126-byte connection frame, which is published on the
+  // vendor's own ping and is not an applied batch at all. An applied batch on
+  // `/` is the aggregate and the observations: `sendSnapshot` and
+  // `publishObservations` send those two back to back, and they are what
+  // 4.8.2's figure is a figure about.
+  const ordered = [...frames]
+    .filter((frame) => frame.type === "overview" || frame.type === "bars")
+    .sort((a, b) => a.now - b.now);
+  const batches = [];
+
+  for (const frame of ordered) {
+    const last = batches.at(-1);
+    if (last !== undefined && frame.now - last.lastNow <= BATCH_GAP_MS) {
+      last.lastNow = frame.now;
+      last.frames.push(frame);
+      continue;
+    }
+    batches.push({ firstNow: frame.now, lastNow: frame.now, frames: [frame] });
+  }
+
+  return batches;
+}
+
+/**
+ * Attribute every commit stamp to a batch, to a poll answer, or to neither.
+ *
+ * **Classified rather than windowed**, which is the one decision in this
+ * arithmetic. A fixed window around each batch would double-count a commit
+ * that fell in two windows and would silently include the market clock's own
+ * 1 Hz commit; here each commit lands in exactly one class, the clock's own
+ * phase is reported as an ambiguity count, and the background class is what
+ * prices the 1 Hz clock and the 30 s health poll together.
+ */
+export function attributeCommits(commits, { batches, polls, timeOrigin }) {
+  const perBatch = batches.map(() => 0);
+  const perPoll = polls.map(() => 0);
+  const background = [];
+  let ambiguous = 0;
+
+  for (const commit of commits) {
+    const phase = timeOrigin === null ? null : (timeOrigin + commit) % 1000;
+    const nearClock =
+      phase !== null &&
+      (phase < CLOCK_PHASE_MS || phase > 1000 - CLOCK_PHASE_MS);
+
+    const batchIndex = batches.findIndex(
+      (batch) =>
+        commit >= batch.firstNow - 5 &&
+        commit <= batch.lastNow + BATCH_ATTRIBUTION_MS,
+    );
+
+    if (batchIndex !== -1) {
+      perBatch[batchIndex] += 1;
+      if (nearClock) ambiguous += 1;
+      continue;
+    }
+
+    const pollIndex = polls.findIndex(
+      (poll) =>
+        poll.pageNow !== null &&
+        commit >= poll.pageNow - 20 &&
+        commit <= poll.pageNow + POLL_ATTRIBUTION_MS,
+    );
+
+    if (pollIndex !== -1) {
+      perPoll[pollIndex] += 1;
+      if (nearClock) ambiguous += 1;
+      continue;
+    }
+
+    background.push(commit);
+  }
+
+  return { perBatch, perPoll, background: background.length, ambiguous };
+}
+
+/**
+ * Hold the list route's answer with one `running` row in it, through the real
+ * route.
+ *
+ * **The real route's own answer with one field rewritten.** `route.fetch` goes
+ * to the backend, so `total`, the ids, the tickers and the instants are the
+ * product's; the first row's `status` becomes `running` so the shipped
+ * `somethingIsRunning` predicate arms the poll. Order survives:
+ * `selectCurrentInvestigations` sorts running-first, then by creation
+ * descending, and the first row is already the newest — so the shipped
+ * `isCurrentInvestigationOrder` guard accepts the body rather than refusing
+ * it, which is the half of this that a hand-written list would get wrong.
+ *
+ * **Why the status is furnished at all**: no backend this product has can hold
+ * a run in flight long enough to measure one. Story 7.2 measured the whole
+ * six-step pipeline at p50 32.0 ms, and Task 7.5.2 measured a cancel request
+ * answered at 28.3 ms always landing during step 6, on 5 of 5 symbols.
+ */
+export async function furnishRunningList(context) {
+  await context.route(
+    (url) => url.pathname === "/investigations",
+    async (route) => {
+      if (route.request().method() !== "GET") {
+        await route.continue();
+        return;
+      }
+
+      const real = await route.fetch();
+      const body = await real.json();
+      const rows = body.investigations.map((row, index) =>
+        index === 0 ? { ...row, status: "running" } : row,
+      );
+
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ investigations: rows, total: body.total }),
+      });
+    },
+  );
+}
+
+/**
+ * Drive `/` at the gateway's own cadence and read what one applied batch
+ * costs, with the region in one of its two states.
+ *
+ * **The real gateway rather than `page.routeWebSocket`**, which is Task
+ * 4.8.2's own finding and the single most transferable thing in it: through a
+ * CDP relay the `overview` and `bars` frames arrive 0.4–6.6 ms apart, and
+ * *the inter-frame gap is what decides the commit count* — React's scheduler
+ * turnaround sits between ~1.5 ms and ~4.4 ms, so a furnished socket reads a
+ * mode of 1 where the real gateway reads 2. The furnished arm published the
+ * **wrong answer** for exactly this question. The price of using the real one
+ * is the cadence: `createFixtureStream` ticks at 60 s and nothing offline
+ * reproduces the market's own 6.8–16.1 batches a minute, so `n` is small and
+ * a run is minutes rather than seconds.
+ *
+ * @param {import("@playwright/test").Browser} browser
+ */
+export async function measureFeedCadenceArm(browser, pair, options) {
+  const { label, holdRunning, batches, say } = options;
+
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+  });
+
+  /** Every `GET /investigations` this page made, in wall-clock time. */
+  const polls = [];
+
+  if (holdRunning) await furnishRunningList(context);
+
+  const page = await openInstrumentedPage(context, `${pair.frontendOrigin}/`);
+
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (url.pathname !== "/investigations") return;
+    if (response.request().method() !== "GET") return;
+    const length = Number(response.headers()["content-length"] ?? Number.NaN);
+    polls.push({
+      wall: Date.now(),
+      status: response.status(),
+      bytes: Number.isFinite(length) ? length : null,
+      pageNow: null,
+    });
+  });
+
+  // --- The plants, before any figure is accepted -------------------------
+  //
+  // *A channel going quiet and a cost going away produce the same output* —
+  // so each channel this arm reports catches a planted effect first, on this
+  // page, as `PRODUCT_SPEC.md` §28's method requires.
+  const { proof: observer } = await waitForObserverProof(page);
+
+  await page.evaluate(() => globalThis.__mpPlant.frameBlock(180));
+  await page.waitForTimeout(600);
+  const plantBatch = await drain(page);
+  const plantedFrames = (plantBatch?.rows ?? []).filter(
+    (row) => row.kind === "long" && row.selfTest !== true && row.ms >= 150,
+  );
+  const plantedGap = Math.max(...(plantBatch?.gaps ?? [0]), 0);
+
+  // The commit counter's own plant: a route change and back, which is the one
+  // state change available on `/` with no data (Task 4.8.1's own choice).
+  const commitsBeforePlant = plantBatch?.state.commitTotal ?? null;
+  await page
+    .getByRole("link", { name: /Investigation Workspace/iu })
+    .first()
+    .click();
+  await page.waitForTimeout(500);
+  await page.goBack();
+  await page.waitForTimeout(900);
+  const afterPlant = await drain(page);
+  const commitsAfterPlant = afterPlant?.state.commitTotal ?? null;
+
+  // --- The calibrator's reference, in its own loop ----------------------
+  //
+  // The 2026-10-14 lesson: a calibrator sampled inside the measured loop
+  // measures the instrument's own optimisation state, not the machine's.
+  const reference = quantile(
+    await page.evaluate(() => globalThis.__mpCalibrate(40)),
+    0.5,
+  );
+
+  // --- The window -------------------------------------------------------
+
+  await drain(page); // discard everything the plants produced
+  const rows = [];
+  const gaps = [];
+  const commits = [];
+  let state = null;
+  const startedAt = Date.now();
+  const deadline = startedAt + (batches + 2) * 60_000 + 30_000;
+
+  const countBatches = () =>
+    batchesFrom(rows.filter((row) => row.kind === "frame")).length;
+
+  while (Date.now() < deadline && countBatches() < batches) {
+    await page.waitForTimeout(2_000);
+    const batch = await drain(page);
+    if (batch === null) continue;
+    rows.push(...batch.rows);
+    gaps.push(...batch.gaps);
+    commits.push(...batch.commits);
+    state = batch.state;
+    say(
+      `    ${label}: ${String(countBatches())}/${String(batches)} batches, ` +
+        `${String(polls.length)} list requests, ` +
+        `${String(Math.round((Date.now() - startedAt) / 1000))} s\n`,
+    );
+  }
+
+  // **One settle drain after the target is reached, and the first version of
+  // this arm did not have it.** The loop exits on the drain that *reveals* the
+  // last batch, and that batch's own commits land in a later `MessageChannel`
+  // task — so without this the last batch read `0 commits` and the figure was
+  // a property of where the loop stopped. Found by running it.
+  await page.waitForTimeout(1_500);
+  const settle = await drain(page);
+  if (settle !== null) {
+    rows.push(...settle.rows);
+    gaps.push(...settle.gaps);
+    commits.push(...settle.commits);
+    state = settle.state;
+  }
+
+  const windowMs = Date.now() - startedAt;
+  const calibratorSamples = await page.evaluate(() =>
+    globalThis.__mpCalibrate(40),
+  );
+
+  const frames = rows.filter((row) => row.kind === "frame");
+  const applied = batchesFrom(frames);
+  const timeOrigin = timeOriginFrom(rows);
+
+  // The poll rows are Node-side wall clock; the commits are page-side
+  // `performance.now()`. One mapping, read off the rows rather than assumed.
+  const windowPolls = polls
+    .filter((poll) => poll.wall >= startedAt)
+    .map((poll) => ({
+      ...poll,
+      pageNow: timeOrigin === null ? null : poll.wall - timeOrigin,
+    }));
+
+  const attribution = attributeCommits(commits, {
+    batches: applied,
+    polls: windowPolls,
+    timeOrigin,
+  });
+
+  await page.close();
+  await context.close();
+
+  return {
+    label,
+    holdRunning,
+    windowSeconds: Number((windowMs / 1000).toFixed(1)),
+    plants: {
+      observerProved: observer?.proved ?? null,
+      observerWorstMs: observer?.worstMs ?? null,
+      acceptanceCaughtMs: plantedFrames.map((row) => row.ms),
+      worstGapAfterPlantMs: plantedGap,
+      commitsBeforePlant,
+      commitsAfterPlant,
+      commitCounterMoved:
+        typeof commitsAfterPlant === "number" &&
+        typeof commitsBeforePlant === "number" &&
+        commitsAfterPlant > commitsBeforePlant,
+    },
+    visibility: state?.visibility ?? null,
+    wrapperIntact: state?.wrapperIntact ?? null,
+    repaintTarget: state?.repaintTarget ?? null,
+    batches: applied.length,
+    // The connection frame, counted and kept out of the batch arithmetic —
+    // Story 4.7 took this from a median of 332 a minute to one per published
+    // change, and a figure that silently included it would be measuring that
+    // repair rather than this region.
+    feedFrames: frames.filter((row) => row.type === "feed").length,
+    otherFrameTypes: [
+      ...new Set(
+        frames
+          .filter(
+            (row) => !["overview", "bars", "feed"].includes(String(row.type)),
+          )
+          .map((row) => row.type),
+      ),
+    ],
+    framesPerBatch: applied.map((batch) => batch.frames.map((f) => f.type)),
+    frameBytes: applied.map((batch) =>
+      batch.frames.map((f) => ({ type: f.type, bytes: f.bytes, n: f.n })),
+    ),
+    interFrameGapsMs: applied
+      .filter((batch) => batch.frames.length > 1)
+      .map((batch) => Number((batch.lastNow - batch.firstNow).toFixed(1))),
+    commitsPerBatch: attribution.perBatch,
+    commitsPerBatchDistribution: distribution(attribution.perBatch),
+    poll: {
+      // **The mount's own fetch, counted separately from the poll's.** It
+      // happens before this window opens — the region fetches on mount, which
+      // is Task 7.6.1's scope, and the poll is Task 7.6.2's. Reporting them in
+      // one number would price a one-off request as standing traffic.
+      mountRequests: polls.filter((poll) => poll.wall < startedAt).length,
+      requests: windowPolls.length,
+      perMinute:
+        windowMs === 0
+          ? null
+          : Number(((windowPolls.length * 60_000) / windowMs).toFixed(2)),
+      statuses: [...new Set(windowPolls.map((poll) => poll.status))],
+      bytes: distribution(
+        windowPolls
+          .map((poll) => poll.bytes)
+          .filter((bytes) => typeof bytes === "number"),
+      ),
+      bytesPerMinute:
+        windowMs === 0
+          ? null
+          : Number(
+              (
+                (windowPolls.reduce(
+                  (total, poll) => total + (poll.bytes ?? 0),
+                  0,
+                ) *
+                  60_000) /
+                windowMs
+              ).toFixed(0),
+            ),
+      commits: attribution.perPoll.reduce((total, n) => total + n, 0),
+      commitsPerPoll: distribution(attribution.perPoll),
+    },
+    backgroundCommits: attribution.background,
+    backgroundCommitsPerMinute:
+      windowMs === 0
+        ? null
+        : Number(((attribution.background * 60_000) / windowMs).toFixed(2)),
+    ambiguousAtClockPhase: attribution.ambiguous,
+    commitTotal: state?.commitTotal ?? null,
+    rafGaps: distribution(gaps),
+    longFrames: rows
+      .filter((row) => row.kind === "long" && row.selfTest !== true)
+      .map((row) => ({ entryType: row.entryType, ms: row.ms })),
+    calibrator: distribution(calibratorSamples),
+    calibratorScreen: screen(calibratorSamples, {
+      reference,
+      band: CALIBRATOR_BAND,
+    }),
+  };
+}
+
+/**
+ * Cold-load `/` on the production build, `loads` times, and read the three
+ * channels Epic 4's own baseline was published in.
+ *
+ * **There are TWO published baselines on this route and only the later one is
+ * the comparison.** Task 4.8.6 took **447 nodes, 0 of 10 loads over 50 ms,
+ * worst rAF gap 24.7 (p50) / 34.7 (p95) ms** on 2026-10-09 — *before*
+ * `Market topology` existed. Story 6.2's Task 6.2.5 then re-took the same
+ * route by the same method and **beat it**: **565 nodes, 0 of 10 loads over
+ * 50 ms on both long-frame channels, worst rAF gap 18.6–18.7 ms**. A figure
+ * from this arm is read against **18.6–18.7 ms**, because comparing it with
+ * the superseded 24.7/34.7 would let a real regression hide inside the slack
+ * between the two.
+ *
+ * **Two methodological differences from Story 6.2's run, named rather than
+ * erased.** That run used `DATABASE_NAME=marketpulse` — 518 securities with
+ * real bars — and opened a **4,000 ms** acceptance window per load; this arm
+ * drives `marketpulse_bare` (no bars, no nightly correlation pass) and opens
+ * a **2,500 ms** one. So the two are the same route, the same channels and
+ * the same instrument, over different data and a shorter window.
+ *
+ * **The plant is per load, and it proves ONE of the two channels this arm
+ * reports.** The page instrument's own self-test blocks 120 ms inside a
+ * `requestAnimationFrame` on every page it is installed on, so each load's
+ * LoAF/`longtask` observer is proved by an effect that load produced
+ * (`plantProved`, and `everyPlantProved` over the set). It does **not** prove
+ * that load's rAF-gap recorder: the plant's own gap effect is deliberately
+ * drained away inside `waitForObserverProof` before the measurement window
+ * opens, because a first draft that did not do that read 117–143 ms "worst
+ * gaps" on every load, clustered around the planted figure (Task 6.2.5's own
+ * finding). The gap recorder's plant-proof lives in the feed-cadence arms
+ * above, as `worstGapAfterPlantMs`; a claim about this arm's plants is a
+ * claim about the long-frame observer alone.
+ *
+ * **And the poll's timer is ARMED here rather than exercised.**
+ * `INVESTIGATIONS_POLL_INTERVAL_MS` is 10 s and the window below is 2,500 ms,
+ * so in the `holdRunning` condition the region mounts, fetches once, arms the
+ * interval — and the load is measured and the context torn down before that
+ * interval ever fires. What this arm prices is the mount fetch and the
+ * five-row markup, not a poll answer landing mid-load.
+ *
+ * `document` below is the page's, declared once at `assertVisible` above —
+ * `eslint.config.mjs` gives this directory Node's globals and makes `no-undef`
+ * an error here on purpose, and a second `global` comment for the same name is
+ * a `no-redeclare`.
+ */
+export async function measureColdLoads(browser, pair, options) {
+  const { label, loads, say, holdRunning = false } = options;
+  const results = [];
+
+  for (let load = 0; load < loads; load += 1) {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+    });
+    if (holdRunning) await furnishRunningList(context);
+    const page = await openInstrumentedPage(context, `${pair.frontendOrigin}/`);
+    const { proof: observer } = await waitForObserverProof(page);
+
+    await page.waitForTimeout(2_500);
+    const batch = await drain(page);
+    // **The whole page's nodes AND this region's own share**, because the
+    // whole-page figure cannot answer the question asked of it. Epic 4's 447
+    // was measured before `Market topology` (Story 6.2), `Unusual activity`
+    // (Story 5.4) and this region existed, so a page-level count today is a
+    // sum over four stories and attributes nothing. The region's own subtree
+    // is the term this task is answerable for, and it is found by its own
+    // heading rather than by a CSS-module class.
+    const nodes = await page.evaluate(() => {
+      const section = [
+        ...document.querySelectorAll("section[aria-labelledby]"),
+      ].find(
+        (candidate) =>
+          (
+            document.getElementById(
+              candidate.getAttribute("aria-labelledby") ?? "",
+            )?.textContent ?? ""
+          ).trim() === "Current investigations",
+      );
+
+      return {
+        page: document.getElementsByTagName("*").length,
+        // `null` rather than zero — an absent region and an empty one are
+        // different findings, which is this instrument's standing rule.
+        region: section?.getElementsByTagName("*").length ?? null,
+      };
+    });
+    const acceptance = (batch?.rows ?? []).filter(
+      (row) => row.kind === "long" && row.selfTest !== true,
+    );
+
+    results.push({
+      load: load + 1,
+      nodes: nodes.page,
+      regionNodes: nodes.region,
+      plantProved: observer?.proved ?? null,
+      plantWorstMs: observer?.worstMs ?? null,
+      framesOver50ms: acceptance.filter((row) => row.ms > 50).length,
+      worstFrameMs: Math.max(...acceptance.map((row) => row.ms), 0),
+      worstGapMs: Math.max(...(batch?.gaps ?? [0]), 0),
+      commits: batch?.state.commitTotal ?? null,
+      visibility: batch?.state.visibility ?? null,
+    });
+
+    await page.close();
+    await context.close();
+    say(
+      `    ${label}: load ${String(load + 1)}/${String(loads)} — ` +
+        `${String(nodes.page)} page nodes, ${String(nodes.region)} of them this region's, ` +
+        `${String(results.at(-1)?.framesOver50ms)} frames over 50 ms\n`,
+    );
+  }
+
+  return {
+    label,
+    holdRunning,
+    loads: results,
+    nodes: distribution(results.map((row) => row.nodes)),
+    regionNodes: distribution(
+      results
+        .map((row) => row.regionNodes)
+        .filter((count) => typeof count === "number"),
+    ),
+    loadsOver50ms: results.filter((row) => row.framesOver50ms > 0).length,
+    worstFrameMs: Math.max(...results.map((row) => row.worstFrameMs)),
+    worstGapMs: Math.max(...results.map((row) => row.worstGapMs)),
+    everyPlantProved: results.every((row) => row.plantProved === true),
+  };
+}
+
+// --- The arm, run from a terminal -----------------------------------------
+//
+// **A `main` guard rather than a second file**, which is Task 7.6.3's own
+// instruction. The guard compares the resolved entry path with this module's
+// own, so importing it — which `prove-instrument.mjs`, `topology-instrument.mjs`,
+// `sitting-frames.mjs` and one browser spec all do — runs nothing at all.
+
+const invokedDirectly =
+  process.argv[1] !== undefined &&
+  resolve(process.argv[1]) === resolve(import.meta.filename);
+
+if (invokedDirectly) {
+  const { acquireLock, releaseLockOnExit } = await import("./heavy-job.mjs");
+  const { mkdirSync, writeFileSync } = await import("node:fs");
+
+  const say = (line) => process.stdout.write(line);
+  const flag = (name, fallback) => {
+    const at = process.argv.indexOf(`--${name}`);
+    if (at === -1) return fallback;
+    const value = Number(process.argv[at + 1]);
+    return Number.isFinite(value) && value > 0 ? value : fallback;
+  };
+
+  if (!process.argv.includes("--investigations")) {
+    say(
+      "This module is a library; one arm runs from a terminal.\n\n" +
+        "  node scripts/overview-instrument.mjs --investigations\n" +
+        "  node scripts/overview-instrument.mjs --investigations --batches 4 --loads 10\n" +
+        "  node scripts/overview-instrument.mjs --investigations --ceiling 1.4\n\n" +
+        "`pnpm build` first: it drives the built backend and builds its own frontend.\n",
+    );
+    process.exit(1);
+  }
+
+  const batches = flag("batches", 4);
+  const loads = flag("loads", 10);
+  const ceiling = flag("ceiling", LOAD_CEILING);
+
+  say("\nThe investigations arm — Task 7.6.3\n\n");
+
+  const load = await readMachineLoad({ ceiling });
+  say(`  ${load.message}\n`);
+
+  if (!load.ok) {
+    say(
+      "\n  REFUSED. A corrupted assertion is red; a corrupted FIGURE is a plausible\n" +
+        "  number that gets published. Wait for the machine, or state the raise:\n" +
+        `  --ceiling <ratio> above ${String(LOAD_CEILING)}.\n`,
+    );
+    process.exit(1);
+  }
+
+  const lock = acquireLock(
+    "node scripts/overview-instrument.mjs --investigations",
+  );
+
+  if (!lock.ok) {
+    console.error(lock.message);
+    process.exit(1);
+  }
+
+  releaseLockOnExit();
+
+  // **A stream against the bare store, never the primary one** —
+  // `startProductionPair` refuses the unsafe combination by name, and the
+  // reason is that `index.ts` hangs Story 3.8's live bar writer off any
+  // configured stream.
+  const pair = await startProductionPair({
+    provider: "fixture",
+    databaseName: SAFE_STORE,
+  });
+
+  const { chromium } = await import("@playwright/test");
+  const browser = await chromium.launch();
+  const summary = {
+    startedAt: new Date().toISOString(),
+    load,
+    build: pair.build,
+    cadence:
+      "the real gateway on MARKET_DATA_PROVIDER=fixture — createFixtureStream " +
+      "ticks every 60 s, so one applied batch a minute. The market's own is " +
+      "6.8–16.1 a minute (LIVE-DATA.md §9.5/§10.2) and nothing offline " +
+      "reproduces it; the real gateway is used anyway because Task 4.8.2 " +
+      "measured that a furnished socket's narrower inter-frame gap gives the " +
+      "WRONG commit count.",
+    caveat:
+      "Every absolute figure here is a BROWSER figure and carries the ×1.00 " +
+      "caveat (Task 4.8.4: this calibrator reads ×1.00 in a renderer at " +
+      "gaps of 3.7–8.8 s), never the Node tight-loop one. Local, one machine, " +
+      "one store with no bars in it.",
+  };
+
+  try {
+    // --- Arm A: the region drawn, nothing held, no poll ------------------
+    say("\n1. `/` at feed cadence — ZERO investigations held (no poll)\n");
+
+    const zeroHeld = await measureFeedCadenceArm(browser, pair, {
+      label: "zero-held",
+      holdRunning: false,
+      batches,
+      say,
+    });
+    summary.zeroHeld = zeroHeld;
+
+    // --- Five real runs, through the real orchestrator -------------------
+    const SEEDS = ["ADP", "LOW", "TGT", "ROST", "CMI"];
+    const seeded = [];
+
+    for (const symbol of SEEDS) {
+      const response = await fetch(`${pair.backendOrigin}/investigations`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ symbol }),
+      });
+      seeded.push({ symbol, status: response.status });
+      await new Promise((done) => setTimeout(done, 400));
+    }
+
+    // **A settle, and NOT a guarantee that the runs have finished.** Story
+    // 7.2 measured the six-step pipeline at p50 32.0 ms — but that is a warm
+    // pipeline against a populated store, and this harness drives
+    // `marketpulse_bare`, where five of the six steps refuse on an absent
+    // read, and a bare store's first runs have been observed still `running`
+    // well past it. So the statuses below are **whatever the store says at
+    // this instant**, recorded rather than asserted, and the byte figure
+    // beside them is a figure about those statuses — `completed` is two bytes
+    // longer than `running` per row, which is the whole difference between
+    // this answer and the furnished one the poll arm measures.
+    await new Promise((done) => setTimeout(done, 2_000));
+
+    const listed = await (
+      await fetch(`${pair.backendOrigin}/investigations`)
+    ).json();
+
+    summary.seeded = {
+      posted: seeded,
+      total: listed.total,
+      rows: listed.investigations.map((row) => ({
+        symbol: row.subjectSymbols[0],
+        status: row.status,
+      })),
+      // The route's own answer, measured rather than furnished — the byte
+      // figure the poll's second axis is read against.
+      bytes: Buffer.byteLength(JSON.stringify(listed)),
+    };
+
+    say(
+      `  seeded ${String(listed.total)} investigations, ` +
+        `the route's own answer is ${String(summary.seeded.bytes)} B\n`,
+    );
+
+    // --- Arm B: five held, one running, so the poll is armed -------------
+    say(
+      "\n2. `/` at feed cadence — FIVE held, one `running` (the poll armed)\n",
+    );
+
+    summary.fiveHeldOneRunning = await measureFeedCadenceArm(browser, pair, {
+      label: "five-held-one-running",
+      holdRunning: true,
+      batches,
+      say,
+    });
+
+    // --- Arm C: the cold-load regression re-measure ----------------------
+    say(
+      "\n3. Cold loads of `/` — Story 6.2's baseline (18.6–18.7 ms) re-measured\n",
+    );
+
+    summary.coldLoadZeroHeld = await measureColdLoads(browser, pair, {
+      label: "cold-zero-held",
+      loads,
+      say,
+    });
+    summary.coldLoadFiveHeldRunning = await measureColdLoads(browser, pair, {
+      label: "cold-five-held-one-running",
+      loads,
+      holdRunning: true,
+      say,
+    });
+  } finally {
+    await browser.close();
+    await pair.stop();
+  }
+
+  summary.endedAt = new Date().toISOString();
+  summary.loadAfter = await readMachineLoad({ ceiling });
+
+  const OUT = resolve(REPO_ROOT, ".capture/instrument");
+  mkdirSync(OUT, { recursive: true });
+  const file = resolve(
+    OUT,
+    `investigations-${summary.startedAt.slice(0, 19).replaceAll(/[:T]/gu, "-")}.json`,
+  );
+  writeFileSync(file, `${JSON.stringify(summary, null, 2)}\n`);
+
+  const headline = (arm) =>
+    `${arm.label}: ${String(arm.batches)} batches, commits/batch ` +
+    `${JSON.stringify(arm.commitsPerBatch)} ` +
+    `(p50 ${String(arm.commitsPerBatchDistribution?.p50 ?? null)}), ` +
+    `poll ${String(arm.poll.requests)} requests ` +
+    `(${String(arm.poll.perMinute)}/min, ${String(arm.poll.bytesPerMinute)} B/min), ` +
+    `poll commits ${String(arm.poll.commits)}, ` +
+    `background ${String(arm.backgroundCommits)}, ` +
+    `calibrator p50 ${String(arm.calibrator?.p50 ?? null)} ms, ` +
+    `${String(arm.calibratorScreen.discarded)}/${String(arm.calibratorScreen.kept + arm.calibratorScreen.discarded)} discarded`;
+
+  say(
+    `\n${headline(summary.zeroHeld)}\n${headline(summary.fiveHeldOneRunning)}\n\n` +
+      `cold zero-held: page nodes ${JSON.stringify(summary.coldLoadZeroHeld.nodes)}, ` +
+      `region nodes ${JSON.stringify(summary.coldLoadZeroHeld.regionNodes)}, ` +
+      `${String(summary.coldLoadZeroHeld.loadsOver50ms)}/${String(loads)} loads over 50 ms, ` +
+      `worst frame ${String(summary.coldLoadZeroHeld.worstFrameMs)} ms, ` +
+      `worst gap ${String(summary.coldLoadZeroHeld.worstGapMs)} ms, ` +
+      `every plant proved ${String(summary.coldLoadZeroHeld.everyPlantProved)}\n` +
+      `cold five-held:  page nodes ${JSON.stringify(summary.coldLoadFiveHeldRunning.nodes)}, ` +
+      `region nodes ${JSON.stringify(summary.coldLoadFiveHeldRunning.regionNodes)}, ` +
+      `${String(summary.coldLoadFiveHeldRunning.loadsOver50ms)}/${String(loads)} loads over 50 ms, ` +
+      `worst frame ${String(summary.coldLoadFiveHeldRunning.worstFrameMs)} ms, ` +
+      `worst gap ${String(summary.coldLoadFiveHeldRunning.worstGapMs)} ms, ` +
+      `every plant proved ${String(summary.coldLoadFiveHeldRunning.everyPlantProved)}\n\n` +
+      `${file.replace(`${REPO_ROOT}/`, "")}\n`,
+  );
+}
