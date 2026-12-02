@@ -260,6 +260,91 @@ or a zero-argument `new Date()`.
 
 ---
 
+## Amended 2026-12-02 (Story 7.6, Gate 1 — built by Tasks 7.6.1 and 7.6.2): there is a SECOND way investigation state reaches a browser, and it is a request/response route with a self-terminating poll rather than a stream
+
+**Nothing above became false.** Decisions 1–3 describe how **one**
+investigation's own event sequence reaches the surface that started it, and
+that is unchanged: `POST /investigations` then `GET /investigations/:id/events`,
+hijacked SSE, monotonic `seq`, an 80-second keepalive. What this amendment adds
+is the transport for a **different question** — _what investigations exist
+today_ — which `/`'s `Current investigations` region asks and which no stream
+on this ADR's own terms could answer, because an SSE channel is addressed by an
+investigation id and this reader does not yet know one.
+
+**Decision 1's own premise is confirmed rather than revised.** It argued the
+provider must be addressed by id because _"Story 7.6's `Current investigations`
+region on `/` is specified as a **list** … and a UI driven by polling or by a
+second stream subscription has to be able to name *which* one it is asking
+about."_ Story 7.6 shipped the first of those two — polling — and the
+addressing held unchanged: `streamEvents(id, fromSeq)` and `cancel(id)` took no
+new argument and the new route needed none of them.
+
+**Decided at Gate 1, from three independent shaping passes, and the trigger
+that fired is not this ADR's.** This region is the first piece of state **two
+features must agree about that neither owns** — a security page and `/` — which
+is [`ADR 0023`](0023-the-frontend-state-layer-the-cache-with-no-clock-and-what-a-green-frontend-suite-certifies.md)'s own
+pre-committed reversal trigger, firing exactly as worded. Four parts:
+
+1. **A new `GET /investigations` route**, answering an **envelope**
+   (`{ investigations, total }`) rather than a bare array, so a later field is
+   additive rather than a wire break.
+2. **A narrow summary wire type**, `WireInvestigationSummary` — `id`, the one
+   subject ticker, `status`, `createdAt`, and **no `steps`** — a projection of
+   `Investigation` through this repository's established `WireFields`/`toWire`
+   idiom, never a hand-built parallel object. The full `WireInvestigation` of
+   Decision 3 was rejected for this reader at roughly **nine times the bytes a
+   row** for fields the row never draws. The measured answer for five rows is
+   **686 B** (`content-length`, verbatim).
+3. **A self-terminating poll on the frontend.** The region fetches on
+   mount/route-entry and polls on `INVESTIGATIONS_POLL_INTERVAL_MS =
+HEALTH_POLL_INTERVAL_MS / 3` = **10,000 ms**, **only while the answer it is
+   holding contains a `running` row**, stopping the moment none does. The
+   `ceiling / 3` form is this codebase's own derivation at a third transport
+   (`KEEPALIVE_INTERVAL_MS = DISCONNECTED_AFTER_MS / 3`,
+   `SSE_KEEPALIVE_INTERVAL_MS = INGRESS_IDLE_TIMEOUT_MS / 3`), and **both
+   bounds are asserted**: `API_TIMEOUT_MS` (5,000) is the floor, or a hung
+   request is still outstanding when the next poll starts; the 30,000 ms health
+   poll is the ceiling, being the only other poll this application runs and
+   about a fact that moves less often.
+4. **The selection rule is a pure function in `packages/shared`** —
+   `selectCurrentInvestigations(rows, { asOf, limit })`, running-before-terminal
+   then `createdAt` descending, tie-broken on `id`, capped at **5** — taking
+   `asOf` as an argument and reading no clock, on `selectMovers`' own precedent.
+
+**Two transports explicitly rejected, both recorded because the second was the
+obvious one.**
+
+- **Tying this region to the market-feed's own batch cadence** — i.e. carrying
+  the list on the `overview` frame, the way every other region on `/` gets its
+  data. Rejected unanimously across three shaping passes: that cadence is a
+  fact about **the market** and an investigation is a fact about **this
+  process**, so the coupling would make the region silent out of hours and
+  **permanently silent on CI**, where the store has zero bars and no frame ever
+  applies. It would also have widened `ADR 0038`'s single join — the one thing
+  `one-producer-of-the-overview-aggregate` holds — for a quantity that is not
+  market data at all.
+- **A second SSE stream**, a list-level channel. Rejected as disproportionate:
+  an SSE body is an open connection per tab for a fact that changes only when
+  somebody presses a control, it would need its own keepalive against the same
+  240-second ingress ceiling, and `reply.hijack()`'s own documented cost above
+  (every bypassed Fastify hook re-stated by hand at the hijack site) would be
+  paid a second time for a reader that can be served by one 686-byte GET.
+
+**What the poll's self-termination costs, stated rather than hidden.** A run
+started **after** this list settled all-terminal — on another surface, or by
+another visitor — does not appear until the next page load. `docs/GAPS.md`
+carries it as the stated cost of this decision rather than a defect in it; AC
+8's own buildable direction (a `running` row this region is already drawing
+reaching its terminal state, with no reload) is what the poll exists for and is
+proved in `overview-investigations-live.spec.ts`.
+
+**Reversal trigger for this amendment, as a condition:** _the first producer of
+an investigation that is not a press on the surface currently on screen_ —
+Epic 10's agent. At that point the poll's interval stops being a cost and
+becomes a product decision about how long a reader waits to learn something
+started without them, and a list-level stream is back on the table with a real
+reason behind it.
+
 ## Consequences
 
 - **A later `AgentProvider` implementation (Epic 10, model-backed) swaps in

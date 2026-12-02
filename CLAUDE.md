@@ -135,7 +135,11 @@ dated measurement left standing on purpose — take the count from
 **Epic 4 (Market Overview): complete, nine stories, closed 2026-10-13.** The
 landing page is the product's front door rather than a placeholder: **seven
 named regions, four of them holding live figures** (**five since 2026-10-17** —
-Story 5.4 filled `Unusual activity`, and only **two** are now `reserved`)
+Story 5.4 filled `Unusual activity`, and ~~only **two** are now `reserved`~~ —
+**false since 2026-12-02: Story 7.6 filled `Current investigations`, and NONE
+is `reserved`. All seven hold content, and `Region`'s own `reserved` hatch —
+keyed on `children === undefined` — has no call site left on any route;
+`/securities` still defers three regions, through a different component**)
 computed by **one join** over
 the whole tracked universe, and **twenty-four destinations** a reader can leave
 from. Two ADRs — **0040** (what _current_ means: the five-minute observation
@@ -502,8 +506,10 @@ Task 4.7.11's routed "a degraded region reads as one nobody has built"
 finding is **discharged for this region, by measurement** — `MarketTopology`
 always renders children, so `Panel`'s `reserved` hatch structurally cannot
 engage here — and found **sharper** for the rest of the screen: with this
-region and `Unusual activity` both filled, `Current investigations` is now
-the only badged hatch left on `/`, which is itself the condition the
+region and `Unusual activity` both filled, ~~`Current investigations` is now
+the only badged hatch left on `/`~~ — **false since 2026-12-02: Story 7.6
+filled it, so there is NO badged hatch on `/` and the finding is
+undischargeable rather than sharper** — which is itself the condition the
 original finding was watching for. The native context-menu question Story
 6.4 left open is closed: the menu is left alone, because filtering added no
 third kind of press to the canvas; the real bug beside it (a right-click
@@ -773,6 +779,142 @@ handed this story was deferred again, re-owned to the first surface
 meant to explain an absent highlight (Epic 8, likely). And nobody has
 watched any of this against a deployed backend — `LIVE-REHEARSAL.md`
 carries an unwatched row.
+
+**Story 7.6 (The Landing Page's Last Reserved Region): all four tasks
+shipped 2026-12-02, and the headline is a sentence about the whole
+screen rather than about one region — EVERY region on `/` now holds
+something.** `Current investigations` had drawn `Panel`'s `reserved`
+hatch and the words `EPIC 7` since Epic 4 built the screen; it now
+lists up to five investigations this backend holds — running first,
+then `createdAt` descending, tie-broken on `id` — each row naming its
+subject security, its company name and its investigation's status in
+`INVESTIGATION_STATUS_LABEL`'s own words beside a glyph **extracted**
+from the checklist's own `StepGlyph` rather than copied (`LifecycleGlyph`,
+on `DirectionGlyph`'s precedent), each opening that security's page.
+**`Region`'s `reserved` hatch — keyed on `children === undefined` — now
+has no reachable call site on any route** (read it precisely:
+`/securities` still defers three of its eight regions, through a
+different component and without the hatch), which is the consequence
+with the longest reach:
+Task 4.7.11's routed _a degraded region reads as one nobody has built_
+is **undischargeable rather than open**, because the comparison it asks
+for is between two regions on one screen and this screen no longer holds
+one of them — the browser spec that used the hatch as its **positive
+control** had it retired in the same change (found red at all four
+widths by Task 7.6.1's own run, not discovered later), and `docs/GAPS.md`
+owns the residue under the condition _the next region deferred on this
+screen_, which may never fire.
+
+**The transport is the part a later story will need, and the trigger
+that fired is not this epic's.** This region is the first piece of state
+**two features must agree about that neither owns** — a security page
+and `/` — which is ADR 0023's own pre-committed reversal trigger,
+firing exactly as worded. It answers a **new `GET /investigations`
+route** carrying a narrow summary wire type (`id`, the one subject
+ticker, `status`, `createdAt`, no `steps` — roughly a ninth of the bytes
+a full `WireInvestigation` row would ship for fields the row never
+draws; **686 B** measured for five rows) inside an **envelope**, read by
+a **self-terminating poll** at `INVESTIGATIONS_POLL_INTERVAL_MS =
+HEALTH_POLL_INTERVAL_MS / 3` = **10,000 ms** that runs **only while the
+list holds a `running` row** — the `ceiling / 3` form this codebase
+already derives at two other transports, with **both bounds asserted**
+(the 5,000 ms request deadline is the floor, or a hung request overlaps
+the next poll for ever). **Tying this region to the market feed's own
+batch cadence was rejected by name** — three independent shaping passes
+found that coupling would make it silent out of hours and **permanently
+silent on CI** — as was a second SSE stream. ADR 0050's dated amendment
+carries all of it.
+
+**Three of the eight original acceptance criteria were corrected or
+struck before any code was written**, by five parallel shaping passes.
+**AC 4** (no row renders as a link with nothing behind it) was **struck
+as vacuous**: every investigation has exactly one subject security and
+every ticker has a real page, so `Investigation.subjectSymbols` narrowed
+from `readonly Ticker[]` to exactly `readonly [Ticker]` — not merely a
+non-empty tuple, which would leave _which security does a two-subject
+row link to_ unanswered — with a reversal trigger (_the first
+investigation with more than one subject symbol_, Epic 8's workspace).
+**AC 8's reverse direction was struck as unbuildable**: this region has
+no mechanism to close, cancel or complete an investigation, so there is
+no producer for a signal travelling the other way; the one buildable
+direction is built and proved without a navigation. And the
+**cadence-coupling paragraph** in the story's own description — that
+this region would re-render at the feed's rate whether or not any
+investigation changed, which `EPIC.md`'s hand-off from Epic 4's close
+had handed it as a measured fact — was **struck at Gate 1** and is the
+one constraint in that hand-off Story 7.6 declined.
+
+**Two measurement claims, both answered as differences rather than
+levels.** **AC 5**: the region is **259 px in all four of its content
+states** (zero, one, five, truncated) at 1440×900 / 1024×900 / 768×800 /
+390×780 / 1440×500, and **259 px** again at **1440×680** — twenty-two
+readings, each state produced by seeding the running backend through
+`POST /investigations`, with `document scrollHeight` at **1,919 at 1440
+in every state**, so the held-row padding kept the lower page from
+stepping and the region scrolls at neither of the two height pairs this
+screen is known to be sensitive at. **This is a person's own look,
+verified by nothing below it** — `docs/GAPS.md` carries it with its
+`pnpm probe` re-measure and an owner condition (the next change to
+either of the two CSS modules that can move it). **AC 7**: this region's
+own per-batch cost is **zero**, and the honest statement is the
+comparison rather than the absolute — the same commit count per applied
+batch with the region empty and with five rows held and the poll armed,
+`[2,2,2,2]` against `[2,2,2,2]` on one run and `[3,3,3,3]` against
+`[3,3,3,3]` on an independent re-take, where what moved between them is
+the instrument's own `ambiguousAtClockPhase` (0 → 10/8: a batch's commit
+and `useMarketClock`'s 1 Hz commit are indistinguishable by
+construction at `CLOCK_PHASE_MS = 20`, and nothing here can separate
+them). The poll's own axis, which Epic 4's figures contain nothing of:
+**5.94 requests and ~4 KB a minute while a `running` row is held and
+exactly nothing when one is not**, one commit per answer, against the
+**~59 KB `bars` frame this page already receives every batch**. The cold
+load is **not in breach**: 0 of 10 loads over 50 ms and a worst rAF gap
+of **18.7 ms** in both conditions against **Story 6.2's 18.6–18.7 ms**
+— and the baseline matters, because an earlier draft read a
+contention-inflated 27.5 ms against the **superseded** 24.7/34.7 ms band
+and called it clean, which would have buried a 9 ms step had one been
+real. A page-level node total is **retired as non-comparable** (447 was
+measured before three of the seven regions existed); this region is
+**64 nodes of 542** empty and **63 of 541** full.
+
+**Four real defects were found by running rather than by reading, three
+of them in this story's own new tests.** A documented
+`docs/GAPS.md` entry that did not exist (the route's own docblock claimed
+one); `isCurrentInvestigationOrder` dead with three comments saying
+otherwise, now wired into the frontend's body predicate so a misordered
+answer **refuses the whole body**; `StepGlyph`'s totality guarantee
+silently weakened by delegating to a superset union, restored as an
+explicit map `satisfies Record<ChecklistStepStatus, LifecycleState>`;
+and — the one worth remembering — **two new tab-stop tests that seeded
+nothing at all**, pressing one symbol six times on the reasoning that
+`POST /investigations`' second-press idempotency made the sequence
+load-bearing. That reasoning had the mechanism exactly backwards:
+idempotency is what **destroyed** the seed, six presses produced **one**
+row, no list was ever cut, and the tests passed only by riding rows
+other specs had left in the one in-process store `pnpm e2e` shares. Run
+against a freshly restarted backend they fail outright. Six **distinct**
+symbols is the repair, with each test now asserting its seed exceeds the
+row cap before it seeds anything.
+
+**What shipped open, named with owners.** **Every visitor sees every
+other visitor's investigations**, including in the region's own
+denominator — accepted rather than decided differently, because V1 has
+no authentication to scope a read to, owned by _the first story that
+gives this product a real identity_. **A run started after the list
+settles all-terminal does not appear until the next page load** — the
+stated cost of the self-termination rule, owned by _the first producer
+of an investigation that is not a press on the surface currently on
+screen_ (Epic 10's agent). And **`No investigations yet.` is honest
+about this process and reads as a claim about history**: the store is a
+200-entry in-memory map with process lifetime, so a deploy makes that
+sentence true again after five real runs a reader watched complete,
+with no third state to draw until a store outlives the process — owned
+by **Epic 12's persistence**. **What no gated machine and no person has
+ever seen**: nobody has watched this region against a deployed backend,
+and `LIVE-REHEARSAL.md`'s new row for it is the **first** in that ledger
+whose subject needs no market at all — an investigation is a fact about
+this process rather than about the tape, so this is the rare row a
+sitting could clear at any hour.
 
 ### What a user can see today
 
@@ -1088,9 +1230,16 @@ shipped** (the last on 2026-10-08)~~ — **and false again since 2026-11-01:
 only `Current investigations` is still `reserved`.** `Market topology`'s own
 reversal trigger — _the first commit that renders a graph node_ — fired, and
 the interim layout reverted to the canvas's end state exactly as that
-trigger's own wording promised: Story 6.2. One
+trigger's own wording promised: Story 6.2. ~~One
 of the seven belongs to a later epic by name now —
-`Current investigations` is Epic 7+'s. What the screen must **not** grow is a second
+`Current investigations` is Epic 7+'s.~~ — **and false a THIRD time since
+2026-12-02: Story 7.6 filled it, so NONE of the seven is `reserved` and none
+belongs to a later epic.** `Region`'s `reserved` state now has no reachable
+call site on any route (`/securities` still defers three of its eight regions,
+through a different component and without the hatch), which retired a browser spec's positive control
+and left Task 4.7.11's _a degraded region reads as one nobody has built_
+**undischargeable** rather than open — `docs/GAPS.md` carries it, owned by the
+condition _the next region deferred on this screen_. What the screen must **not** grow is a second
 clock or a second connection word; `pnpm invariants` refuses both by name.
 They can type `nv` and open NVDA; the address becomes `/securities/NVDA` and a
 cold link works. **The field that does it is on the page's heading row since
@@ -1320,8 +1469,13 @@ empty for the first five minutes of every deployment, and has never held one
 entry on any machine not serving a real market. `LIVE-REHEARSAL.md` carries row
 **5.2 unwatched**, and `pnpm invariants` refuses Epic 5's close with it.
 
-**And since 2026-10-17 `/`'s LAST reserved region draws, which is Story 5.4 —
-so five of the seven hold figures and the landing page is finished.**
+**And since 2026-10-17 a reserved region on `/` draws, which is Story 5.4 — so
+~~five of the seven hold figures and the landing page is finished~~ — **false
+since 2026-12-02: five of the seven then, SEVEN of seven now, and the landing
+page is finished NOW rather than then.** Story 6.2 filled `Market topology` on
+2026-11-01 and Story 7.6 filled `Current investigations` on 2026-12-02; this
+sentence also called 5.4's the **last** reserved region, which it was not —
+two were still hatched on the day it was written.**
 `Unusual activity` lists the **ten** securities whose last five-minute move sits
 furthest out in **their own 60-session history**, ~~ranked by the price
 percentile and drawn as an **ordinal** (`99th`) with the word `percentile` in

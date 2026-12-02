@@ -59,3 +59,53 @@ Three consequences:
   paired with a pass table: the populations a surface states have to come from
   somewhere when the per-security rows are absent. A persistence layer that
   joins only the row table will under-report and look correct.
+
+## Handed here by Story 7.6's close — 2026-12-02 (Task 7.6.4): a shipped sentence on `/` is honest only about THIS PROCESS, and you are the first thing that can make a truer one
+
+**Written here rather than linked, because a pointer is what a reader follows
+when they already know to look.** `/`'s `Current investigations` region draws
+`No investigations yet.` when the list is empty
+(`NO_INVESTIGATIONS`, `apps/frontend/src/investigations/current-investigations.ts`).
+`InvestigationStore` is a **200-entry in-memory map with process lifetime**
+(`apps/backend/src/investigation-store.ts`), so a deploy, a crash-loop restart
+or a scale event empties it and `GET /investigations` answers
+`{"investigations":[],"total":0}`.
+
+**The sentence is then correct about the only thing the product knows and wrong
+about what a reader takes from it.** _Yet_ is a word about history: it says
+nobody has started one. What is true is that **this process has no memory of
+one** — five real runs a reader watched complete half an hour ago can have been
+started, drawn and read, and the sentence still says `yet`. The region's own
+denominator (`Showing 5 of 9`) resets with it.
+
+**Today there is no third state to draw, and that is why this is yours.** A
+restarted process cannot tell _nothing was ever started_ from _I have
+forgotten_: the distinction needs a store that outlives it. The honest
+alternative without one would be a sentence hedged about a mechanism
+(_"nothing since this backend started"_), which would be noise on the great
+majority of loads where the two readings agree and which this screen's own
+register — short, noun-first, no connection word, no second clock — refuses.
+`docs/GAPS.md` carries it under _the region's zero-state sentence is honest
+about THIS PROCESS and reads as a claim about history_.
+
+**Owner condition, stated so it can fire rather than be remembered**: _the
+first store that holds an investigation across a process restart_. When it
+does, three things are decidable that are not decidable now.
+
+1. **A truer empty sentence exists** — and only then. Whether it is still
+   `No investigations yet.` becomes a real choice rather than the only option.
+2. **The cap and the recency rule acquire a horizon they do not have.** Story
+   7.6's Gate 1 decided `recently completed` as **cap and recency only** — the
+   list is sorted running-first then `createdAt` descending, capped at five,
+   with **no time window and no clock read anywhere in the region** — precisely
+   because `Investigation` has **no settled timestamp**:
+   `completedAt`/`failedAt`/`cancelledAt` exist only on the transient wire
+   events and are never stored on the investigation object. A durable store is
+   the first place storing one is worth doing, and the first place a window
+   would be a measured duration rather than an invented one.
+3. **A per-visitor scoping has somewhere to live, and still will not be
+   enough.** `docs/GAPS.md` also carries _`GET /investigations` is not scoped
+   to a visitor_ — every visitor sees every investigation this process holds.
+   That entry is deliberately **not** owned by this epic: persistence gives an
+   owner column somewhere to sit, but what it needs is an **identity**, and
+   this product has none. Do not read the two entries as one job.

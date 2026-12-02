@@ -87,15 +87,42 @@ the evening that fills those rows, ordered by what expires soonest.
 `/` draws **seven** regions. [`PRODUCT_SPEC.md`](../PRODUCT_SPEC.md) §9 sketches
 them; this epic fills **four** (and Story 5.4 filled a fifth on 2026-10-17).
 
-| Region                   | Holds                                                                                                                                    | Owner           |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `Market proxies`         | `SPY` `QQQ` `DIA` `IWM` — price, change, arrival mark                                                                                    | Story 4.2 ✔     |
-| `Sector performance`     | eleven ranked sector SPDRs, each its benchmark's own move                                                                                | Story 4.3 ✔     |
-| `Market breadth`         | three counts, a remainder and a net headline                                                                                             | Story 4.4 ✔     |
-| `Movers`                 | `GAINERS` and `LOSERS`, five rows each                                                                                                   | Story 4.5 ✔     |
-| `Market topology`        | **a live graph of 516 securities clustered by sector, pan/zoom, a `Reset view` control, a real retry on a failed universe request**      | **Story 6.2 ✔** |
-| `Unusual activity`       | **ten ranked rows — the composite score, a tinted direction glyph, the day's band in the head, three populations, the cohort and a cut** | **Story 5.6 ✔** |
-| `Current investigations` | `reserved`                                                                                                                               | **Epic 7+**     |
+| Region                   | Holds                                                                                                                                                                  | Owner           |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `Market proxies`         | `SPY` `QQQ` `DIA` `IWM` — price, change, arrival mark                                                                                                                  | Story 4.2 ✔     |
+| `Sector performance`     | eleven ranked sector SPDRs, each its benchmark's own move                                                                                                              | Story 4.3 ✔     |
+| `Market breadth`         | three counts, a remainder and a net headline                                                                                                                           | Story 4.4 ✔     |
+| `Movers`                 | `GAINERS` and `LOSERS`, five rows each                                                                                                                                 | Story 4.5 ✔     |
+| `Market topology`        | **a live graph of 516 securities clustered by sector, pan/zoom, a `Reset view` control, a real retry on a failed universe request**                                    | **Story 6.2 ✔** |
+| `Unusual activity`       | **ten ranked rows — the composite score, a tinted direction glyph, the day's band in the head, three populations, the cohort and a cut**                               | **Story 5.6 ✔** |
+| `Current investigations` | ~~`reserved`~~ — **up to five ranked rows since 2026-12-02: a security, its investigation's status, a link to that security's page, and the region's own denominator** | **Story 7.6 ✔** |
+
+**Amended 2026-12-02 by Story 7.6: all SEVEN hold content and NONE is
+`reserved`.** `Current investigations` draws the last of them — the first
+region on this screen whose subject is not the market at all but **this backend
+process**, which is why its data rides neither the overview aggregate nor the
+market-stream frame: it reads its own `GET /investigations` on mount and polls
+on a derived 10-second interval **only while a `running` row is held**
+(ADR 0050's own 2026-12-02 amendment carries the transport decision and the two
+alternatives it refused). Two consequences for this document's own claims.
+**`Panel`'s `reserved` state is now unreachable anywhere in the shipped
+product** — so §9's own routed finding, that _a degraded region reads as one
+nobody has built_, is **undischargeable rather than discharged** until a region
+on this screen is next deferred; `docs/GAPS.md` carries the retired positive
+control with that condition as its owner. **Read that precisely, because the
+obvious generalisation is wrong**: it is `Region`'s own `reserved` state —
+keyed on `children === undefined`, verified 2026-12-02 by the absence of any
+self-closing `<Region … />` in either route — that has no call site left.
+`/securities` still defers three of its eight regions, through a **different
+component** (`RegionPlaceholder`: a dashed field on the sunken ground with one
+micro-label, no hatch), so _this product no longer defers anything_ would be
+false; what is true is that **nothing on any route draws the hatch this screen's
+own finding was about.** And this region is **one height,
+259 px, in all four of its own content states** at 1440×900 / 1024×900 /
+768×800 / 390×780 / 1440×500 and at 1440×680, so §1.4's own trigger — a
+reserved region's floor being set by the change that draws its content — did
+**not** fire a fourth time: the held-row padding kept `document scrollHeight`
+at **1,919 at 1440 in every state**, and the lower page did not step.
 
 **Amended 2026-11-01 by Story 6.2: six of the seven hold content and only ONE
 is `reserved`.** `Market topology` draws for real — `TOPOLOGY.md` has the
@@ -302,6 +329,32 @@ reason above, and `Current investigations` is now the **only** badged hatch on
 this screen, so a badge-less one reads more like house style than it did when
 this finding was written. Nothing in Epic 6 repairs that; `docs/GAPS.md` carries
 it with its own condition.
+
+> **Corrected 2026-12-02 by Task 7.6.4, at Story 7.6's close — the two
+> paragraphs above describe a mechanism that no longer exists, and the finding
+> they track is now UNDISCHARGEABLE rather than open.** Story 7.6 filled
+> `Current investigations`, which was both _the only badged hatch on this
+> screen_ and `overview-market-topology-degraded.spec.ts`' own **positive
+> control**. There are now **zero** `reserved` regions anywhere in the shipped
+> product, so that spec no longer asserts the pair: the control was **retired**
+> in the same change rather than patched around (Task 7.6.1, which found it red
+> at all four widths the moment the region was filled), and what the spec still
+> asserts is the degraded topology's own treatment in **absolute** terms —
+> `solid plain`, four buttons, a named `Try again`, no `Epic \d` anywhere in
+> it. The measurement above stands as the dated record of what was true on
+> 2026-11-11; what is no longer true is _"with the deferred region as the
+> positive control"_ and _"`Current investigations` is now the only badged
+> hatch"_ — there is no badged hatch at all. **The general finding is still not
+> discharged, and now cannot be**: the comparison it asks for is between two
+> regions a reader meets **on one screen**, and this screen no longer holds one
+> of them (Storybook reviews `Panel`'s `reserved` shape side by side, which is
+> not that claim). `docs/GAPS.md` carries it under _`Panel`'s `reserved` state
+> is no longer reachable on any real route_, owned by the condition **the next
+> region deferred on this screen** — which may never fire. The rollback half of
+> the paragraph above is unaffected: a rollback aggregate still draws the
+> deferred hatch on `Market breadth`, `Movers` and `Unusual activity`, for the
+> same mechanical reason, and that is now the **only** way a reader meets the
+> hatch at all.
 
 **And since 2026-11-11 the topology's head carries a second control, which is
 the first time a region on this screen has had two** (Task 6.8.1): a `Sector`
