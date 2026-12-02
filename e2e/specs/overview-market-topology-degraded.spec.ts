@@ -263,16 +263,53 @@ async function readRegion(
 }
 
 /**
+ * **The region has reached a shape that is not still loading** — a retrying
+ * wait, in front of the stability loop below, and it is the one thing two
+ * agreeing reads cannot establish on their own.
+ *
+ * Added 2026-12-02 after a real race: under parallel-worker contention
+ * `04-no-provider` was recorded with the region's **chrome alone** — the
+ * graph's whole accessible sentence missing — and its own plant line read
+ * `relationships served=1` where every neighbour in its collision class read
+ * `2`. Nothing was wrong with the state; the page had simply been read before
+ * its universe request resolved, and `MarketTopology`'s `loading` return is a
+ * bare frame, so **two reads 300 ms apart agree perfectly while it is still
+ * in flight** and `settled` comes back `true` about a half-drawn region. The
+ * failure then lands on a collision assertion a full second later, naming two
+ * states that do in fact read identically.
+ *
+ * Every one of the nine states terminates in exactly one of two shapes — the
+ * drawn graph (`data-topology="canvas"`, which carries the accessible
+ * sentence in the same `return`) or the `failed` state's own `Try again`
+ * (row 06, the only row whose universe request does not succeed) — so this
+ * waits for either and asserts nothing whatever about what is written inside
+ * them. The content every row is judged on is unchanged.
+ */
+async function awaitTerminalShape(page: Page): Promise<void> {
+  const section = region(page);
+  await expect
+    .poll(
+      async () =>
+        (await section.locator('[data-topology="canvas"]').count()) +
+        (await section.getByRole("button", { name: /Try again/u }).count()),
+      { timeout: 15_000 },
+    )
+    .toBeGreaterThan(0);
+}
+
+/**
  * **A settled read is two reads 300 ms apart agreeing** — the landing grid's
  * own rule, and it is needed here for the same reason: `/` re-renders
  * 13.6–32.2 times a minute in every degraded state, so a state read once may
- * differ only in which render was caught.
+ * differ only in which render was caught. It is preceded by
+ * {@link awaitTerminalShape}, because agreement is not arrival.
  */
 async function settledRead(page: Page): Promise<{
   text: string | null;
   treatment: string;
   settled: boolean;
 }> {
+  await awaitTerminalShape(page);
   let previous = await readRegion(page);
   for (let attempt = 0; attempt < 8; attempt += 1) {
     await page.waitForTimeout(300);

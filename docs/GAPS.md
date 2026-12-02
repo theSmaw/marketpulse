@@ -7430,8 +7430,14 @@ span, and why the pair is worth photographing together rather than arguing
 about.
 
 **Owner: a person with a populated store, before Story 7.3 closes** — and
-`LIVE-REHEARSAL.md` carries no row for Epic 7 at all yet, which Story 7.7
-owes.
+~~`LIVE-REHEARSAL.md` carries no row for Epic 7 at all yet, which Story 7.7
+owes~~ — **false since 2026-11-27, corrected 2026-12-02 by Task 7.6.4's
+sideways check.** That ledger now carries **three** Epic 7 rows (7.4 written at
+Story 7.4's Phase 3 close, 7.5 at Story 7.5's Gate 2, 7.6 at Story 7.6's), all
+three **unwatched**. What Story 7.7 still owes is **registering Epic 7 in
+`REHEARSAL_LEDGER_EPICS`** — the mechanical gate that refuses an epic's close
+over an unwatched row does not yet know this epic exists — and a row for the
+sitting this entry is about, which none of the three covers.
 
 ## A TWELFTH entry for the standing screen-reader item — a transcript becomes a summary, and six items become a list, both reasoned from structure alone
 
@@ -8385,8 +8391,11 @@ five completed rows being **686 B** (`content-length`, verbatim). At the same
 stated rather than smoothed, because it is a different quantity: one is what
 the page received, the other is what the product would have sent.
 
-**And nobody has watched any of it.** `LIVE-REHEARSAL.md` carries no row for
-Epic 7 at all, which Story 7.7 owns — so these figures are a local store with
+**And nobody has watched any of it.** ~~`LIVE-REHEARSAL.md` carries no row for
+Epic 7 at all~~ — **corrected 2026-12-02 by Task 7.6.4's sideways check: it
+carries three (7.4, 7.5, 7.6), all unwatched; what Story 7.7 owns is
+registering Epic 7 in `REHEARSAL_LEDGER_EPICS` so the close gate can see
+them** — so these figures are a local store with
 no bars in it, one machine, load 3.21–4.12 across 8 cores, and the aggregate is
 ~2.0 KB of `unknown` for ever.
 
@@ -8403,3 +8412,113 @@ today** — Epic 10's agent, which is this transport's own recorded reversal
 trigger, because a list that changes without a reader pressing anything is the
 first state in which the poll's interval is a product decision rather than a
 cost. Until then the figure above is the whole of what a count can say.
+
+## `Current investigations` is one height because a PERSON read twenty-two boxes, and nothing re-reads them when its CSS next moves
+
+**Added 2026-12-02 by Task 7.6.4 at Story 7.6's close, for a criterion that
+says so on its own face.** AC 5 reads _"The region holds the same height across
+its own states … **This is a person's own look (`pnpm probe`, height viewports
+included), verified by nothing below it.**"_ — so this entry is not a
+discovered gap, it is the criterion's own stated instrument written down where
+the next author will meet it.
+
+**The figure is 259 px, and it is twenty-two readings rather than an
+invariant.** Task 7.6.3 produced each content state by seeding the running
+backend's own store through `POST /investigations` and read
+`panel.scrollable.areaInvestigations` off `pnpm probe`'s box output: **259 px**
+in the zero, one, five and truncated (`Showing 5 of 7`) states at **1440×900,
+1024×900, 768×800, 390×780 and 1440×500** — twenty of twenty — and **259 px**
+again at **1440×680** in the zero and five-row states, the second of the two
+height pairs this screen is known to be sensitive at (`Market topology`
+scrolls at 1440×500, `Unusual activity` at 1440×680). `document scrollHeight`
+read **1,919 at 1440 in every state**, which is the claim the held pads exist
+for: the lower page does not step. The region did not scroll in any reading —
+`pnpm probe` prints `clientHeight` against `scrollHeight` only when they
+differ, and it printed neither.
+
+**Nothing mechanical holds any of it.** jsdom applies no stylesheet and
+computes no layout, so every unit and component test in this repository is
+blind to this figure by construction; `overview-degraded-grid.spec.ts` and
+`overview-current-investigations-degraded.spec.ts` photograph this region's
+**states** and compare them to each other, never its **height** against a
+number. A `grid-template-rows` edit, a `composes:` target moving, a row's line
+box growing by a token — the defect Task 5.6.7 produced on `Unusual activity`'s
+own row, 33 px in an 18 px line box, **green on all 3,652 unit tests** — would
+move the whole lower page of `/` with every check in this repository still
+green.
+
+**And the pictures do not survive, which is worth knowing before going to look
+for them.** `pnpm probe` clears `.probe/` on every run, and its screenshot is
+viewport-scoped while this region sits at **y ≈ 1,433** on `/` — so none of the
+twenty images contained the subject at all. The box output above is the record.
+A throwaway third instrument beside it scrolled the element into view and read
+its own `boundingBox()`: **259 px, twenty of twenty, a third time**.
+
+**Re-measure:**
+
+```
+pnpm probe / --viewports 1440x900,1024x900,768x800,390x780,1440x500 --within "Current investigations"
+pnpm probe / --viewports 1440x680 --within "Current investigations"
+```
+
+once per content state, each state seeded through `POST /investigations` with
+symbols no `e2e/specs/` file investigates, and read
+`panel.scrollable.areaInvestigations`. Four states, two commands, under ten
+minutes — and the figure to beat is **259**.
+
+**Owner: the next change to `CurrentInvestigations.module.css` or to
+`RankedList.module.css`'s own `.investigations` track list** — a condition
+rather than a story number, because those two files are the only places a
+change can move this figure, and the author of that change is the only person
+who will be looking at this region at the moment the measurement matters.
+
+## The region's zero-state sentence is honest about THIS PROCESS and reads as a claim about history
+
+**Added 2026-12-02 by Task 7.6.4 at Story 7.6's close. Nothing is wrong with
+the shipped sentence; what is unstated is the scope it is true in.**
+
+`InvestigationStore` is a **200-entry in-memory map with process lifetime**
+(`apps/backend/src/investigation-store.ts`). A deploy, a crash-loop restart or
+a scale event on Azure Container Apps empties it completely, and
+`GET /investigations` then answers `{"investigations":[],"total":0}` —
+whereupon `/`'s `Current investigations` region draws
+`NO_INVESTIGATIONS = "No investigations yet."`
+(`apps/frontend/src/investigations/current-investigations.ts`).
+
+**That sentence is correct about the only thing the product knows and wrong
+about the thing a reader will take from it.** _Yet_ is a word about history: it
+says nobody has started one. What is true is that **this process has no memory
+of one**, and five real runs a reader watched complete half an hour ago can
+have been started, drawn, and read — and the sentence still says `yet` after
+the next deploy. There is no third state to draw, because a restarted process
+cannot tell _nothing was ever started_ from _I have forgotten_: the distinction
+needs a store that outlives it, and the honest alternative today would be a
+sentence hedged about a mechanism (_"nothing since this backend started"_) that
+would be noise on the 99% of loads where the two readings agree, and which this
+screen's own register — short, noun-first, no connection word, no second clock
+— refuses by name.
+
+**So the sentence stays and the limitation is recorded.** It is the same shape
+as `Panel`'s `reserved`-state entry two sections up: a surface that cannot be
+wrong but can be read as claiming more than it knows.
+
+**The reader-visible blast radius is wider than the sentence.** The region's
+own denominator (`Showing 5 of 9`) resets with it, and the `docs/GAPS.md` entry
+above — _a run started after this list settled all-terminal does not appear
+until the next page load_ — compounds with it: a reader whose tab survives a
+backend deploy holds a list of five rows the backend no longer has, until their
+own next load replaces it with `No investigations yet.`
+
+**Re-measure:** start an investigation, confirm the row on `/`, restart the
+backend (`pnpm --filter @marketpulse/backend start`, or any deploy), reload `/`
+— the sentence reads `No investigations yet.` with five completed runs having
+genuinely happened.
+
+**Owner: Epic 12's persistence** — the first point at which an investigation
+outlives the process, and therefore the first point at which a store can tell
+_never started_ from _not remembered_ and a different sentence can be true.
+Stated as the condition rather than only the epic number: _the first store that
+holds an investigation across a process restart_. (Note the neighbouring
+no-auth entry above names Epic 12 too and is deliberately **not** owned by it —
+that one needs an **identity** to scope a read to, which persistence alone does
+not supply; this one needs only durability, which persistence is.)

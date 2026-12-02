@@ -203,3 +203,50 @@ policy**, not a record of an observation — Epic 5 proved that the expensive wa
 with 485 persisted rows carrying a figure computed the wrong way after a factor's
 definition turned out to be wrong. Nothing in `0017` records which policy
 produced a row.
+
+## Handed here by Story 7.6's close — 2026-12-02 (Task 7.6.4): `Investigation.subjectSymbols` is now a ONE-MEMBER TUPLE, and you are named as the trigger that widens it
+
+**Written here rather than linked, because a pointer is what a reader follows
+when they already know to look.** This is a type narrowing Story 7.6 took for
+its own reasons, with this epic named as the condition that reverses it — so
+this epic should expect to meet it rather than discover it.
+
+**`packages/shared/src/investigation.ts` declares
+`subjectSymbols: readonly [Ticker]`** — exactly one, not a non-empty tuple.
+Story 7.6's own AC 4 asked what a row with nothing behind it should render as,
+and the answer was that **no such state exists**: every investigation has
+exactly one subject security and every ticker has a real page, so the criterion
+was struck as vacuous and the single-subject fact made **structural rather than
+conventional**. The reason it is `[Ticker]` and not `[Ticker, ...Ticker[]]` is
+the part that matters to you: a non-empty tuple would have left _which security
+does a two-subject row link to_ unanswered while letting a two-subject
+investigation compile.
+
+**The reversal trigger, as worded: _the first investigation with more than one
+subject symbol_ — and Epic 8's workspace is named as the likely one.** Three
+things you inherit the moment you widen it, none of them free:
+
+1. **`/`'s `Current investigations` region has one activatable thing per row,
+   its ticker**, resolved at render through `<Link to={…}>` from the row's own
+   identity (`one-home-for-imperative-navigation` holds the rest). A row with
+   two subjects has **two answers to _what does Enter do_** — which is the
+   identical finding Epic 5's own hand-off recorded for `Unusual activity`'s
+   rows, arriving a second time. Decide what the row links to, or decide the
+   region draws a multi-subject investigation differently, before changing the
+   type.
+2. **The wire summary carries the tuple's own arity in its schema** —
+   `investigationSummaryProperties.subjectSymbols` is declared
+   `minItems: 1, maxItems: 1` (`apps/backend/src/routes/investigations.ts`),
+   and the shared predicate `isInvestigationListResponse`
+   (`packages/shared/src/investigation.ts`, run by the frontend's
+   `api-client.ts` on every answer) **refuses any row whose
+   `subjectSymbols.length !== 1`**. So widening the domain type without
+   widening both of those produces a route that serialises correctly and a
+   browser that drops the row, which is a region drawing fewer investigations
+   than exist with nothing on screen saying so. Note
+   `fast-json-stringify` **serialises rather than validates**, so the schema is
+   the declared contract and the predicate is the enforcement.
+3. **Story 7.4's zero-peers taxonomy gap is already owned by this epic** (the
+   first surface meant to tell a reader why no highlight was placed), and a
+   multi-subject investigation is the second question of the same shape: which
+   subject's peers get highlighted, and what the note says.

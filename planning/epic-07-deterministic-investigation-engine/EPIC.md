@@ -242,6 +242,113 @@ in breach of `PRODUCT_SPEC.md` §28 and `/securities` is. The page also commits
 holding live investigation state re-renders at that rate whether or not any
 investigation changed.
 
+### Checked back into 2026-12-02 by Task 7.6.4, at Story 7.6's close — all four constraints honoured, and two figures in the paragraph above are now superseded
+
+**The region is built.** `Current investigations` draws real rows as of Task
+7.6.1, so this hand-off is discharged and each of its four constraints gets a
+verdict rather than a promise. **Nothing here was found violated**; two
+measurements the section volunteered beside the constraints have since been
+re-taken and are no longer the right comparison, and one sentence it wrote
+about cadence was **rejected at Story 7.6's own Gate 1** rather than honoured.
+
+1. **Tab stop unconditionally — honoured, and tested in the state axe cannot
+   see.** `expectEveryRegionIsATabStop` passes on both routes, unmodified, and
+   `overview-region-order.spec.ts` gained two tests (768 and 390) that seed
+   **six distinct symbols** through `POST /investigations` and assert
+   `{ atLeast: 7 }` with the region **full** — the zero state is the easy case,
+   because a region with no destination in it cannot lose its stop to its own
+   contents. The populated state is the one `scrollable-region-focusable` is
+   structurally silent about (ADR 0039, Task 4.6.6). The region's name, order
+   and landmark did not move: `overview-region-order.spec.ts`' own DOM-order
+   assertion is unchanged. `scripts/breaks.mjs`'
+   `a-region-stops-being-a-tab-stop` needed **no repoint** — established by
+   running it, not by reading it: `Region.tsx` passes `scrollable`
+   unconditionally, so the break is indifferent to how many regions are
+   `reserved` (`matched: tabIndex -1`, red then restored byte-identical).
+2. **Grid row 3's content floor, and no scrolling — honoured, measured
+   twenty-two times.** The region is **259 px** in all four content states
+   (zero, one, five, truncated) at 1440×900 / 1024×900 / 768×800 / 390×780 /
+   1440×500, and **259 px** again at **1440×680** in two of them. It sits on
+   row 3 in every reading (`rows 522 491 259` at 1440) and **does not scroll at
+   any pair** — `pnpm probe` prints `clientHeight` against `scrollHeight` only
+   when they differ and printed neither. `document scrollHeight` is **1,919 at
+   1440 in every state**, so filling this region did not step the lower page,
+   which is what the held-row padding exists for. **One correction to this
+   constraint's own wording**: it names 1440×500 as the pair to watch, and
+   there are **two** — `Market topology` scrolls at 1440×500 and `Unusual
+activity` at 1440×680 (`CLAUDE.md`'s thirteen-pair re-measure). Both were
+   taken.
+3. **No second clock, no second connection word — honoured, by the two
+   invariants continuing to pass unmodified.** `one-caller-of-the-market-clock`
+   and `one-home-for-the-feed-words` are green at `103 invariants hold.` with
+   neither check edited. This region states no instant and no connection word
+   at all: it has **no clock read anywhere**, which is stronger than the
+   constraint asked for and is Gate 1's own doing — "recently completed" was
+   decided as **cap and recency only**, with the list sorted
+   running-first-then-`createdAt`-descending and capped at five, so no time
+   window and therefore no clock. `selectCurrentInvestigations` takes `asOf` as
+   an argument it does not in fact need and the lint rule forbidding
+   `Date.now()` in `packages/shared/src` covers the rest.
+4. **No link with nothing behind it — honoured, and the criterion that asked
+   for the fallback was struck as vacuous.** Every row's destination resolves
+   at render through `<Link to={…}>` from the row's own identity; there are
+   **zero** `navigate()` calls in either of this region's two directories,
+   confirmed **by planting the defect** rather than by reading the check — a
+   `navigate("/securities/NVDA")` in a throwaway file in each directory made
+   `one-home-for-imperative-navigation` go red naming both, and deleting them
+   returned `103 invariants hold.` The state this constraint was written
+   against **does not exist**: every investigation has exactly one subject
+   security and every ticker has a real page, so AC 4 was struck at Gate 1 and
+   `Investigation.subjectSymbols` narrowed from `readonly Ticker[]` to exactly
+   `readonly [Ticker]` — making the single-subject fact structural, with its own
+   reversal trigger (_the first investigation with more than one subject
+   symbol_, Epic 8's workspace). The **held pads** are the case the constraint
+   describes and they are handled as it requires: `visibility: hidden` plus
+   `aria-hidden` **and no destination at all**, which is the only part that
+   matters, because neither of those attributes does anything to an `href`
+   (Story 4.6's own two-site repair).
+
+**And the budget paragraph above is superseded on both of its figures, stated
+here rather than rewritten in place.**
+
+- **`447 DOM nodes` is not comparable to anything today and should not be
+  cited.** It was measured on `/` before `Market topology` (Story 6.2 read
+  **565** on the same route), `Unusual activity` (Story 5.4) and this region
+  existed, so a page total now is a sum over four stories and attributes
+  nothing to any of them. Task 7.6.3 therefore priced **this region's own
+  subtree**: **64 nodes of 542** with nothing held, **63 of 541** with five
+  rows drawn (five real rows draw one element fewer than five held pads) —
+  **11.7%** of the page, invariant across all ten loads in each condition.
+- **`24.7 ms p50 / 34.7 p95` is superseded by Story 6.2's own re-take on the
+  same route by the same method: 18.6–18.7 ms.** Comparing against the older
+  band would let a real regression hide in the slack between the two. Measured
+  against the current line: **0 of 10 loads over 50 ms** and a worst rAF gap of
+  **18.7 ms** in both conditions (zero held, and five held with the poll timer
+  armed), every load's long-frame observer proved by that load's own planted
+  120 ms block. **Not a breach, and indistinguishable from the baseline.** Two
+  stated methodological differences from Story 6.2's run: a bare store rather
+  than a populated one, and a 2,500 ms acceptance window rather than 4,000 ms.
+- **The cadence sentence — _"a region holding live investigation state
+  re-renders at that rate whether or not any investigation changed"_ — was
+  REJECTED rather than honoured, and it is the one thing in this hand-off Story
+  7.6 declined.** It is true of a region whose data rides the overview frame,
+  and that is exactly the coupling Gate 1 refused: three independent shaping
+  passes found it would make this region silent out of hours and **permanently
+  silent on CI**. The region's data comes from its own `GET /investigations`
+  and a self-terminating 10-second poll (ADR 0050's 2026-12-02 amendment), so
+  **it takes no prop that changes at feed cadence** and its own per-batch cost
+  is **zero** — measured as a difference rather than argued: the same commit
+  count per applied batch with the region empty and with five rows held and the
+  poll armed, `[2,2,2,2]` against `[2,2,2,2]` on one run and `[3,3,3,3]`
+  against `[3,3,3,3]` on an independent re-take. The **absolute** is not
+  citable (the instrument's own `ambiguousAtClockPhase` moved from 0 to 10/8
+  between the runs, where a batch's commit and `useMarketClock`'s 1 Hz commit
+  are indistinguishable by construction); the **difference** is, and it is the
+  figure this constraint's successor needs. The poll's own axis, which Epic 4's
+  figures contain nothing of: **5.94 requests and ~4 KB a minute while a
+  `running` row is held, and exactly nothing when one is not** — against the
+  **~59 KB `bars` frame this page already receives every batch**.
+
 ### And the overview aggregate is reachable by a browser only, which is a trigger worded against this epic's tools
 
 **ADR 0038's narrower reversal trigger is _the first consumer of the overview

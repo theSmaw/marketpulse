@@ -311,3 +311,61 @@ condition that discharges this is this epic's own**: the first tool-using
 run that takes longer than a single frame to complete, which a live model
 call is expected to be by construction. `LIVE-REHEARSAL.md` row 7.5 is
 unwatched for the identical reason.
+
+## Handed here by Story 7.6's close — 2026-12-02 (Task 7.6.4): `/`'s investigations list is deliberately BLIND to a run a reader did not start, and your agent is the condition that makes that a defect
+
+**Written here rather than linked, because a pointer is what a reader follows
+when they already know to look.** Story 7.6 filled `/`'s last reserved region
+with a list of this process's investigations, and it chose a transport whose
+one stated limitation is **exactly what this epic introduces**. The limitation
+is accepted today because nothing can reach it; your first agent-started run
+reaches it on day one.
+
+**The transport, in the detail you need to change it.** `GET /investigations`
+answers a narrow summary (`id`, the one subject ticker, `status`, `createdAt`,
+no `steps` — **686 B** measured for five rows) inside an envelope. The region
+fetches on mount and then polls at `INVESTIGATIONS_POLL_INTERVAL_MS =
+HEALTH_POLL_INTERVAL_MS / 3` = **10,000 ms**, **only while the answer it is
+holding contains a `running` row**, and **stops the moment none does** — an
+all-terminal list has nothing left to wait on, which is the reasoning
+`use-securities.ts` and `use-relationships.ts` already apply to their own
+reads. ADR 0050's 2026-12-02 amendment is the decision record.
+
+**What that costs, and why it is nobody's problem until this epic.** A reader
+with `/` open whose list has settled all-terminal — which is every reader a few
+seconds after any run **they** started, because Story 7.2 measured the whole
+six-step pipeline at p50 **32.0 ms** — **does not learn about a run started
+afterwards until they load the page again**. Today the only producer of an
+investigation is a press on `Investigate` on the surface in front of the
+reader, so a list that is stale only about somebody else's work is a limitation
+nobody can meet. **An agent that starts a run on its own is the first producer
+that is not that press**, and from that moment the region is silently wrong
+about the thing it exists to show.
+
+**Gate 1's recorded reversal trigger is yours, worded as a condition**: _the
+first producer of an investigation that is not a press on the surface currently
+on screen_. When it fires, two things that were costs become **product
+decisions** and should be taken as such rather than tuned:
+
+- **The poll interval becomes _how long a reader waits to learn something
+  started without them_**, which is a question about attention rather than
+  about traffic. The 10,000 ms is derived from this application's own request
+  deadline (5,000 ms floor) and health poll (30,000 ms ceiling) and is not a
+  reader-facing number.
+- **A list-level stream is back on the table with a real reason behind it.** It
+  was rejected at Story 7.6's Gate 1 as disproportionate — an open connection
+  per tab, its own keepalive against the 240 s ingress ceiling, and
+  `reply.hijack()`'s documented cost of re-stating every bypassed Fastify hook
+  by hand — for a fact that then changed only when somebody pressed a control.
+  That premise is what your agent removes.
+
+**Two further constraints that travel with it.** **Tying this region to the
+market-stream cadence is refused by name** and stays refused: three independent
+shaping passes found it would make the region silent out of hours and
+permanently silent on CI, because that cadence is a fact about the market and
+an investigation is a fact about this process. And **the region draws no
+arrival mark, no transition and no announcement** when a row changes status —
+the change simply appears, up to a poll interval late. Nobody has watched that
+with their eyes elsewhere on the page (`LIVE-REHEARSAL.md` row 7.6, unwatched),
+and an agent changing rows a reader did not touch is the first case where it
+matters.
