@@ -6374,6 +6374,75 @@ the first story in any epic that next changes `/`'s cold-load request set
 or the topology renderer's mount/re-mount path — a condition rather than a
 story number, since none is currently named or scheduled.
 
+**Amended 2026-12-02 by Task 7.6.3 — the owner condition FIRED, and half of
+this entry is discharged.** The owner above was moved, on
+2026-11-13, to _the first story in any epic that next changes `/`'s cold-load
+request set or the topology renderer's mount/re-mount path_. **Story 7.6
+changed the request set** — `Current investigations` fetches `GET
+/investigations` on mount, which is a third request on this route's cold load —
+so the condition fired, and Task 7.6.3 took the figure rather than adding to an
+unmeasured baseline.
+
+**What was taken, and it is not a breach.** Ten cold loads per condition on a
+production build, every load's own **long-frame observer** proved by that
+load's own planted 120 ms block: **0 of 10 loads over 50 ms** and a worst rAF
+gap of **18.7 ms** with zero investigations held, and **0 of 10** and
+**18.7 ms** with five held and the poll timer armed. The new request's own
+cost does not show in either channel. (An earlier draft of this amendment
+published **27.5 / 20.5 ms** from a first run and read them as clean against
+the superseded band below; re-taken on a settled machine both conditions read
+18.7 ms, so that reading was the laptop.)
+
+**Read against Story 6.2's figure, not the one above it.** This entry's own
+baseline paragraph quotes **447 nodes / 24.7 (p50) / 34.7 (p95) ms**, which is
+Task 4.8.6's 2026-10-09 reading, taken **before `Market topology` existed**.
+Story 6.2's Task 6.2.5 re-took the same route by the same method and beat it —
+**565 nodes, 0 of 10 loads over 50 ms on both long-frame channels, worst rAF
+gap 18.6–18.7 ms** — so **18.6–18.7 ms is the line a later figure is read
+against**, and the older band is slack a regression could hide in. Two real
+methodological differences with it, named rather than erased: Story 6.2's run
+used `DATABASE_NAME=marketpulse` (518 securities, real bars) with a **4,000 ms**
+acceptance window per load, and this arm uses `marketpulse_bare` with a
+**2,500 ms** one.
+
+**And the poll's timer is ARMED in the second condition rather than
+exercised.** `INVESTIGATIONS_POLL_INTERVAL_MS` is 10,000 ms against a 2,500 ms
+acceptance window, so no `GET /investigations` lands inside any single cold
+load — what that row prices is the mount fetch and the five-row markup. The
+poll's own cost is the separate entry at the foot of this file.
+
+**What the plant proves here, scoped.** `everyPlantProved` covers the
+**LoAF/`longtask` observer** only; the rAF-gap recorder's own plant-proof is
+drained away before the measurement window opens on purpose (Task 6.2.5's
+finding — a draft without that drain read 117–143 ms "worst gaps" on every
+load, clustered on the planted figure). The gap recorder is plant-proved in
+the feed-cadence arms instead, at `worstGapAfterPlantMs` 167.1 / 166.7 ms
+against a 180 ms plant.
+
+**What is still open is the half that entry was actually about.** Those loads
+ran against `marketpulse_bare` — no bars, no nightly correlation pass — so the
+**91,914-byte relationships payload and the renderer re-mount it causes were
+not in them**. The parse-and-re-mount figure on a populated store remains
+untaken, and the entry above stays open for exactly that.
+
+**And a page-level DOM-node total is retired as non-comparable**, which is a
+correction rather than a measurement: 447 was taken before `Market topology`
+(Story 6.2 — which measured 565 on the same route), `Unusual activity`
+(Story 5.4) and `Current investigations` (Story 7.6) existed, so a page total
+on this route today is a sum over four stories and attributes nothing to any
+of them. The cold-load arm now reports **the region's own subtree** beside the
+page's, and the next story to add a region here should report its own term the
+same way rather than comparing a page total against a figure from four stories
+ago. The figures: `Current investigations` is **64 nodes of 542** with nothing
+held and **63 of 541** with five rows drawn, invariant across ten loads in
+each condition and reproduced exactly on a second run.
+
+**Re-measure:** `node scripts/overview-instrument.mjs --investigations --loads
+10`, which prints both counts per load.
+
+**Owner: unchanged** — the first story that next changes `/`'s cold-load request
+set or the topology renderer's mount path, against a **populated** store.
+
 ## A specific e2e test has now failed across a SEVENTH session, and for the first time the established one-worker control did not clear it on the first attempt
 
 **Added 2026-11-07 by Task 6.5.4, amended the same day with a fifth
@@ -8266,3 +8335,71 @@ amendment and Gate 1's recorded reversal trigger for this transport, stated as a
 condition rather than a story number. Until something starts runs a reader did
 not start, a list that is stale only about somebody else's work is a limitation
 nobody can meet.
+
+## Story 7.6's cost figures are a count on one laptop at a furnished cadence, and the poll has never crossed a real network
+
+**Added 2026-12-02 by Task 7.6.3, as the stated bound on the figures that task
+took rather than as a defect in them.** AC 7 is answered — `/`'s `Current
+investigations` region costs **the same number of commits per applied batch
+whether it is empty or holding five rows with the poll armed**, so its own
+per-batch cost is **zero** — and the poll is **5.94 requests and 4,065 B a
+minute while a `running` row is held and exactly nothing when one is not**,
+one commit per answer. Four things that measurement cannot say.
+
+**The per-batch ABSOLUTE is 2 or 3 and the two runs disagree, which is a
+property of the instrument's own stated ambiguity rather than of this
+region.** The first run read `[2,2,2,2]` in both conditions — Epic 4's
+published figure unmoved — and a second, independent run read `[3,3,3,3]` in
+both, with inter-frame gaps in the same 7–11 ms band. What moved is
+`ambiguousAtClockPhase`, from **0** in both arms to **10** and **8**: the
+fixture stream ticks on a 60 s interval from process start, and when its
+frames land on a wall-clock second boundary a batch's commit and
+`useMarketClock`'s own 1 Hz commit are indistinguishable by construction
+(`CLOCK_PHASE_MS = 20`). Nothing in this repository can separate them. So the
+figure this entry stands behind is the **difference between the two
+conditions**, which is zero in both runs; the level is not citable without a
+clock-phase-free instrument that does not exist.
+
+**The cadence is the fixture's, not the market's.** `createFixtureStream` ticks
+every 60 s and nothing this repository can run offline reproduces the market's
+measured 6.8–16.1 batches a minute (`LIVE-DATA.md` §9.5/§10.2), so **n = 4
+batches an arm** and every per-minute render figure on this screen stays
+**derived** (2 × 6.8–16.1 = 13.6–32.2, using Epic 4's own published level
+rather than either of this arm's readings). The real gateway was used anyway
+rather than `page.routeWebSocket`, because Task 4.8.2 measured that a
+furnished socket's narrower inter-frame gap gives the **wrong commit count** —
+so the comparison is sound and the rate is arithmetic.
+
+**The poll has only ever answered over loopback, from a process holding at most
+seven investigations.** A **686-byte** answer on a deployed backend costs a
+round trip rather than a hop; the browser's own 5-second `API_TIMEOUT_MS` has
+never been anywhere near its floor on this path; and nothing has measured what
+the route answers when the store holds hundreds of rows, where
+`selectCurrentInvestigations` sorts the whole list on every ask.
+
+**And the 4,065 B/min above is read off a FURNISHED body, 684 B rather than 686.** The arm holds one row at `running` through `route.fetch()` so the poll
+is armed at all, and `running` is two bytes shorter than the `completed` the
+store actually holds — both figures measured, the real route's own answer for
+five completed rows being **686 B** (`content-length`, verbatim). At the same
+5.94 requests a minute the deployed figure is **4,077 B/min**. Small, and
+stated rather than smoothed, because it is a different quantity: one is what
+the page received, the other is what the product would have sent.
+
+**And nobody has watched any of it.** `LIVE-REHEARSAL.md` carries no row for
+Epic 7 at all, which Story 7.7 owns — so these figures are a local store with
+no bars in it, one machine, load 3.21–4.12 across 8 cores, and the aggregate is
+~2.0 KB of `unknown` for ever.
+
+**Re-measure:** `node scripts/overview-instrument.mjs --investigations`, whose
+own arm is the instrument — four batches an arm, both conditions, every channel
+proved by a plant on the page that produced the figure. Against a populated
+store (`DATABASE_NAME=marketpulse` is refused with a stream, by that harness, on
+purpose — build a scratch store with bars in it) or on the deployed pair, the
+`bars` frame grows and the aggregate stops being `unknown`, and the commit count
+is what to watch.
+
+**Owner: the first story that gives this region a producer it does not have
+today** — Epic 10's agent, which is this transport's own recorded reversal
+trigger, because a list that changes without a reader pressing anything is the
+first state in which the poll's interval is a product decision rather than a
+cost. Until then the figure above is the whole of what a count can say.

@@ -1,9 +1,11 @@
+import { CURRENT_INVESTIGATION_ROWS } from "@marketpulse/shared";
 import { expect, test } from "@playwright/test";
 
 import {
   expectEveryRegionIsATabStop,
   expectNothingFailedToRender,
 } from "../support/app.js";
+import { backendOrigin } from "../support/pair.js";
 
 // **The landing route's six regions are in source order, and at ≤860 that is
 // also the order the screen draws them** (Task 4.4.7).
@@ -186,6 +188,112 @@ for (const width of [768, 390] as const) {
      * only where there is content — which the eight-region `/securities` check
      * cannot see at all.
      */
+    await expectEveryRegionIsATabStop(page, { atLeast: 7 });
+
+    await expectNothingFailedToRender(page);
+  });
+}
+
+/*
+ * **And the stops hold with `Current investigations` full, not only empty**
+ * (Task 7.6.3, Story 7.6's acceptance criterion 3).
+ *
+ * The loop above reaches the **zero** state on every machine that runs it —
+ * CI's backend process holds no investigations, and that is the easy case:
+ * `Current investigations` draws five held pads and no destination, so its own
+ * `tabIndex` is the one `Panel` renders unconditionally and nothing inside it
+ * can compete for focus. The state worth checking is the other one, where the
+ * region holds five real rows whose tickers are themselves links — because
+ * `scrollable-region-focusable` is silent while a scrolling box contains
+ * something focusable (ADR 0039, Task 4.6.6), so axe cannot see this region at
+ * all once it is populated, and the stop is only held by the assertion below.
+ *
+ * ## Test isolation, which decides every assertion here
+ *
+ * `investigation-store.ts` is **one in-memory store per backend process** and
+ * `pnpm e2e` runs spec files in parallel against one backend, so this spec
+ * shares a list with every other spec that presses `Investigate`. Three
+ * consequences, all obeyed:
+ *
+ *   - **Symbols no other spec investigates.** The six below appear nowhere
+ *     else in `e2e/specs/`; `NVDA`, `AMD` and `COST` are taken.
+ *   - **No row count, no first row, no ordinal position.** The region shows
+ *     five of however many the process holds, ordered running-first then by
+ *     creation descending — so which rows survive the cut is a fact about
+ *     every spec running at the time.
+ *   - **The "many" claim is the DENOMINATOR rather than a count**: a list cut
+ *     to five says `Showing 5 of N`, and once this spec has seeded more than
+ *     five that sentence cannot be removed by anything another spec does,
+ *     because a concurrent run only ever makes `N` larger.
+ *
+ * ## Six DISTINCT symbols, which is what makes the seed real
+ *
+ * **One symbol pressed six times produces one investigation, not six.** The
+ * route's second-press idempotency (`investigations.ts`) hands back the
+ * existing run for a repeated `POST` of a symbol whose investigation is still
+ * `running`, and a run does not finish inside a Playwright round trip — so
+ * `CURRENT_INVESTIGATION_ROWS + 1` presses of one ticker collapse into a
+ * single row, the list is never cut, and `Showing N of M` never appears. The
+ * first draft of this test did exactly that and passed only by riding rows
+ * other specs had left in the shared store, which is the cross-spec
+ * dependence the discipline above forbids. One investigation per symbol is
+ * the fix: six distinct subjects cannot collide with each other's
+ * idempotency, so six rows exist whatever each one's eventual status.
+ */
+const SEEDS = ["GWW", "TGT", "WMT", "LOW", "TJX", "ROST"] as const;
+
+for (const width of [768, 390] as const) {
+  test(`every region is still a tab stop with investigations held at ${String(width)}`, async ({
+    page,
+  }) => {
+    test.slow();
+
+    // **The seed must exceed the cap, asserted rather than assumed** — below
+    // it the list is never cut, `Showing N of M` is never drawn, and the
+    // denominator assertion further down would fail for a reason that has
+    // nothing to do with focus. Stated here rather than at module scope
+    // because `@typescript-eslint/no-unnecessary-condition` can fold the
+    // comparison from the literal types and refuses it there.
+    expect(SEEDS.length).toBeGreaterThan(CURRENT_INVESTIGATION_ROWS);
+
+    // Real runs through the real orchestrator, by the pattern
+    // `overview-investigations-live.spec.ts` established: a `POST` through
+    // `page.request`, because the press itself lives on a security page two
+    // routes away and driving the backend directly is what lets a
+    // browser-level spec address a run at all.
+    //
+    // One request per symbol, sequentially — order is irrelevant across
+    // distinct subjects, and sequential keeps the failure attributable.
+    for (const symbol of SEEDS) {
+      const started = await page.request.post(
+        `${backendOrigin}/investigations`,
+        { data: { symbol } },
+      );
+      expect(started.ok()).toBe(true);
+      // The one assertion here that is about **this** spec's own rows, and the
+      // only kind that is safe to make: a claim about the answer to a request
+      // this test sent.
+      expect(
+        ((await started.json()) as { subjectSymbols: readonly string[] })
+          .subjectSymbols,
+      ).toStrictEqual([symbol]);
+    }
+
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+
+    const region = page.getByRole("region", {
+      name: "Current investigations",
+    });
+    await expect(region).toBeVisible();
+
+    // **Non-vacuous, two ways.** A region drawing no destinations is the state
+    // the loop above already covers, so this test proves it is in the other
+    // one before it asserts anything about focus: at least one row is a real
+    // link, and the list states a denominator because it was cut.
+    await expect(region.getByRole("link")).not.toHaveCount(0);
+    await expect(region).toContainText(/Showing \d+ of \d+/u);
+
     await expectEveryRegionIsATabStop(page, { atLeast: 7 });
 
     await expectNothingFailedToRender(page);
