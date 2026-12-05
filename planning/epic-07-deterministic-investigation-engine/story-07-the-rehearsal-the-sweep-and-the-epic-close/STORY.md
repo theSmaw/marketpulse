@@ -19,10 +19,14 @@ should already exist by the time this story opens, amended by each of
 Stories 7.1–7.6 as they land — if it does not, that is this story's own
 first finding, not a surprise.
 
-**This epic's six real stories carry 50 acceptance criteria between them
-(10+8+8+8+8+8)** — compile every one into a verdict table, citing each
-story's own closing evidence rather than re-measuring it, the same
-discipline Epic 6's own Task 6.9.3 used.
+~~**This epic's six real stories carry 50 acceptance criteria between them
+(10+8+8+8+8+8)**~~ — **corrected at Gate 1, 2026-12-05**: counted off each
+story's own `STORY.md`, the real figures are **11+8+13+8+8+8 = 56 criteria,
+57 verdict rows** (Story 7.3's AC 5 splits into 5a/5b). Compile every one into
+a verdict table, citing each story's own closing evidence rather than
+re-measuring it, the same discipline Epic 6's own Task 6.9.3 used — against
+**56/57**, not 50, so the table does not silently cover six fewer criteria
+than exist, which is exactly the shape of gap Epic 5 left standing.
 
 **This epic's own exit criterion is more checkable than Epic 6's was, and
 less checkable than it looks.** "Selecting `Investigate NVDA` runs a
@@ -116,4 +120,69 @@ system.
 
 Epic 8's evidence panel and finding cards. Epic 9's filing tools. Epic
 10's real, model-backed `AgentProvider`. Epic 12's persistence and
-branching.
+branching. Suppressing Story 7.4's 390 peer-highlight de-emphasis (a visual
+change, declined for a documentation-dominated close — see "Resolved at
+Gate 1"). Building the volume distribution itself (re-owned rather than
+built — see "Resolved at Gate 1").
+
+## Resolved at Gate 1 — 2026-12-05
+
+Three parallel shaping passes (business-analyst, technical-analyst,
+tester), followed by four Product-Owner decisions, batched and answered
+together.
+
+**A fourth rehearsal row is owed.** None of the three existing Epic-7 rows
+(7.4, 7.5, 7.6) cover the epic's own exit-criterion surface — Stories
+7.1–7.3's `Investigate` pipeline itself. No machine or person has ever seen
+all six steps complete (the correlation tool has never finished anywhere
+any story in this epic was built), and every published sub-500ms figure is
+a loopback reading taken on a box with no database reachable. The
+repository has already named Story 7.7 as this row's owner three separate
+times in `docs/GAPS.md`. Task 7.7.3 writes the row; whether it is taken by
+an actual sitting or waived (following Epic 6's own row-6.7 precedent) is
+a Gate 2 question, not a Gate 1 one.
+
+**The volume-distribution scope item is re-owned, not withdrawn and not
+built here.** Epic 5's close added "store a volume distribution" to this
+epic's scope by name, with two non-optional travelling constraints
+(`ANOMALY_BAND_FLOORS` must move in the same commit; the selecting
+inequality must be re-derived, not re-applied) — but no story in this
+epic's seven-story decomposition ever built it, and `EPIC.md`'s own Scope
+section separately says the volume tool "ships as a structural refusal …
+until a later nightly pass stores one." Task 7.7.2 re-owns it to a named
+later epic (Epic 14's performance work or Epic 9's nightly passes are both
+plausible homes — the receiving task decides which, with the two
+constraints written into that epic's own `EPIC.md` in words it can act
+on), rather than declaring it withdrawn with no successor (which would
+lose the expensive-to-rediscover part) or holding this epic open for it
+(most buckets are not measurable from any store that exists today — the
+best case, `NVDA`, sits at 10.65% relative error against a 5% target).
+
+**The hung-tool risk gets a cheap fix now, not a full deferral.**
+`calculate_rolling_correlation` reads `market_bars` with no query timeout
+anywhere in the backend, and `docs/GAPS.md`'s own hung-tool entry's
+reversal trigger ("the first tool whose own read has no timeout of its
+own") may already be met. A stuck read pins an investigation `running`
+forever — un-evictable, and `POST /investigations`' second-press
+idempotency hands the same stuck run back, so `Investigate` is
+permanently dead for that symbol until a backend restart. Task 7.7.1 adds
+an orchestrator-level deadline that converts an unreachable stuck state
+into the honest `STEP_FAILED` sentence the product already draws, reusing
+existing vocabulary; the reversal trigger is reworded since a trigger
+whose condition has already happened will never fire again. The rest of
+the gap (no general per-query timeout anywhere in the backend) is accepted
+as a named, owned standing risk rather than fixed in full here.
+
+**Story 7.4's peer-highlight readability gap is ratified as a measured
+limitation, not fixed or re-litigated.** Its own "what shipped open"
+already recorded that the complement de-emphasis does not read as "these
+are the peers" at any width and is illegible at 390 (undimmable anomaly
+rings on ~3px discs), and that the Gate-1 premise behind the
+no-announcement decision is confirmed false (the peer-comparison claim
+names only the sector benchmark, never a peer). Ratified at this close with
+its existing reversal trigger (discharged if a later story suppresses the
+de-emphasis below the label fit-scale threshold); Task 7.7.2 names an
+owner for giving the peer set a textual home (`Connected securities`, the
+existing unowned placeholder, is the candidate). Explicitly not fixed by
+suppressing the 390 treatment here — a visual change is a different kind
+of risk than a documentation-dominated close should take.

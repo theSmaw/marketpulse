@@ -7110,7 +7110,7 @@ no height ceiling exists on this region today and the gap's own "why it is
 not mechanisable" paragraph is unchanged; what closed is the predicate's own
 accuracy, not the design question.
 
-## `overview-market-topology-burst-absorption.spec.ts` has failed on FIVE separate, documentation-only PRs, with `overview-market-topology-live-mark.spec.ts` co-failing on two of the five
+## `overview-market-topology-burst-absorption.spec.ts` has failed on SIX separate, documentation-only PRs, with `overview-market-topology-live-mark.spec.ts` co-failing on two of the six
 
 **Added 2026-11-21, found while shipping Story 7.2's close and Story 7.3's
 Gate 1 — neither of which touched any application code.** CI `e2e` runs
@@ -7251,6 +7251,31 @@ real-516-population sub-test PR #701 failed on, a `longtask`/`long-
 animation-frame` pair landing just over the 50 ms ceiling, zero
 application code in the PR's own diff. `live-mark` did not co-fail this
 time, which is now two of five rather than two of four.
+
+**Amended 2026-12-05 by Story 7.7's own Gate 1 decomposition (PR #733): a
+SIXTH occurrence, again on a Markdown-only diff** (`gh pr diff 733
+--name-only` returns five `planning/` files, nothing under `apps/`,
+`packages/`, `scripts/` or `e2e/` — confirmed before writing this). The
+**same furnished-population sub-test** PR #698 and PR #707 failed on
+("a furnished, narrower population (the pre-6.7.1 ~30) absorbs the same 3
+bursts, for comparison"), making it the repeat sub-test's third
+occurrence against the real-516-population sub-test's two. Verbatim:
+`furnished arm (30 symbols): burst 1 produced a task over 50 ms within 1 s
+of arriving: [{"type":"long-animation-frame","ms":50.40000000002328,
+"at":7865.299999999988}]` — **0.4 ms over the 50 ms ceiling**, the
+smallest overage of any of the six occurrences recorded here (the next
+smallest was the fifth's, inside its own documented normal range). The
+run's own `e2e` job spanned 20m8s (13:21:19–13:41:27 UTC), longer than the
+fifth occurrence's 14.3-minute run and in the same band as the three
+occurrences already flagged as plausibly contended. **Six occurrences is
+still short of this file's own n = 24 floor**, and the pattern is
+unchanged: zero application code in the PR's diff, a `long-animation-
+frame`/`longtask` reading landing just over a 50 ms ceiling under a
+mocked socket, on a run whose own duration suggests it was not settled.
+Re-run via `gh pr checks`/re-triggering the workflow rather than
+`gh run rerun --failed`, which this session's own permission settings
+refused — recorded as the mechanism that was actually available, for
+whoever hits this next.
 
 ## A full `e2e` run took 17.0 minutes against this workflow's own documented 69–73 s, with zero test failures
 
