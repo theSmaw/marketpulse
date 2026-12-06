@@ -7110,7 +7110,7 @@ no height ceiling exists on this region today and the gap's own "why it is
 not mechanisable" paragraph is unchanged; what closed is the predicate's own
 accuracy, not the design question.
 
-## `overview-market-topology-burst-absorption.spec.ts` has failed on SIX separate, documentation-only PRs, with `overview-market-topology-live-mark.spec.ts` co-failing on two of the six
+## `overview-market-topology-burst-absorption.spec.ts` has failed on SEVEN separate PRs — six documentation-only, one touching unrelated backend code — with `overview-market-topology-live-mark.spec.ts` co-failing on two of the seven
 
 **Added 2026-11-21, found while shipping Story 7.2's close and Story 7.3's
 Gate 1 — neither of which touched any application code.** CI `e2e` runs
@@ -7276,6 +7276,37 @@ Re-run via `gh pr checks`/re-triggering the workflow rather than
 `gh run rerun --failed`, which this session's own permission settings
 refused — recorded as the mechanism that was actually available, for
 whoever hits this next.
+
+**Amended 2026-12-06 by Task 7.7.1's own PR #734: a SEVENTH occurrence —
+the first on a PR that touches application code at all, and the first
+test of whether that changes the right response.** `gh pr diff 734
+--name-only` lists `apps/backend/src/scripted-agent-provider.{ts,test.ts}`,
+`apps/frontend/src/investigations/investigation-event.ts`,
+`packages/shared/src/investigation.{ts,test.ts}`, `scripts/breaks.mjs`,
+`scripts/check-invariants.mjs` and two planning files — the investigation
+orchestrator, an LLM-import invariant, and a step-level timeout. **None
+of it touches `MarketTopology`, the market-stream socket, the burst
+decoder, or anything `overview-market-topology-burst-absorption.spec.ts`
+reads** — the control this repository's own rule asks for (confirm the
+failing PR touched application code before treating a red run as news)
+still clears, because touching code and touching the SUBJECT the failing
+spec exercises are different questions, and this entry's existing
+protocol already answers the second one, not just the first. A **third**
+distinct sub-test failed — "the same 3 bursts are absorbed with a BAND
+FILTER active — Task 6.8.2's own regression arm," the same one PR #702
+failed on, verbatim: `real population (516), band filter active: burst 1
+produced a task over 50 ms within 1 s of arriving:
+[{"type":"longtask","ms":66,"at":7757.40000000014},{"type":"long-
+animation-frame","ms":93.39999999990687,"at":7731.90000000014}]` — 16 ms
+and 43.4 ms over the 50 ms ceiling respectively, well above the sixth
+occurrence's 0.4 ms and among the larger overages recorded here. The
+run's own `e2e` job spanned 19m48s (08:41:37–09:01:25 UTC), in the same
+contended band as four of the six prior occurrences. **Seven occurrences,
+still short of this file's own n = 24 floor**; the repeat sub-test is now
+band-filter (twice) rather than furnished-population (three times) or
+real-population (twice) — no single sub-test dominates, which is itself
+evidence for shared timing-sensitive machinery under contention rather
+than one broken assertion.
 
 ## A full `e2e` run took 17.0 minutes against this workflow's own documented 69–73 s, with zero test failures
 
