@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import { toRunnableTool } from "./analytical-tool.js";
 import { createInvestigationStore } from "./investigation-store.js";
 import {
+  STEP_DEADLINE_MS,
   createScriptedAgentProvider,
   type RunInvestigationContext,
 } from "./scripted-agent-provider.js";
@@ -214,6 +215,39 @@ describe("the scripted agent provider", () => {
       () => undefined,
     );
 
+  /**
+   * **A tool whose own promise NEVER SETTLES** (Task 7.7.1) — the shape
+   * neither of this orchestrator's two existing nets could see, because both
+   * of them wait for a rejection that never comes.
+   *
+   * It is a controllable fake rather than a slow real tool, and
+   * deliberately: the alternative is a synthetic delay added to production
+   * code to manufacture an observable window, which this epic has already
+   * refused once (Task 7.5.2's `Stop`, verified at the unit level with a
+   * controllable fake for exactly this reason). Nothing is ever resolved —
+   * the promise is abandoned when the test ends, which is the real
+   * production shape too.
+   */
+  function hungTool(): AnalyticalTool<undefined, { readonly answer: number }> {
+    return {
+      name: "get_security_snapshot",
+      description: "Measure move",
+      run: () =>
+        new Promise(() => {
+          // Never settled, deliberately: the whole subject is an `await` that
+          // used to be pending for the life of the process.
+        }),
+    };
+  }
+
+  const hung = () =>
+    toRunnableTool(
+      hungTool(),
+      () => undefined,
+      (value) => value,
+      () => undefined,
+    );
+
   // **Was "a thrown tool still reaches a terminal event, and the run
   // rejects".** The terminal half is kept and is now the stronger claim: the
   // run reaches `INVESTIGATION_COMPLETED` and RESOLVES, because a failed step
@@ -289,6 +323,108 @@ describe("the scripted agent provider", () => {
     const step = store.get(toInvestigationId("inv-throw-2"))?.steps[0];
     expect(step?.status).toBe("failed");
     expect(step?.status === "failed" && step.reason).toBe("tool-threw");
+  });
+
+  // **The third way a step can fail to produce an outcome, and the one that
+  // used to be unreachable** (Task 7.7.1). A tool that THROWS is caught; a
+  // tool that REFUSES answers a first-class `ToolOutcome`; a tool whose own
+  // promise never settles left `await tool.run(...)` pending for the life of
+  // the process — the investigation `running` for ever, un-evictable at the
+  // store's own cap, and handed back to every later press for that symbol by
+  // `POST /investigations`' second-press idempotency.
+  it("a tool that never resolves fails only its own step, with its own honest reason", async () => {
+    const store = createInvestigationStore();
+    const warn = vi.fn();
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-11-16T14:01:00.000Z"),
+      warn,
+      // Milliseconds rather than the shipped 30 s — see
+      // `ScriptedAgentProviderOptions.stepDeadlineMs`.
+      stepDeadlineMs: 5,
+    });
+
+    const investigation = await provider.runInvestigation(
+      CONTEXT("inv-hang-1"),
+      [hung(), okTool()],
+    );
+
+    // The run RESOLVES at all, which is the whole property: before the
+    // deadline this promise never settled.
+    expect(investigation.status).toBe("completed");
+
+    const events = [...store.eventsFrom(toInvestigationId("inv-hang-1"), 0)];
+    expect(events.map((event) => event.type)).toStrictEqual([
+      "INVESTIGATION_STARTED",
+      "STEP_STARTED",
+      "TOOL_CALL_STARTED",
+      // No `TOOL_CALL_COMPLETED` and no `FINDING_CREATED`: a tool that never
+      // answered measured nothing, the same treatment a thrown one gets.
+      "STEP_FAILED",
+      // And the step AFTER it still runs — one tool's failure degrades one
+      // step (Story 7.5's AC 3), whatever the failure was.
+      "STEP_STARTED",
+      "TOOL_CALL_STARTED",
+      "TOOL_CALL_COMPLETED",
+      "STEP_COMPLETED",
+      "INVESTIGATION_COMPLETED",
+    ]);
+
+    const failed = events.find((event) => event.type === "STEP_FAILED");
+    expect(failed).toStrictEqual({
+      type: "STEP_FAILED",
+      seq: 4,
+      investigationId: toInvestigationId("inv-hang-1"),
+      stepId: investigation.steps[0]?.id,
+      durationMs: CLOCK_TICK_MS,
+      // Its OWN word rather than `tool-threw`: nothing was thrown, and the
+      // tool's promise is still pending at this instant.
+      reason: "tool-timed-out",
+    });
+
+    expect(investigation.steps[0]?.status).toBe("failed");
+    expect(investigation.steps[1]?.status).toBe("completed");
+
+    // Reported through the same seam a thrown tool's own failure uses, with
+    // a sentence that says which of the two happened — the only diagnostic
+    // this process gets, since the wire carries a vocabulary word and no
+    // prose.
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0]?.[1]).toContain("did not answer within its");
+  });
+
+  it("leaves a single-tool run that hung `completed`, which is what unsticks a second press", async () => {
+    const store = createInvestigationStore();
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-11-16T14:01:00.000Z"),
+      stepDeadlineMs: 5,
+    });
+
+    await provider.runInvestigation(CONTEXT("inv-hang-2"), [hung()]);
+
+    // `POST /investigations`' idempotency guard looks for a `running`
+    // investigation for this symbol; anything but `running` is what lets the
+    // next press start a fresh one rather than re-attaching to the stuck
+    // run. This is the assertion `docs/GAPS.md`'s own hung-tool `Re-measure`
+    // line asked for, with its expected answer inverted by the fix.
+    expect(store.get(toInvestigationId("inv-hang-2"))?.status).toBe(
+      "completed",
+    );
+    const step = store.get(toInvestigationId("inv-hang-2"))?.steps[0];
+    expect(step?.status === "failed" && step.reason).toBe("tool-timed-out");
+  });
+
+  it("sets the shipped deadline above the worst legitimate wait this repository has measured", () => {
+    // **A derived bound, not a chosen one** — see `STEP_DEADLINE_MS`' own
+    // docblock. The floor is Task 3.7.6's rehearsal: an ordinary chart read
+    // waited 16.16 s behind a queued `ACCESS EXCLUSIVE` migration request on
+    // the populated store, so a deadline under that would fail healthy steps
+    // during an ordinary deploy. The ceiling is the transport's — a reader
+    // must meet the honest row well inside
+    // `routes/investigations.ts`' 240 s ingress idle timeout.
+    expect(STEP_DEADLINE_MS).toBeGreaterThan(16_160);
+    expect(STEP_DEADLINE_MS).toBeLessThan(240_000 / 2);
   });
 
   // **Was "counts the steps that DID complete before the throw".** There is

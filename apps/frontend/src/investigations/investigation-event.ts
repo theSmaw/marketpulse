@@ -168,14 +168,18 @@ export type WireInvestigationEvent =
    * `INVESTIGATION_COMPLETED`.
    *
    * `reason` is a **closed vocabulary word** on the backend
-   * (`StepFailureReason`, one member today) and a plain `string` here, which
-   * is this module's own header rule: the wire's shape is a fact about JSON.
-   * It is deliberately **not** re-narrowed anywhere in this bundle, because
-   * nothing reads it — the reader-facing sentence is composed from the step's
-   * own `description`, which arrived on `STEP_STARTED`, so a reason this
-   * bundle does not recognise changes nothing a reader sees. It is decoded
-   * rather than dropped so the field is on the wire record for the first
-   * surface that does want to tell two failure kinds apart.
+   * (`StepFailureReason`, ~~one member today~~ **two since 2026-12-05, Task
+   * 7.7.1 — `tool-timed-out` beside `tool-threw`**) and a plain `string` here,
+   * which is this module's own header rule: the wire's shape is a fact about
+   * JSON. It is deliberately **not** re-narrowed anywhere in this bundle,
+   * because nothing reads it — the reader-facing sentence is composed from the
+   * step's own `description`, which arrived on `STEP_STARTED`, so a reason this
+   * bundle does not recognise changes nothing a reader sees. **The second
+   * member cost this file nothing, which is the arrangement working as
+   * written**: it was decoded the day it shipped and a reader meets the same
+   * honest `This step failed.` either way. It is decoded rather than dropped so
+   * the field is on the wire record for the first surface that does want to
+   * tell two failure kinds apart.
    */
   | (WireEventBase & {
       readonly type: "STEP_FAILED";

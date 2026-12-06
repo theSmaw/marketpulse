@@ -31,6 +31,7 @@ import type {
   QueuedStep,
   RunningStep,
   Step,
+  StepFailureReason,
   Ticker,
   WorkspaceCommandOutcome,
 } from "@marketpulse/shared";
@@ -128,6 +129,116 @@ export interface ScriptedAgentProviderOptions {
    * (`index.ts`) passes Fastify's own logger, which is where this matters.
    */
   readonly warn?: (fields: object, message: string) => void;
+  /**
+   * How long one step's own tool call may take before the orchestrator stops
+   * waiting for it. Defaults to {@link STEP_DEADLINE_MS}.
+   *
+   * **Injectable so a test can assert the behaviour in milliseconds rather
+   * than waiting thirty seconds**, which is `routes/investigations.ts`'
+   * `keepaliveIntervalMs`' own reason stated in that file: a timing guarantee
+   * nothing asserts is a guarantee that expires quietly, and an assertion that
+   * takes a real interval to make is one nobody runs. It is an injected period
+   * rather than a fake clock because the subject is a real `setTimeout` racing
+   * a real pending promise — the one shape a fake clock cannot drive without
+   * also owning the promise it is racing.
+   */
+  readonly stepDeadlineMs?: number;
+}
+
+/**
+ * **How long one step may take before the orchestrator stops waiting for it**
+ * (Task 7.7.1) — a backstop against a tool call that never settles, which is
+ * neither of the two failures the nets below already catch.
+ *
+ * ## Why a per-step boundary rather than one tool's own database read
+ *
+ * `calculate_rolling_correlation` is the tool that prompted this —
+ * `market_bars` is read with no `statement_timeout` or `query_timeout`
+ * configured anywhere in this backend (`database.ts` sets
+ * `connectionTimeoutMillis`, which bounds *acquiring* a connection and not
+ * running a query) — but a deadline inside that tool would be a guarantee one
+ * file holds and the next tool's author never learns about. This loop is the
+ * one place every tool call in this product passes through, and it already
+ * owns the per-step failure boundary, so the deadline is the same shape as the
+ * `try` it sits inside: **a property of a step, not of a tool**. It is also
+ * what keeps `AnalyticalTool`'s own signature untouched — the contract stays
+ * *run and answer a `ToolOutcome`*, with no timeout parameter a tool could
+ * get wrong.
+ *
+ * ## Where the number comes from, which is two measured bounds and not a taste
+ *
+ * **A floor, from this repository's own worst measured legitimate wait.** Task
+ * 3.7.6 rehearsed a migration on the populated store and measured an ordinary
+ * chart read — whose own lock conflicts with nothing that was granted —
+ * waiting **16.16 s** behind a queued `ACCESS EXCLUSIVE` request, against a
+ * 0.09 s baseline. A deadline below that would fail healthy steps during an
+ * ordinary deploy, which is a self-inflicted outage in place of a backstop.
+ *
+ * **A ceiling, from the transport.** `routes/investigations.ts`'
+ * `INGRESS_IDLE_TIMEOUT_MS` is 240 s, and a reader watching the stream must
+ * meet the honest `STEP_FAILED` row well inside it rather than after the
+ * platform has given up on the response.
+ *
+ * 30 s sits between the two — 1.86× the measured worst legitimate wait, an
+ * eighth of the transport's ceiling — and it is **three orders of magnitude**
+ * above anything this pipeline has ever actually taken (Story 7.2 measured the
+ * whole six-step run at p50 32.0 ms). It is a backstop and not a performance
+ * budget: a step that reaches it is a step that was never going to answer.
+ *
+ * **What is still not measured, and is named rather than implied**: no tool in
+ * this pipeline has ever been run against a vendor or a database under real
+ * failure conditions, so this is a bound derived from two figures taken
+ * elsewhere rather than from a distribution of hung reads. `docs/GAPS.md`
+ * carries the residual.
+ */
+export const STEP_DEADLINE_MS = 30_000;
+
+/** The deadline elapsed before the tool answered. A distinct class rather than
+ * a flag on the error, so the one `catch` below can tell *this tool answered
+ * with an error* from *this tool answered nothing* without reading a message —
+ * the same rule that keeps `String(error)` out of `StepFailureReason`. */
+class StepDeadlineExceeded extends Error {}
+
+/** The race's own winner marker. A `Symbol` rather than a sentinel value,
+ * because `ToolRun` is an arbitrary object and any value chosen from its own
+ * domain could in principle be one a tool returns. */
+const DEADLINE: unique symbol = Symbol("the step deadline elapsed");
+
+/**
+ * `work`, or a {@link StepDeadlineExceeded} throw once `limitMs` has elapsed.
+ *
+ * **The hung promise is abandoned rather than cancelled**, because there is
+ * nothing to cancel: a `Promise` has no abort, and `AnalyticalTool.run` takes
+ * no signal (adding one would put a timeout in every tool's signature, which
+ * is the design this boundary exists to avoid). A later rejection from the
+ * abandoned work is *handled* — `Promise.race` subscribed to it — so it cannot
+ * surface as an unhandled rejection and kill the process after the fact.
+ *
+ * The timer is cleared on every exit, so a step that answers normally does not
+ * leave a 30-second timer holding the event loop open behind it.
+ */
+async function withDeadline<T>(work: Promise<T>, limitMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  try {
+    const elapsed = new Promise<typeof DEADLINE>((settle) => {
+      timer = setTimeout(() => {
+        settle(DEADLINE);
+      }, limitMs);
+    });
+
+    const settled = await Promise.race([work, elapsed]);
+
+    if (settled === DEADLINE) {
+      throw new StepDeadlineExceeded(
+        `a tool did not answer within ${String(limitMs)} ms`,
+      );
+    }
+
+    return settled;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function withStep(investigation: Investigation, step: Step): Investigation {
@@ -146,6 +257,7 @@ export function createScriptedAgentProvider(
     store,
     now,
     workspaceCommands = [],
+    stepDeadlineMs = STEP_DEADLINE_MS,
     warn = () => {
       // See `ScriptedAgentProviderOptions.warn`. A no-op is correct for a
       // provider with no producers, which is every construction in a test.
@@ -420,7 +532,17 @@ export function createScriptedAgentProvider(
         // next tool is reached by this iteration ending, not by skipping the
         // rest of it.
         try {
-          const run = await tool.run(subjectSymbols, toolContext);
+          // **Under a deadline since Task 7.7.1** — see {@link
+          // STEP_DEADLINE_MS}. The third of the three ways a step can fail to
+          // produce an outcome, and the only one neither net below this line
+          // could see: a tool that throws is caught here, a tool that refuses
+          // answers a first-class `ToolOutcome`, and a tool whose promise
+          // never settles used to leave this `await` pending for the life of
+          // the process.
+          const run = await withDeadline(
+            tool.run(subjectSymbols, toolContext),
+            stepDeadlineMs,
+          );
 
           const completedAt = now();
           const durationMs = completedAt.getTime() - startedAt.getTime();
@@ -495,6 +617,16 @@ export function createScriptedAgentProvider(
           const failedAt = now();
           const durationMs = failedAt.getTime() - startedAt.getTime();
 
+          // **Which of the two ways this step failed** (Task 7.7.1), read off
+          // the error's own CLASS rather than its message — a thrown tool
+          // answered, with an error; a timed-out one has answered nothing and
+          // its own promise is still pending. The two are different facts and
+          // `STEP_FAILURE_REASONS` carries a word for each.
+          const reason: StepFailureReason =
+            error instanceof StepDeadlineExceeded
+              ? "tool-timed-out"
+              : "tool-threw";
+
           // **No `TOOL_CALL_COMPLETED`**: a tool that threw produced no
           // `ToolOutcome`, and there is no outcome such an event could carry
           // honestly. **No `FINDING_CREATED`** either — the same treatment an
@@ -505,11 +637,11 @@ export function createScriptedAgentProvider(
             status: "failed",
             completedAt: failedAt,
             durationMs,
-            // The closed vocabulary's one member, never `String(error)` — the
-            // same rule as "a 5xx never carries the thrown message", and the
+            // A closed vocabulary word, never `String(error)` — the same rule
+            // as "a 5xx never carries the thrown message", and the
             // reader-facing sentence is composed in the browser from the
             // step's own `description`.
-            reason: "tool-threw",
+            reason,
           };
           investigation = withStep(investigation, failedStep);
           store.update(id, investigation);
@@ -519,7 +651,7 @@ export function createScriptedAgentProvider(
             investigationId: id,
             stepId: queuedStep.id,
             durationMs,
-            reason: "tool-threw",
+            reason,
           });
 
           // **Reported rather than swallowed**, through the same seam a
@@ -535,8 +667,11 @@ export function createScriptedAgentProvider(
               stepId: queuedStep.id,
               tool: queuedStep.tool,
               err: error,
+              reason,
             },
-            "an analytical tool threw; the step failed and the investigation continues",
+            reason === "tool-timed-out"
+              ? "an analytical tool did not answer within its deadline; the step failed and the investigation continues"
+              : "an analytical tool threw; the step failed and the investigation continues",
           );
         }
 
