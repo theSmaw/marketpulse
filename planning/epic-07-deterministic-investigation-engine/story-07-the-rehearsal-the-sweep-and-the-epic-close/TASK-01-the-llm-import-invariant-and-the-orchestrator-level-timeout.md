@@ -1,6 +1,12 @@
 # Task 7.7.1 — The LLM-import invariant, and the orchestrator-level timeout
 
-**Status:** In progress — 2026-12-05
+**Status:** Complete — 2026-12-07. `pnpm invariants` holds **104**
+(a new entry, `no-model-sdk-inside-the-investigation-seam`, both clauses
+break-verified against clean committed targets); a hung
+`calculate_rolling_correlation` read no longer sticks an investigation
+`running` forever. An independent review found one real defect — a
+self-contradictory reversal trigger in `docs/GAPS.md`, already satisfied
+by the gap it named two paragraphs above itself — fixed before commit.
 **Story:** [7.7 The Rehearsal, the Sweep, & Epic 7's Close](STORY.md)
 **Depends on:** nothing (independent of 7.7.2/7.7.3)
 
@@ -88,3 +94,142 @@ un-investigable until a backend restart.
 
 <!-- Amendments from later tasks are appended here as:
 ## Amended by Task N.M.K — YYYY-MM-DD: <what changed> -->
+
+---
+
+## What was done — 2026-12-07
+
+**The invariant** — `no-model-sdk-inside-the-investigation-seam`, in
+`scripts/check-invariants.mjs`, mirrors `no-renderer-type-in-the-graph-
+model`'s four-part shape (missing-seed guard, zero-match anchor guards,
+a collapse anchor, comment-blanking rather than deletion) over a corpus
+that check's own could never reach: this epic's actual backend
+tool/orchestration layer. The corpus is **35 files**, measured rather
+than assumed — 6 tool files from the `): AnalyticalTool<` anchor, 1 from
+`get_related_securities`' own stable name string, and a 29-file import
+closure from four seeds (`scripted-agent-provider.ts`,
+`routes/investigations.ts`, `packages/shared/src/investigation.ts`,
+`packages/shared/src/finding.ts`). `apps/backend/src/index.ts` is
+confirmed unreachable from any of those seeds (dependency direction only
+runs the other way) and is additionally excluded by name, with the
+reasoning (Epic 10's real provider will be wired there) in the check's
+own comment.
+
+Two clauses — a forbidden import specifier, a forbidden model-provider
+hostname literal — matching on the specifier/host string rather than any
+bare word (`model`/`prompt`/`llm` all appear constantly and innocently
+elsewhere in this codebase). **Confirmed vacuous before writing it**:
+`grep -niE "openai|anthropic|langchain|llamaindex|mistral|cohere|groq|
+ollama|huggingface|tiktoken"` over every workspace `package.json` and
+`pnpm-lock.yaml` returned zero matches, both greps exiting 1. Two
+`pnpm break` entries, one per clause, each appending beside a real
+import/call line rather than replacing it. Both were run twice: once by
+hand-planting each clause separately to confirm the failure message
+names its own clause and line (`tool-security-snapshot.ts:30`,
+`scripted-agent-provider.ts:273` — real file line numbers, confirmed by
+the comment-blanking rather than deletion), and once as `pnpm break
+<name>` against a clean, committed target after the implementing commit
+landed (the host-literal break could not run against a dirty target
+during development, since its own target file was mid-edit — this was
+caught at review and the break was re-run for real after commit, both
+confirmed `✓ broken → red → restored byte-identical`).
+
+**The timeout** — `withDeadline`/`STEP_DEADLINE_MS`/`StepDeadlineExceeded`
+in `scripted-agent-provider.ts`. Scoped at the orchestrator's per-step
+boundary (general, not narrowed to the one tool that surfaced the gap),
+reasoning: every tool call in this product passes through that one loop
+already, and a deadline there is the same shape as the `try` it sits
+inside, rather than a guarantee one tool's own file holds that the next
+tool's author never learns about. `STEP_DEADLINE_MS = 30_000`, derived
+rather than chosen: floored above **16.16 s** (Task 3.7.6's own measured
+worst-case wait behind a queued `ACCESS EXCLUSIVE` migration lock on the
+populated store) and ceilinged below **240,000 ms**
+(`INGRESS_IDLE_TIMEOUT_MS`) — 1.86× the floor, an eighth of the ceiling,
+roughly 937× Story 7.2's own measured p50 32.0 ms six-step run. A test
+asserts the figure sits between both bounds.
+
+`Promise.race` against a `setTimeout` cleared in a `finally` on every
+exit path, so a healthy step leaves no dangling timer (confirmed: the
+full test suite runs clean with zero `Unhandled` lines and no open-handle
+warning). The abandoned promise's eventual settlement cannot surface as
+an unhandled rejection, because `Promise.race` has already attached a
+handler to it. The failure-reason split (`"tool-threw"` vs
+`"tool-timed-out"`) is selected on `error instanceof StepDeadlineExceeded`
+— a module-local, unexported class a tool cannot forge — never a string
+match. `StepFailureReason` widened from one member to two (`["tool-
+threw", "tool-timed-out"] as const`), with the reasoning in its own
+docblock: a thrown tool answered, with an error, and its work is over; a
+timed-out one answered nothing and its own promise is still pending when
+the word is written — collapsing the two would have this product claim a
+tool raised something it did not, in the one field that exists to stop a
+failure being described loosely. Zero downstream cost: the browser types
+the field `string` and reads it nowhere, composing its sentence from
+`description` instead.
+
+**The test.** A fake tool whose `run` returns `new Promise(() => {})` —
+genuinely never-settling, no artificial delay anywhere in production
+code — with `stepDeadlineMs: 5` injected for the test. **Proved red the
+intended way**: with the `withDeadline(` call reverted to a bare
+`await tool.run(...)`, the test does not fail on a wrong value, it hangs
+to vitest's own timeout (`2 failed`, `Test timed out in 5000ms`) —
+confirmed independently at review by making the exact edit, running the
+file alone, and restoring it with a byte-for-byte comparison afterward.
+
+**A real gap found and recorded, not fixed.** `producer.propose` (the
+workspace-command path reaching `RelationshipsCache`'s own database read)
+is awaited **outside** the per-step deadline, inside its own narrow
+`try`/`catch` that only `warn`s and `continue`s — a hang there still pins
+an investigation in the old shape, after the step's own outcome has
+already been emitted. Left unfixed deliberately: Gate 1 asked for the
+per-step slice, and this path never reaches `STEP_FAILED` at all, so
+covering it needs its own test rather than a shared vocabulary word.
+Named in `docs/GAPS.md` rather than silently left for the next person to
+rediscover.
+
+**One real defect found by independent review, fixed before commit.**
+The first draft of `docs/GAPS.md`'s corrected reversal trigger —
+"the first `await` in an investigation's own run that is NOT covered by
+the orchestrator's per-step deadline" — was already satisfied on the day
+it was written, by the exact `producer.propose` gap named two paragraphs
+above it in the same entry: the identical flaw ("a trigger whose
+condition has already happened will never fire") this task existed to
+repair, reproduced inside the repair. Corrected by scoping the trigger to
+a step's own outcome (`TOOL_CALL_COMPLETED`/`STEP_COMPLETED`/
+`STEP_FAILED`), which today has no exception, and by naming the producer
+path as its own separately-owned, already-known residue rather than an
+unfired trigger.
+
+### Gates
+
+`pnpm verify` — green, exit 0, both before and after the fix-up:
+`104 invariants hold.`; shared 822, backend 1597, frontend 2270, scripts
+21, process 63 tests, all passed; zero `Unhandled` lines in the whole log.
+`pnpm links` — 695 documents, 2099 cross-file links, 39 anchor links,
+0 broken. Both `pnpm break` entries confirmed against clean, committed
+targets after the implementing commit: `✓ broken → red → restored
+byte-identical`, each naming its own clause's real line.
+`pnpm test:database` and `pnpm e2e` not run — nothing in this change
+touches the data layer, a route's schema, or any browser-visible surface
+(the only wire-visible change, a new `STEP_FAILED.reason` word, is read
+by no existing browser spec, confirmed by grep).
+
+## For a stakeholder — a status report, 2026-12-07
+
+This closed two small, independent gaps in Epic 7's own investigation
+engine, ahead of the epic's close. First: the epic's own exit criterion
+says "no LLM is involved yet," and nothing had ever actually checked
+that — now a mechanical guard does, currently passing because there is
+nothing to catch, which is the honest, expected state until a real model
+provider is wired in by a later epic. Second: one analytical tool reads
+the database with no timeout anywhere in the backend, which meant a
+genuinely stuck database read would have left an investigation "running"
+forever and made that one security permanently un-investigable until a
+backend restart — fixed with a 30-second deadline derived from two real
+measurements taken elsewhere in this repository, converting a stuck read
+into the same honest "this step failed" sentence the product already
+shows for other failures. An independent review caught one real
+documentation defect (a correction that quietly undid itself) before
+anything was committed. One smaller, related gap was found and
+deliberately left open rather than fixed, with its own owner named,
+because fixing it would have meant a new product decision this task
+wasn't scoped to make.
