@@ -437,3 +437,132 @@ dropped frame reaches for first. Break:
 `a-workspace-command-told-to-a-reader-off-the-log`, verified red →
 restored byte-identical. AC 6's own text above is amended with a dated
 note rather than rewritten.
+
+## Gate 2 report — 2026-12-07
+
+Everything above this line was written by Tasks 7.7.1–7.7.3. This
+section is Task 7.7.4's own close: the real investigation-performance
+figure, full verification on the final tree, the rehearsal-row
+decision, and the exit criterion verdicted clause by clause — presented
+for the Product Owner's acceptance of both this story and Epic 7.
+
+### What a user can see
+
+Nothing new on screen. This story is entirely verification, measurement
+and documentation — its own stated "what the user can see" from Gate 1.
+
+### This task's own findings
+
+**A real six-step investigation figure exists for the first time.**
+`scripts/investigation-instrument.mjs` (kept, plant-proved on every
+channel) drove 24 presses of `Investigate` on `/securities/NVDA`
+against a local populated store and 24 more against the real deployed
+backend. **All six steps reached `completed` on 24 of 24 presses on
+both arms** — superseding §7's five-step floor and giving
+`calculate_rolling_correlation` a real answer for the first time on any
+machine. Local: first paint p50 29.3 ms, all six complete p50 96.1 ms.
+Deployed: first paint p50 29.5 ms, all six complete p50 1,329.6 ms —
+slower because the correlation step's own database read costs real
+time on the hosting tier (1,054 ms on the one sample taken; `n = 1`,
+stated as such rather than folded into the `n = 24` quantiles). Full
+figures and four findings that matter more than the quantiles are in
+`INVESTIGATIONS.md` §20 and this task's own completion record above.
+
+**Full verification is green on the final tree.** `pnpm verify` (exit
+0), `pnpm test:database` (420 tests, 15 files, real PostgreSQL reached),
+and `pnpm e2e` (352 passed, 16 skipped, 0 failed) all ran with load read
+before each, never during. One bout of genuine machine contention (three
+heavy jobs back to back, load 22.54) produced three failures in this
+epic's two known pre-existing flakes; re-running those three specs alone
+on a settled machine (load ~6) passed cleanly — confirmed as contention
+rather than a regression, per protocol, rather than re-run blind. This
+epic's own touched specs additionally passed 71/71 at default workers
+and again at `--workers=1` — no third cross-spec race found this time.
+
+**The rehearsal-row question is answered: waived.** Put to you directly
+at this task's own Gate 2 per the task file's own instruction.
+`LIVE-REHEARSAL.md` row 7.1 now reads `**WAIVED 2026-12-07**`, narrowed
+to its real residue — two of the row's original four items are now
+machine-measured by this task's own instrument, leaving two genuine
+residues only a sitting can answer (whether the measured speed reads as
+a real workflow or as theatre; whether a refusal reads as distinguishable
+from an answer to an untrained reader). `pnpm invariants`' rehearsal
+gate was independently proven in Task 7.7.3 to refuse on an unwaived row
+and pass on a dated, owned one — this task relies on that proof rather
+than re-asserting it.
+
+### The exit criterion, verdicted
+
+> Selecting `Investigate NVDA` runs a structured workflow such as
+> checking recent price action, comparing peers, and measuring volume
+> anomaly, and streams the results into the UI. No LLM is involved yet.
+
+1. **"Selecting `Investigate NVDA`"** — Met, mechanical.
+2. **"runs a structured workflow such as [...]"** — Met as a judgement,
+   with three named divergences: **six** steps ship, not five (the
+   snapshot tool is row 1); "compare peers" shipped as "Compare against
+   sector benchmark" (a decided Story 7.2 Gate-1 divergence); "measure
+   volume anomaly" is a **permanent structural refusal** on every store
+   that exists (`0015` stores a median and a dispersion, never a
+   distribution). The criterion's own "such as" is the hedge that makes
+   this a judgement rather than a failure.
+3. **"and streams the results into the UI"** — the streaming mechanism
+   is fully proved (six typed SSE events, a client-optimistic checklist,
+   since Story 7.1). "Results" is now discharged in large part: this
+   task is the first time all six steps have been watched reaching a
+   settled outcome — four honest refusals, two real figures — on both a
+   local store and the real deployed backend, 24/24 times each. What
+   remains open: nobody has watched a human do this (the waived row
+   above), and no store this product has ever run on has produced a
+   `high`/`extreme` finding through this path — a store question, not a
+   pipeline one.
+4. **"No LLM is involved yet"** — Met, mechanical, Task 7.7.1's
+   `no-model-sdk-inside-the-investigation-seam` invariant, currently
+   vacuous and honestly stated as such.
+
+### What ships open, with an owner and a condition
+
+- **Story 7.4's per-live-batch cost on `/`'s topology with a highlight
+  in force** — unmeasured. Owner: the first task that needs a per-batch
+  figure for a highlighted topology (`docs/GAPS.md`).
+- **The zero-peers taxonomy gap** (`SPY`/`QQQ`/`DIA`/`IWM` investigated,
+  no highlight, no sentence explaining why) — re-owned, unbuilt. Owner:
+  the first surface meant to explain an absent highlight (Epic 8,
+  likely).
+- **Story 7.3 AC 5b** — Not Met. A confidence mark beside a real
+  anomaly-band chip in greyscale has never been drawn on any screen or
+  any store. Owner: Epic 8's evidence panel.
+- **The hung-tool risk beyond this task's own cheap mitigation** — a
+  tool that never resolves at all (rather than throwing or timing out
+  past the new 30 s deadline) is now caught at the orchestrator level,
+  but `producer.propose`'s own absent timeout is a separately-owned
+  residue. Owner: Epic 10, named at Gate 1.
+- **The volume-distribution scope item** from Epic 5's close — re-owned
+  to Epic 14 by name, with the constraint propagated to all three
+  documents that referenced it.
+- **Story 7.4's peer-highlight readability gap** — ratified as a
+  measured, named limitation with a reversal trigger, per Gate 1's own
+  decision, rather than fixed inside this documentation-dominated
+  close.
+- **The rehearsal-row residue** named above — waived, dated, owned,
+  condition stated rather than a deadline.
+
+### PR links
+
+Gate 1 decomposition: #733. Task 7.7.1 (the LLM-import invariant, the
+orchestrator-level timeout): #734, record #735. Task 7.7.2 (the upward
+and sideways sweeps): #736, record #737. Task 7.7.3 (the epic-wide
+verdict, the rehearsal ledger, GAPS closed out): #738. Task 7.7.4 (the
+§28 re-take): #739; (the rehearsal waiver): #740.
+
+### What was not verified, plainly
+
+No person has watched the `Investigate` pipeline run against the
+deployed product — the waived row. No store this product runs on has
+ever produced a scored finding above the two factors `{price, excess}`
+cohort through this pipeline specifically. The deployed re-take's
+visitor-visible side effect (five real `NVDA` investigation rows on the
+live landing page until the next container restart) is disclosed in
+`INVESTIGATIONS.md` §20.5 rather than hidden.
+
+**Do you accept Story 7.7 — and, with it, Epic 7 — as complete?**
