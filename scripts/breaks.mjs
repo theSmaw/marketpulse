@@ -7579,4 +7579,70 @@ export const BREAKS = [
     command: ["node", "scripts/check-invariants.mjs"],
     expect: "one-home-for-the-run-outcome-sentence",
   },
+
+  // **Two entries for one check, because two different authors write the two
+  // clauses** — `CLAUDE.md`'s own *write the defect somebody ELSE will write*
+  // rule. An SDK import is written by whoever is wiring Epic 10's provider and
+  // reaches for the shortest path to an answer; a hand-rolled HTTP call is
+  // written by whoever has already met the import ban and routed around it.
+  // A break on one proves nothing about the other.
+  {
+    name: "a-model-sdk-imported-inside-a-tool",
+    proves:
+      "`no-model-sdk-inside-the-investigation-seam`'s FIRST clause goes red " +
+      "on a tool importing a vendor SDK — Epic 7's own exit criterion's last " +
+      "clause (*no LLM is involved yet*), which was asserted by nobody " +
+      "having written one and checked by nothing at all until 2026-12-05.\n\n" +
+      "**The plant is the temptation rather than an absurdity.** The snapshot " +
+      "tool already refuses when the store has nothing to say — zero bars on " +
+      "CI, for ever — and *ask a model to fill the gap* is a two-line edit " +
+      "that makes the refusal go away. `tsc` is happy the moment the package " +
+      "is installed, `pnpm lint` has no rule against it (the browser-boundary " +
+      "rules are scoped to `apps/frontend/src/**`), and every test at every " +
+      "level stays green, because a tool's tests assert what its own outcome " +
+      "says rather than where the number came from.\n\n" +
+      "What ships wrong is invariant 1 and invariant 7 together: a figure a " +
+      "reader sees produced by a model rather than by deterministic code, " +
+      "and a vendor SDK inside the seam `AgentProvider` exists to be the " +
+      "only crossing of.\n\n" +
+      "**The plant KEEPS the found import and appends beside it** " +
+      "(2026-10-16's rule), so the check's own corpus anchor survives its own " +
+      "break and the red that follows is the clause rather than a missing " +
+      "seed.",
+    file: "apps/backend/src/tool-security-snapshot.ts",
+    find: 'import { untrackedRefusal } from "./tool-universe.js";',
+    replace:
+      'import { untrackedRefusal } from "./tool-universe.js";\n' +
+      "// pnpm break: reverted automatically\n" +
+      'import OpenAI from "openai";',
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "no-model-sdk-inside-the-investigation-seam",
+  },
+
+  {
+    name: "a-model-endpoint-called-by-hand",
+    proves:
+      "`no-model-sdk-inside-the-investigation-seam`'s SECOND clause goes red " +
+      "on the orchestrator reaching a model's own HTTP endpoint with no SDK " +
+      "anywhere in the import graph — which is the obvious way around the " +
+      "first clause and needs no `package.json` change at all, so it is " +
+      "cheaper to write than the SDK import and invisible to any check that " +
+      "reads only dependencies.\n\n" +
+      "**The plant is the shape somebody would actually reach for.** `fetch` " +
+      "is global in Node 24, the orchestrator already narrates a run as typed " +
+      "events, and *ask a model to narrate it better* is one call. Nothing " +
+      "mechanical in this repository would otherwise see it: there is no " +
+      "dependency to review, no type to notice, and the deterministic " +
+      "pipeline's own tests assert the event sequence, which is unchanged.\n\n" +
+      "**The plant KEEPS the found line and appends beside it** " +
+      "(2026-10-16's rule).",
+    file: "apps/backend/src/scripted-agent-provider.ts",
+    find: "    const { id, title, subjectSymbols, mode, asOf } = context;",
+    replace:
+      "    const { id, title, subjectSymbols, mode, asOf } = context;\n" +
+      "    // pnpm break: reverted automatically\n" +
+      '    void fetch("https://api.anthropic.com/v1/messages");',
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "no-model-sdk-inside-the-investigation-seam",
+  },
 ];

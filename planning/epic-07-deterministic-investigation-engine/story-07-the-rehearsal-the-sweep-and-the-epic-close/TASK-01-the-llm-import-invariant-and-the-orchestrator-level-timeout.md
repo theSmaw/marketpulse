@@ -1,6 +1,6 @@
 # Task 7.7.1 — The LLM-import invariant, and the orchestrator-level timeout
 
-**Status:** Not started
+**Status:** In progress — 2026-12-05
 **Story:** [7.7 The Rehearsal, the Sweep, & Epic 7's Close](STORY.md)
 **Depends on:** nothing (independent of 7.7.2/7.7.3)
 

@@ -463,17 +463,44 @@ export interface CompletedStep extends StepBase {
  * `STEP_STARTED`) rather than sent as prose from here — one home for the
  * sentence, per ADR 0029.
  *
- * **One member today**, and that is the honest arity rather than a placeholder:
- * `tool-threw` is the only way a step can fail in a pipeline where
- * `ToolOutcome` has no thrown arm and every refusal is already a first-class
- * value. A second member is the day something other than a thrown tool ends a
- * step — a cancellation is NOT one of them ~~(that is `CancelledStep`, its own
- * member of {@link Step} with its own status)~~. **Corrected 2026-11-30 (Task
- * 7.5.2): a cancellation ends no step at all.** It halts the loop *between*
- * steps, so a never-started step stays {@link QueuedStep} and
- * {@link CancelledStep} has no producer — see that type's own docblock.
+ * ~~**One member today**, and that is the honest arity rather than a
+ * placeholder:~~ `tool-threw` ~~is the only way~~ was the only way a step
+ * could fail in a pipeline where `ToolOutcome` has no thrown arm and every
+ * refusal is already a first-class value. **A second member is the day
+ * something other than a thrown tool ends a step** — a cancellation is NOT one
+ * of them ~~(that is `CancelledStep`, its own member of {@link Step} with its
+ * own status)~~. **Corrected 2026-11-30 (Task 7.5.2): a cancellation ends no
+ * step at all.** It halts the loop *between* steps, so a never-started step
+ * stays {@link QueuedStep} and {@link CancelledStep} has no producer — see that
+ * type's own docblock.
+ *
+ * **That day arrived on 2026-12-05 (Task 7.7.1), and the clause above fired as
+ * worded.** `tool-timed-out` is a step the orchestrator stopped waiting for: a
+ * tool whose own call **never settled** — a hung database read, a promise
+ * nobody rejects — which neither of the two existing nets could see, because
+ * both of them wait for a rejection that never comes. It left the
+ * investigation `running` for ever, un-evictable at the store's own cap, with
+ * `POST /investigations`' second-press idempotency handing the stuck run back
+ * to every later press for that symbol.
+ *
+ * **Why a second member rather than reusing `tool-threw`.** The two are
+ * different facts about the world and only one of them is a fact about the
+ * tool: a thrown tool *answered*, with an error, and the work is over; a timed
+ * out one has answered nothing and its promise is **still pending** when this
+ * word is written. Spelling the second as the first would be this product
+ * claiming a tool raised something it did not, in the one field that exists to
+ * stop a step's failure being described loosely — and it would make the two
+ * indistinguishable to the first surface that wants to tell them apart, which
+ * is exactly what {@link FailedStep.reason}'s own narrowing bought.
+ *
+ * **It costs nothing downstream and that is deliberate**: the browser's own
+ * wire record types this field as a plain `string` and reads it nowhere — the
+ * reader-facing sentence is composed from the step's own `description` — so a
+ * new word is decoded rather than dropped, and a reader meets the same honest
+ * `This step failed.` either way. The first surface that wants two sentences
+ * has a field to branch on rather than a widening to ask for.
  */
-export const STEP_FAILURE_REASONS = ["tool-threw"] as const;
+export const STEP_FAILURE_REASONS = ["tool-threw", "tool-timed-out"] as const;
 
 export type StepFailureReason = (typeof STEP_FAILURE_REASONS)[number];
 

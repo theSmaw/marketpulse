@@ -13333,6 +13333,353 @@ const INVARIANTS = [
       }
     },
   },
+
+  {
+    id: "no-model-sdk-inside-the-investigation-seam",
+    claim:
+      "Nothing the deterministic investigation layer reaches imports a " +
+      "model SDK or names a model provider's own hostname — the six " +
+      "registered tools, `get_related_securities`, the orchestration " +
+      "closure (`scripted-agent-provider.ts` + `routes/investigations.ts`) " +
+      "and the shared domain model (`investigation.ts` + `finding.ts`) — so " +
+      "Epic 7's exit criterion's own last clause, *no LLM is involved yet*, " +
+      "is checked rather than assumed.",
+    check() {
+      // **Task 7.7.1, Story 7.7's acceptance criterion 3.**
+      //
+      // ## Why this is a check rather than a sentence in an epic close
+      //
+      // `EPIC.md`'s own exit criterion ends "No LLM is involved yet", and
+      // every story in this epic has asserted it by *nobody having written
+      // one* rather than by anything mechanical. That is exactly the shape
+      // `CLAUDE.md` names twice — *a stated invariant that nothing checks
+      // quietly stops being true*, and *a claim about a mechanism reads
+      // identically whether the mechanism is there or not*. The claim is
+      // also about to come under real pressure: Epic 10 makes this same
+      // pipeline agentic, and the cheapest way to get there is to reach for a
+      // vendor SDK inside the tool that needs an answer rather than behind
+      // `AgentProvider`, which is invariant 7 (*provider abstractions at the
+      // edges*) and invariant 1 (*the LLM never calculates*) failing together
+      // and invisibly: `tsc` is happy, `pnpm lint` has no opinion, and every
+      // test at every level passes against a tool that asked a model for a
+      // number.
+      //
+      // ## It is VACUOUS today, and the anchors are the entire value of it
+      //
+      // Measured 2026-12-05, before this check was written: the root
+      // `package.json`, all four workspace `package.json`s and
+      // `pnpm-lock.yaml` were grepped for
+      // `openai|anthropic|langchain|llamaindex|mistral|cohere|groq|ollama|huggingface|tiktoken`
+      // and returned **zero matches** — no model SDK is installed anywhere in
+      // this workspace, so there are zero offenders and there is nothing an
+      // offender clause could catch yet. What this check is therefore *for*
+      // is the day one is installed, and what makes it still worth running
+      // until then is the pair of guards below: a seed that has moved and a
+      // closure that has collapsed both go RED, so the corpus cannot quietly
+      // stop containing the files the claim is about. A "must find nothing"
+      // check whose corpus has gone empty reads exactly like a pass.
+      //
+      // ## The corpus, and why it is NOT `no-renderer-type-in-the-graph-model`'s
+      //
+      // That check is the mechanism shape this one mirrors — seeds, an
+      // import-closure walk, a missing-seed guard, a collapse anchor, and
+      // comments BLANKED rather than removed so a reported line number is a
+      // real line in the file. Its *corpus* is `packages/shared/src`, which
+      // cannot reach `apps/backend/src` at all, and this epic has already
+      // walked into that once (`EPIC.md`'s own 2026-11-25 amendment, Task
+      // 7.4.1). The tools, the orchestrator and the routes are all backend
+      // files, so the corpus here is built from four seeds in two trees.
+      //
+      // Three of them are ANCHORS rather than paths, so a renamed or added
+      // file is in the corpus by being what it is:
+      //
+      //   * `): AnalyticalTool<` — the six registered tools, the same
+      //     return-type annotation `a-tool-reads-no-clock` and
+      //     `the-analytical-tool-registry-is-one-class` both key on, and for
+      //     the same reason: `analytical-tool.ts` itself names the type as a
+      //     parameter's shape rather than BUILDING one. Zero-match guarded.
+      //   * `name: "get_related_securities"` — its own anchor, because it is
+      //     deliberately NOT an `AnalyticalTool` (`related-securities.ts`'
+      //     header gives the three structural reasons) and would otherwise be
+      //     outside a corpus keyed on the clause above.
+      //   * the two import closures, walked from
+      //     `scripted-agent-provider.ts` + `routes/investigations.ts` and from
+      //     `investigation.ts` + `finding.ts`.
+      //
+      // ## `apps/backend/src/index.ts` is excluded, deliberately
+      //
+      // Not an oversight and not a hole: `index.ts` is where Epic 10 will
+      // CONSTRUCT a real provider, which is the one legitimate site in this
+      // process for an import that talks to a model. The claim this check
+      // makes is narrower and is the one that matters — *the deterministic
+      // tool and orchestration layer INSIDE the seam stays model-free* — not
+      // *nothing in the whole backend ever imports a model SDK*, which would
+      // go red on the day Epic 10 does the correct thing and would then be
+      // deleted rather than read. It is excluded from the closure explicitly
+      // rather than by never being reached, so a future `index.ts` import
+      // somewhere in the orchestration path cannot drag it in.
+      //
+      // ## The clause a re-implementer cannot avoid writing
+      //
+      // **The import specifier and the hostname — never a bare word.**
+      // `model`, `prompt` and `llm` appear constantly and innocently in this
+      // codebase's own vocabulary (domain model, graph model, the topology
+      // model, a wire model), so a word match would be a check nobody could
+      // keep green. What an author cannot avoid is naming the package they
+      // import, and the second clause exists because an import ban's obvious
+      // workaround is a hand-rolled `fetch` — a different author writes each,
+      // which is why there are two `pnpm break` entries rather than one.
+      const EXCLUDED = resolve(REPO_ROOT, "apps/backend/src/index.ts");
+
+      const CLOSURE_SEEDS = [
+        "apps/backend/src/scripted-agent-provider.ts",
+        "apps/backend/src/routes/investigations.ts",
+        "packages/shared/src/investigation.ts",
+        "packages/shared/src/finding.ts",
+      ].map((path) => resolve(REPO_ROOT, path));
+
+      const missing = CLOSURE_SEEDS.filter((path) => !existsSync(path));
+
+      if (missing.length > 0) {
+        throw new InvariantFailure(
+          `${missing.map((path) => relative(REPO_ROOT, path)).join(", ")} ` +
+            "is not there, and these are the seeds this check walks from. " +
+            "Either the orchestrator and the investigation domain model " +
+            "moved — in which case repoint the seeds in the same change — or " +
+            "this epic's own pipeline was restructured, in which case Epic " +
+            "7's exit criterion's last clause (*no LLM is involved yet*) " +
+            "needs re-reading before this check is repointed. A corpus that " +
+            "has gone empty reads exactly like a pass.",
+        );
+      }
+
+      /**
+       * The transitive closure of `./`- and `../`-relative specifiers, `import
+       * type` included — a model type arrives through a type-only import
+       * exactly as easily as through a value one, and more quietly. Keyed on
+       * absolute path rather than on `basename`, which is
+       * `no-renderer-type-in-the-graph-model`'s own key and works there only
+       * because `packages/shared/src` is flat: this corpus spans
+       * `apps/backend/src/routes/` and two packages.
+       */
+      const closureFrom = (seeds) => {
+        const found = new Map();
+        const queue = [...seeds];
+
+        while (queue.length > 0) {
+          const path = queue.shift();
+          if (path === undefined || found.has(path) || path === EXCLUDED) {
+            continue;
+          }
+
+          let text;
+          try {
+            text = readFileSync(path, "utf8");
+          } catch {
+            // A specifier that does not resolve to a `.ts` file beside it —
+            // a `.d.ts`, or a directory index. Not this check's business.
+            continue;
+          }
+
+          found.set(path, text);
+
+          for (const match of withoutComments(text).matchAll(
+            /from\s+"(\.[^"]*)\.js"/gu,
+          )) {
+            queue.push(resolve(dirname(path), `${match[1] ?? ""}.ts`));
+          }
+        }
+
+        return found;
+      };
+
+      const closure = closureFrom(CLOSURE_SEEDS);
+
+      // **The collapse anchor.** A closure that resolves to its own seeds and
+      // nothing else is the hard-coded file list this walk exists to replace:
+      // the import pattern broken, or the specifiers rewritten to a shape it
+      // cannot follow. Either way the file the next story adds stops being in
+      // the corpus, which is the exact failure the walk was written to fix —
+      // and it reads like a pass. `investigation.ts` imports five relative
+      // modules today and `routes/investigations.ts` imports five more, so
+      // the closure is an order of magnitude wider than its seeds.
+      const reached = [...closure.keys()].filter(
+        (path) => !CLOSURE_SEEDS.includes(path),
+      );
+
+      if (reached.length === 0) {
+        throw new InvariantFailure(
+          "The investigation layer's import closure resolved to its four " +
+            "seeds and nothing else, and this check needs it to reach " +
+            "further. `investigation.ts` imports `finding.ts`, `ticker.ts` " +
+            "and `wire-serialiser.ts` today, and `routes/investigations.ts` " +
+            "imports `errors.js`, `investigation-store.js` and " +
+            "`scripted-agent-provider.js` — so either those specifiers moved " +
+            "to a bare form this pattern cannot follow, or the walk is " +
+            "broken. A collapsed closure is a hard-coded file list wearing " +
+            "this check's name.",
+        );
+      }
+
+      const backendFiles = sourceFilesUnder(
+        resolve(REPO_ROOT, "apps/backend/src"),
+      ).filter(({ path }) => !/\.test\.ts$/u.test(path));
+
+      const byAnchor = (anchor) =>
+        backendFiles.filter(({ text }) =>
+          withoutComments(text).includes(anchor),
+        );
+
+      const tools = byAnchor("): AnalyticalTool<");
+
+      if (tools.length === 0) {
+        throw new InvariantFailure(
+          "No file under `apps/backend/src` declares `): AnalyticalTool<`, " +
+            "so the six registered tools — the layer this check is most " +
+            "about, because a tool is where a number comes from and " +
+            "invariant 1 says the model never calculates one — are not in " +
+            "its corpus at all. If the convention for building a tool " +
+            "changed, repoint this anchor with it: a grep that matches " +
+            "nothing looks exactly like a grep that passes.",
+        );
+      }
+
+      const related = byAnchor('name: "get_related_securities"');
+
+      if (related.length === 0) {
+        throw new InvariantFailure(
+          "No file under `apps/backend/src` declares " +
+            '`name: "get_related_securities"`, which is this check\'s own ' +
+            "anchor for the one tool-shaped thing in this epic that is " +
+            "deliberately not an `AnalyticalTool`. It is the first consumer " +
+            "of the graph model that is not a browser, and it answers a " +
+            "question for the ORCHESTRATOR — so it is outside the anchor " +
+            "above by construction and needs this one. Repoint it if the " +
+            "tool was renamed.",
+        );
+      }
+
+      const corpus = new Map();
+      for (const { path, text } of [...tools, ...related]) {
+        if (path === EXCLUDED) continue;
+        corpus.set(path, text);
+      }
+      for (const [path, text] of closure) corpus.set(path, text);
+
+      /**
+       * **Every model SDK a next author plausibly reaches for**, matched as a
+       * specifier: exactly the package name, or that name followed by `/` so
+       * a subpath import (`openai/resources`) is caught too.
+       *
+       * `ai` is the one EXACT-only member — the Vercel AI SDK's bare
+       * specifier — because `ai/` as a prefix would be a two-character match
+       * against any relative path this list is tested beside. It is tested
+       * against the specifier string only, never against the file's prose,
+       * for this check's own header reason.
+       */
+      const SDK_PACKAGES = [
+        "openai",
+        "@azure/openai",
+        "@anthropic-ai/sdk",
+        "@anthropic-ai/bedrock-sdk",
+        "@anthropic-ai/vertex-sdk",
+        "@ai-sdk",
+        "langchain",
+        "@langchain",
+        "llamaindex",
+        "@google/generative-ai",
+        "@google/genai",
+        "@mistralai",
+        "cohere-ai",
+        "groq-sdk",
+        "replicate",
+        "ollama",
+        "@huggingface/inference",
+        "tiktoken",
+        "gpt-tokenizer",
+        "js-tiktoken",
+      ];
+
+      /**
+       * **A model provider's own hostname**, which is clause two and exists
+       * because the obvious way around an import ban is a raw `fetch` or an
+       * `undici` request. `*.openai.azure.com` is a per-resource subdomain, so
+       * that one is matched as a suffix.
+       */
+      const HOSTS =
+        /\bapi\.openai\.com\b|\bapi\.anthropic\.com\b|\bgenerativelanguage\.googleapis\.com\b|\bapi\.mistral\.ai\b|\b[\w-]+\.openai\.azure\.com\b/u;
+
+      const SPECIFIER = /(?:\bfrom|\bimport|\brequire)\s*\(?\s*"([^"]+)"/gu;
+
+      const offenders = [];
+
+      for (const [path, text] of corpus) {
+        const file = relative(REPO_ROOT, path);
+
+        // Comments BLANKED rather than removed, newlines kept, so a reported
+        // line number is the line in the FILE —
+        // `no-renderer-type-in-the-graph-model`'s own idiom, reused rather
+        // than re-derived, and it matters here for the same reason: the
+        // paragraphs above name `openai` and `api.anthropic.com` in as many
+        // words as the argument for why they are absent, and so does
+        // `scripted-agent-provider.ts`' own header ("nothing here calls a
+        // model").
+        const lines = text
+          .replace(/\/\*[\s\S]*?\*\//gu, (comment) =>
+            comment.replace(/[^\n]/gu, " "),
+          )
+          .replace(/(^|[^:])\/\/[^\n]*/gu, "$1")
+          .split("\n");
+
+        for (const [index, line] of lines.entries()) {
+          for (const match of line.matchAll(SPECIFIER)) {
+            const specifier = match[1] ?? "";
+            const sdk = SDK_PACKAGES.find(
+              (name) => specifier === name || specifier.startsWith(`${name}/`),
+            );
+            if (sdk === undefined && specifier !== "ai") continue;
+
+            offenders.push(
+              `${file}:${String(index + 1)}  a model SDK import ` +
+                `(${JSON.stringify(specifier)})\n        ${line.trim()}`,
+            );
+          }
+
+          if (HOSTS.test(line)) {
+            offenders.push(
+              `${file}:${String(index + 1)}  a model provider's own ` +
+                `hostname\n        ${line.trim()}`,
+            );
+          }
+        }
+      }
+
+      if (offenders.length > 0) {
+        throw new InvariantFailure(
+          `${String(offenders.length)} line(s) inside the deterministic ` +
+            `investigation layer reach a model (${String(corpus.size)} ` +
+            "file(s) in the corpus):\n      " +
+            offenders.join("\n      ") +
+            "\n    Epic 7's own exit criterion ends *no LLM is involved " +
+            "yet*, and `EPICS.md`'s delivery order exists specifically to " +
+            "stop this architecture collapsing into `chat box → LLM → " +
+            "miscellaneous API calls`: the investigation engine, its tools " +
+            "and its event stream must work end to end WITHOUT a model " +
+            "first.\n    If what you are building is Epic 10's real " +
+            "provider, it goes behind `AgentProvider` " +
+            "(`scripted-agent-provider.ts`' own interface — invariant 7, " +
+            "provider abstractions at the edges) and is CONSTRUCTED in " +
+            "`apps/backend/src/index.ts`, which this check excludes " +
+            "deliberately for exactly that reason. What it must never be is " +
+            "a call inside a tool: invariant 1 is that the LLM never " +
+            "calculates, so every number a reader sees comes from " +
+            "deterministic code, and a model asked for a figure inside " +
+            "`AnalyticalTool.run` breaks that with `tsc`, `pnpm lint` and " +
+            "every test at every level staying green.",
+        );
+      }
+    },
+  },
 ];
 
 const failures = [];

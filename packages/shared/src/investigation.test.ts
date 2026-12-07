@@ -401,12 +401,20 @@ describe("INVESTIGATION_EVENT_TYPES", () => {
 });
 
 describe("STEP_FAILURE_REASONS", () => {
-  it("is a closed vocabulary with one member, never free prose", () => {
-    // The arity is honest rather than a placeholder: `tool-threw` is the only
-    // way a step can fail where `ToolOutcome` has no thrown arm and a
-    // cancellation is its own `Step` member with its own status.
-    expect(STEP_FAILURE_REASONS).toStrictEqual(["tool-threw"]);
-    expectTypeOf<StepFailureReason>().toEqualTypeOf<"tool-threw">();
+  it("is a closed vocabulary of exactly two members, never free prose", () => {
+    // The arity is honest rather than a placeholder, and it was ONE until
+    // 2026-12-05 (Task 7.7.1): `tool-threw` is a tool that answered with an
+    // error, `tool-timed-out` a tool the orchestrator stopped waiting for —
+    // whose own promise is still pending when the word is written. A
+    // cancellation is neither; it is its own `Step` member with its own
+    // status, and ends no step at all.
+    expect(STEP_FAILURE_REASONS).toStrictEqual([
+      "tool-threw",
+      "tool-timed-out",
+    ]);
+    expectTypeOf<StepFailureReason>().toEqualTypeOf<
+      "tool-threw" | "tool-timed-out"
+    >();
     expectTypeOf<FailedStep["reason"]>().toEqualTypeOf<StepFailureReason>();
   });
 

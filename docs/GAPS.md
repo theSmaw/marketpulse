@@ -7110,7 +7110,7 @@ no height ceiling exists on this region today and the gap's own "why it is
 not mechanisable" paragraph is unchanged; what closed is the predicate's own
 accuracy, not the design question.
 
-## `overview-market-topology-burst-absorption.spec.ts` has failed on SIX separate, documentation-only PRs, with `overview-market-topology-live-mark.spec.ts` co-failing on two of the six
+## `overview-market-topology-burst-absorption.spec.ts` has failed on SEVEN separate PRs — six documentation-only, one touching unrelated backend code — with `overview-market-topology-live-mark.spec.ts` co-failing on two of the seven
 
 **Added 2026-11-21, found while shipping Story 7.2's close and Story 7.3's
 Gate 1 — neither of which touched any application code.** CI `e2e` runs
@@ -7276,6 +7276,37 @@ Re-run via `gh pr checks`/re-triggering the workflow rather than
 `gh run rerun --failed`, which this session's own permission settings
 refused — recorded as the mechanism that was actually available, for
 whoever hits this next.
+
+**Amended 2026-12-06 by Task 7.7.1's own PR #734: a SEVENTH occurrence —
+the first on a PR that touches application code at all, and the first
+test of whether that changes the right response.** `gh pr diff 734
+--name-only` lists `apps/backend/src/scripted-agent-provider.{ts,test.ts}`,
+`apps/frontend/src/investigations/investigation-event.ts`,
+`packages/shared/src/investigation.{ts,test.ts}`, `scripts/breaks.mjs`,
+`scripts/check-invariants.mjs` and two planning files — the investigation
+orchestrator, an LLM-import invariant, and a step-level timeout. **None
+of it touches `MarketTopology`, the market-stream socket, the burst
+decoder, or anything `overview-market-topology-burst-absorption.spec.ts`
+reads** — the control this repository's own rule asks for (confirm the
+failing PR touched application code before treating a red run as news)
+still clears, because touching code and touching the SUBJECT the failing
+spec exercises are different questions, and this entry's existing
+protocol already answers the second one, not just the first. A **third**
+distinct sub-test failed — "the same 3 bursts are absorbed with a BAND
+FILTER active — Task 6.8.2's own regression arm," the same one PR #702
+failed on, verbatim: `real population (516), band filter active: burst 1
+produced a task over 50 ms within 1 s of arriving:
+[{"type":"longtask","ms":66,"at":7757.40000000014},{"type":"long-
+animation-frame","ms":93.39999999990687,"at":7731.90000000014}]` — 16 ms
+and 43.4 ms over the 50 ms ceiling respectively, well above the sixth
+occurrence's 0.4 ms and among the larger overages recorded here. The
+run's own `e2e` job spanned 19m48s (08:41:37–09:01:25 UTC), in the same
+contended band as four of the six prior occurrences. **Seven occurrences,
+still short of this file's own n = 24 floor**; the repeat sub-test is now
+band-filter (twice) rather than furnished-population (three times) or
+real-population (twice) — no single sub-test dominates, which is itself
+evidence for shared timing-sensitive machinery under contention rather
+than one broken assertion.
 
 ## A full `e2e` run took 17.0 minutes against this workflow's own documented 69–73 s, with zero test failures
 
@@ -8204,11 +8235,52 @@ model-driven runs.
 agent** — the same owner and the same condition every entry in this section has
 carried since the first one.
 
-## A tool that never resolves leaves an investigation stuck `running` forever — Story 7.5's own cancellation is a reader's action, not a timeout, and nothing in this epic answers the other half
+## A tool that never resolves no longer sticks an investigation, but nothing in the backend bounds a QUERY — there is no `statement_timeout` or `query_timeout` anywhere, and the orchestrator's own deadline is the only thing standing there
 
 **Added 2026-11-30 at Story 7.5's Gate 1 shaping, recorded rather than
 fixed per that story's own stated scope** (`STORY.md`'s AC 1: "a
 reader's action, not a timeout").
+
+**Repaired in part and reworded 2026-12-05 (Task 7.7.1).** The stuck-forever
+half is **closed**: `scripted-agent-provider.ts` now races every
+`await tool.run(...)` against a per-step deadline (`STEP_DEADLINE_MS`,
+30 s — derived from two measured bounds, a 16.16 s floor from Task
+3.7.6's migration-lock rehearsal and a 240 s ceiling from the SSE
+transport's own ingress idle timeout, neither of them argued), and a
+tool that never settles is converted into the `STEP_FAILED` row the
+product already draws, with its own new `StepFailureReason` word
+(`tool-timed-out`). The run then reaches `INVESTIGATION_COMPLETED`, the
+entry becomes evictable, and the next press for that symbol starts a
+fresh investigation. Proved by a controllable fake tool whose promise
+never settles, run through the real orchestrator
+(`scripted-agent-provider.test.ts`, "a tool that never resolves fails
+only its own step, with its own honest reason") — and the assertion
+goes red, by timing out, with the deadline removed.
+
+**What is NOT closed, and is the subject of this entry as it now stands.**
+There is still **no query-level timeout anywhere in this backend**:
+`database.ts` sets `connectionTimeoutMillis`, which bounds _acquiring_ a
+connection and not running a query, and neither `statement_timeout` nor
+`query_timeout` is configured on the pool, on a connection, or in any
+migration. So a hung read is **abandoned rather than cancelled** — the
+orchestrator stops waiting, the step fails honestly, and the query goes
+on holding a pool connection and whatever locks it took until the server
+decides otherwise. At the pool's own size that is a resource this process
+cannot reclaim on demand, and the deadline makes it _invisible_ where it
+used to be loud. Accepted as a named, owned standing risk at Story 7.7's
+Gate 1 rather than fixed here.
+
+**And the deadline covers the tool call only.** The workspace-command
+producer loop in the same iteration (`producer.propose`, which reaches
+`RelationshipsCache`'s own database read) is awaited **outside** it: a
+hang there is caught by nothing and sticks the investigation in exactly
+the old shape. It is one line from being covered and is deliberately not
+covered here — the per-step deadline is the thin slice Gate 1 asked for,
+and widening it owes a test and a second honest word for a failure that
+is purely cosmetic.
+
+The account below is the 2026-11-30 record of the defect, left standing
+because the reasoning is why the repair took the shape it did.
 
 Two real safety nets now guard against an investigation sitting
 `running` forever: Task 7.2.1's original net (a thrown tool, now
@@ -8232,26 +8304,58 @@ orchestrator's loop checks **between** steps — a step that never returns
 is a step the loop is still inside, so the flag is recorded and never
 read.
 
-**Why this is recorded rather than fixed here**: a timeout needs a
-chosen duration, and no tool in this pipeline has ever been measured
+**Why this was recorded rather than fixed in Story 7.5**: a timeout needs
+a chosen duration, and no tool in this pipeline has ever been measured
 against a real vendor under real failure conditions (every one of this
 epic's own figures is taken against a healthy local store or a healthy
-deployed one) — picking a number now would be invented rather than
-measured, exactly the thing `CLAUDE.md`'s own "a tolerance is measured,
-never argued" rule exists to prevent.
+deployed one) — picking a number then would have been invented rather
+than measured, exactly the thing `CLAUDE.md`'s own "a tolerance is
+measured, never argued" rule exists to prevent. **That objection is
+answered rather than overruled**: the shipped figure is bounded by two
+real measurements taken elsewhere in this repository rather than chosen,
+and what remains unmeasured — a distribution of real hung reads — is
+named in the figure's own docblock.
 
-**Re-measure:** a fake `RunnableTool` whose `run` returns a promise that
-never resolves, run through the real orchestrator with a fake clock —
-assert the investigation is still `running` after an arbitrarily long
-fake-clock advance, and that `POST /investigations` for the same symbol
-keeps returning the same stuck id.
+**Re-measure, as the claim now stands:** `grep -rn
+"statement_timeout\|query_timeout" apps/backend/src` returns exactly one
+line today, and it is the comment in `scripted-agent-provider.ts` that
+records their absence. When it returns a line of CODE, this entry is the
+one to correct. The behavioural half is mechanical and lives in
+`scripted-agent-provider.test.ts` ("a tool that never resolves fails
+only its own step"); remove the `withDeadline(` call at the one site
+that makes it and that test times out rather than passing.
 
-**Owner: the first tool whose own read has no timeout of its own** — a
-condition rather than a story number. Every tool this epic has shipped
-reads either an in-memory store or a local database with no vendor
-round trip in the path; the first tool that calls out to something this
-process does not control (a live vendor API, most plausibly) is the one
-that actually needs this answered rather than recorded.
+**Owner: the first `await` in an investigation's own run that reaches a
+step's outcome — `TOOL_CALL_COMPLETED`/`STEP_COMPLETED`/`STEP_FAILED` —
+without passing through the orchestrator's per-step deadline.** Scoped
+to a step's own outcome deliberately, because the workspace-command
+producer path named below already meets the wider wording ("not covered
+by the deadline") on the day this is written, which would make the
+trigger the identical defect this correction exists to fix — a condition
+already true can never fire. Narrowed this way, it has NOT already
+happened: every step's own `TOOL_CALL_COMPLETED`/`STEP_COMPLETED`/
+`STEP_FAILED` today passes through `withDeadline`, with no exception.
+The plausible author is a tool reached by something other than
+`runSteps`' own loop — Epic 10's model-driven orchestrator, since it
+decides its own call order.
+
+**The workspace-command producer path is a separate, already-named gap,
+not a trigger.** `producer.propose` is awaited outside the deadline
+today, in its own `try`/`catch` that only `warn`s and `continue`s — a
+hang there pins an investigation `running` in the old shape, after the
+step's own outcome has already been emitted. Left unfixed here
+deliberately (Gate 1 asked for the per-step slice; this path needs its
+own test, not a new vocabulary word, since it never reaches
+`STEP_FAILED` at all) and named here so it is not rediscovered as a
+surprise. **Owner: the first story that gives this path a deadline or a
+test of its own** — a condition this entry does not treat as unfired,
+because it is not a trigger, it is a known residue.
+
+Beyond both: the query-level half is owned by **the first read in this
+process that must be cancellable rather than merely abandonable** — a
+vendor round trip inside a tool, most plausibly, which is the one case
+where abandoning the promise leaves a socket rather than a pool
+connection.
 
 ## `Panel`'s `reserved` state is no longer reachable on any real route, so _a degraded region reads as one nobody has built_ is no longer provable from `/`
 
