@@ -42,7 +42,10 @@ import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 
+import { TERMINAL_EVENT_TYPES } from "@marketpulse/shared";
 import { afterEach, describe, expect, it } from "vitest";
+
+import { CONNECT_TIMEOUT_MS } from "./database.js";
 
 // ---------------------------------------------------------------------------
 // The built tree
@@ -366,11 +369,62 @@ async function holdConnection(port: number): Promise<net.Socket> {
   return socket;
 }
 
+// ---------------------------------------------------------------------------
+// A database that accepts and never answers
+// ---------------------------------------------------------------------------
+
+/** Every stalled-database listener this file opened, torn down in `afterEach`. */
+const stalledDatabases: { close: () => void }[] = [];
+
+/**
+ * A TCP listener on `port` that **accepts a connection and never answers it**.
+ *
+ * This is not an invention: `database.ts`'s own comment above
+ * {@link CONNECT_TIMEOUT_MS} records the same shape as the measurement that
+ * bought that setting — *a server that accepts and never answers*, against
+ * which an unbounded `pool.query()` was still pending after four seconds. So
+ * `pg` connects here, writes its startup packet, and waits until
+ * {@link CONNECT_TIMEOUT_MS} elapses.
+ *
+ * **Why a listener rather than an unroutable address.** The obvious way to make
+ * a connect hang is to point `DATABASE_HOST` at a blackhole (`192.0.2.1`), and
+ * that is a claim about somebody else's network: a router that answers ICMP
+ * *host unreachable* turns the hang into an immediate error, and the test then
+ * passes or fails on the shape of the machine it ran on. A loopback listener is
+ * entirely local and behaves identically on a laptop and on a CI runner.
+ *
+ * Accepted sockets are kept rather than destroyed — destroying one would hand
+ * `pg` the fast error this exists to avoid — and closed on teardown.
+ */
+async function startStalledDatabase(port: number): Promise<void> {
+  const accepted: net.Socket[] = [];
+  const listener = net.createServer((socket) => {
+    accepted.push(socket);
+    socket.on("error", () => {
+      // The client goes away when the server process does; a reset here is the
+      // expected end of the connection rather than a test failure.
+    });
+  });
+  listener.on("error", () => {
+    // Nothing is sent to this listener but the child's own pool.
+  });
+  await new Promise<void>((resolve) => {
+    listener.listen(port, "127.0.0.1", resolve);
+  });
+  stalledDatabases.push({
+    close: () => {
+      for (const socket of accepted) socket.destroy();
+      listener.close();
+    },
+  });
+}
+
 function messages(server: Server): readonly (string | undefined)[] {
   return server.records().map((record) => record.msg);
 }
 
 afterEach(async () => {
+  for (const stalled of stalledDatabases.splice(0)) stalled.close();
   for (const socket of sockets.splice(0)) socket.destroy();
   for (const server of started.splice(0)) {
     if (server.exit() === undefined) {
@@ -1075,5 +1129,172 @@ describe("the investigation SSE stream (Task 7.1.3)", () => {
     expect(drained).toBeGreaterThan(streams);
 
     await attached.body?.cancel().catch(() => undefined);
+  });
+
+  // **Story 7.1's AC 10, at the process level (added by Task 7.7.3, repaired
+  // the same day).** That criterion asks for the dropped-stream state to be
+  // asserted at *both* the browser level and the process level, "a
+  // spawned-child restart" — and the only process-level test this route had
+  // was the shutdown-ordering one above, which is a different claim.
+  // `CONNECTION_LOST_SENTENCE` (`use-investigation.ts`) is rendered on exactly
+  // one condition: a stream that *ended* with no terminal event in it. This is
+  // that condition, produced by the real process rather than by a stubbed
+  // reader — and the restart half is what makes the sentence's own second
+  // clause honest: after a restart the investigation genuinely is unknown,
+  // because Story 7.1's store is in-memory only (its own AC 9) and the id
+  // 404s.
+  //
+  // ## The first version of this test was VACUOUS, and how
+  //
+  // Found by this task's own independent review, before the branch was
+  // committed. It attached with `?from=999` — past every seq a run will ever
+  // emit — to an investigation that had **already completed**, and then killed
+  // the child. So the stream had nothing historical to replay, nothing live
+  // left to send, and `frames` ended up the **empty string**; `expect("")
+  // .not.toContain("event: INVESTIGATION_COMPLETED")` passes, and would pass
+  // identically if the attach had failed outright or the route did not exist.
+  // That is the shape `CLAUDE.md` names twice — *a grep that matches nothing
+  // looks exactly like a grep that passes* — arriving on an assertion.
+  //
+  // Two things changed, and both are the fix:
+  //
+  //   1. **`?from=0`**, so the stream replays the run's own events rather than
+  //      skipping them, and there is real content for the absence to be an
+  //      absence *within*. The positive assertions below — a real
+  //      `INVESTIGATION_STARTED`, a real `STEP_STARTED` — are what make the
+  //      negative one falsifiable.
+  //   2. **The run is genuinely mid-flight when the process dies.** Racing it
+  //      is hopeless and was measured rather than assumed: against a child
+  //      with no database, the whole six-step pipeline completes in **under
+  //      4.5 ms**, inside the `POST /investigations` round trip itself — all
+  //      30 events, terminal included, were already buffered before the
+  //      attach's own 1.6 ms fetch returned, on 5 of 5 symbols tried. So the
+  //      pipeline is held open instead, by the one mechanism that needs no
+  //      test-only code in the shipping application: a database that
+  //      **accepts and never answers** (`startStalledDatabase`). Measured on
+  //      this branch, the run then emits 17 events in its first 14 ms and
+  //      stalls for `CONNECT_TIMEOUT_MS` (5 s) on the first step that reads
+  //      the store, stalls a second time, and reaches
+  //      `INVESTIGATION_COMPLETED` at **~10 s**. The kill below lands inside
+  //      the first of those windows, roughly two orders of magnitude of slack
+  //      against the ~20 ms it takes to get there.
+  //
+  // **SIGKILL rather than SIGTERM**, which is the honest model of the state
+  // the sentence describes: a process that *died* before reaching a terminal
+  // state, not one that drained politely. It also keeps this test off a
+  // neighbouring claim — with a stalled pool, `closeDatabasePool` waits out
+  // the pending connect, so a graceful shutdown here would be a measurement of
+  // `SHUTDOWN_TIMEOUT_MS` (exit 0 at 4,706 ms into a 5,000 ms ceiling,
+  // measured) rather than of anything AC 10 asks about.
+  //
+  // **Read incrementally, before the kill.** The buffering is deliberate: a
+  // reset socket can discard data the kernel has already received, so draining
+  // the body only *after* the process dies is how the empty-string reading
+  // becomes reachable again.
+  it("ends a mid-investigation stream with no terminal event when the process dies, and loses the investigation across the restart", async () => {
+    const port = await probeFreePort();
+    const databasePort = await probeFreePort();
+    await startStalledDatabase(databasePort);
+    const server = startServer(port, { DATABASE_PORT: String(databasePort) });
+
+    await waitForReady(server);
+
+    const startedAt = Date.now();
+    const created = (await (
+      await fetch(`http://127.0.0.1:${String(port)}/investigations`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ symbol: "NVDA" }),
+      })
+    ).json()) as { id: string };
+
+    // `?from=0` — everything this run has emitted, then live-follow. The
+    // default, and the case the route's own `seq` field exists for.
+    const attached = await fetch(
+      `http://127.0.0.1:${String(port)}/investigations/${created.id}/events?from=0`,
+    );
+    expect(attached.headers.get("content-type")).toBe("text/event-stream");
+
+    const body = attached.body;
+    if (body === null) throw new Error("the attached stream carried no body");
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    let frames = "";
+
+    // Read until the run's own first event is in hand. Bounded by the suite's
+    // 30 s `testTimeout` rather than by a deadline of its own: a read that
+    // never resolves here means the route sent nothing at all, which is a
+    // failure either way and the one this bounds is the wrong one to invent a
+    // number for.
+    while (!frames.includes("event: INVESTIGATION_STARTED")) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      frames += decoder.decode(value, { stream: true });
+    }
+
+    // **The assertions that make the negative one mean something.** Real
+    // content arrived on this stream, from this run.
+    expect(frames).toContain("event: INVESTIGATION_STARTED");
+    expect(frames).toContain("event: STEP_STARTED");
+    expect(frames).toContain(`"investigationId":"${created.id}"`);
+
+    // …and the run has NOT finished, so what follows is a process dying
+    // mid-investigation rather than one that was already done. If the stalled
+    // database ever stops stalling, this is where the test fails — loudly, and
+    // about the premise rather than about the claim.
+    for (const terminal of TERMINAL_EVENT_TYPES) {
+      expect(frames).not.toContain(`event: ${terminal}`);
+    }
+
+    // **The premise, asserted rather than assumed.** The window this kill has
+    // to land inside is the stalled connect's own, and the margin is what
+    // keeps this off a race: measured at ~20 ms against 5,000 ms. A machine
+    // slow enough to spend the whole window getting here would make the
+    // assertions above pass for a reason nobody intended, so it fails here
+    // instead, naming the premise.
+    expect(Date.now() - startedAt).toBeLessThan(CONNECT_TIMEOUT_MS / 2);
+
+    server.child.kill("SIGKILL");
+    const exit = await waitForExit(server);
+    expect(exit.signal).toBe("SIGKILL");
+
+    // The rest of the stream, to its end.
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        frames += decoder.decode(value, { stream: true });
+      }
+    } catch {
+      // An abrupt close is also an end with no terminal event in it — the
+      // frontend's own reader treats both the same way, and the assertion
+      // below is about what did NOT arrive either way.
+    }
+
+    // **The claim.** The stream ended, it carried this run's real events, and
+    // no terminal event was ever sent on it — which is exactly the condition
+    // `CONNECTION_LOST_SENTENCE` is rendered on.
+    expect(frames).toContain("event: INVESTIGATION_STARTED");
+    for (const terminal of TERMINAL_EVENT_TYPES) {
+      expect(frames).not.toContain(`event: ${terminal}`);
+    }
+
+    // Restarted on the same port, the process holds no investigations at all
+    // — so the browser's "investigation state unknown" is the literal truth
+    // rather than a hedge.
+    const restarted = startServer(port, {
+      DATABASE_PORT: String(databasePort),
+    });
+    await waitForReady(restarted);
+
+    const afterRestart = await fetch(
+      `http://127.0.0.1:${String(port)}/investigations/${created.id}/events?from=0`,
+    );
+    expect(afterRestart.status).toBe(404);
+
+    // SIGKILL again, for the reason above: this replica's pool is stalled too,
+    // and its drain is not this test's subject.
+    restarted.child.kill("SIGKILL");
+    expect((await waitForExit(restarted)).signal).toBe("SIGKILL");
   });
 });

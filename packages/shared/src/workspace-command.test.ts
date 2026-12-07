@@ -20,8 +20,9 @@ const HIGHLIGHT: HighlightNodesCommand = {
 
 describe("the workspace-command vocabulary", () => {
   it("holds exactly one command type this epic", () => {
-    // One member deliberately — Story 7.4's Gate 1 settled `set_graph_encoding`
-    // as a narrow wrapper around this one highlight. `PRODUCT_SPEC.md` §18's
+    // One member deliberately — Story 7.4's Gate 1 settled that
+    // `set_graph_encoding` would need no more than a narrow wrapper around this
+    // one highlight, and nothing was built for it. `PRODUCT_SPEC.md` §18's
     // other names arrive as new members here, each with its own producer.
     expect([...WORKSPACE_COMMAND_TYPES]).toEqual(["highlightNodes"]);
   });

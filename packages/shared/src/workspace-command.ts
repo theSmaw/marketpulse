@@ -51,10 +51,12 @@ import type { Ticker } from "./ticker.js";
 
 /**
  * The command vocabulary. **One member, deliberately** — Story 7.4's Gate 1
- * settled `set_graph_encoding` as a narrow wrapper around this one highlight
- * rather than a general encoding API, on all four shaping passes' independent
- * convergence that no reachable scenario in that story's scope needs a second
- * encoding.
+ * settled that `set_graph_encoding` would need no more than a narrow wrapper
+ * around this one highlight rather than a general encoding API, on all four
+ * shaping passes' independent convergence that no reachable scenario in that
+ * story's scope needs a second encoding. **Nothing was built for it**: there is
+ * no such wrapper anywhere in this tree, and the name appears here as a
+ * decision about shape rather than as a description of a member.
  *
  * `PRODUCT_SPEC.md` §18 names several more (`focusSymbols`, `openPriceChart`,
  * `compareSymbols`, `setTimeWindow`, `pinEvidence`); each arrives as a new

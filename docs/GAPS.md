@@ -7624,7 +7624,48 @@ against Epic 8's evidence panel once it exists.
 ever put the two in one row — until then, the column arrangement above is
 the nearest re-measure available and is itself unwatched.
 
-## `packages/shared/src/topology.ts` carries a literal NUL byte, and every plain `grep` over it — human or scripted — silently finds nothing
+## ~~`packages/shared/src/topology.ts` carries a literal NUL byte, and every plain `grep` over it — human or scripted — silently finds nothing~~ — DISCHARGED AND MECHANISED 2026-12-07
+
+**Discharged 2026-12-07 by Task 7.7.3, and the discharge found a second file
+this entry did not know about.** Both raw bytes are replaced with their escape
+sequences — `` `${from}\0${to}` `` in `packages/shared/src/topology.ts` and
+`` `${surface}\0…\u0001…` ``/`.join("\u0002")` in
+`e2e/specs/overview-degraded-grid.spec.ts` — which produce byte-identical
+runtime strings and make both files plain UTF-8 text again. Measured either
+side: before, `grep -c buildTopologyGraph packages/shared/src/topology.ts`
+returned nothing and exited 1 where `grep -ac` returned 7, and
+`grep -rln SECTORS packages/shared/src` did not list the file at all; after,
+`grep -c` returns 7.
+
+**The second file is the part worth keeping.** This entry named
+`return-correlation-selection.ts` as the file to check beside it — **that file
+does not exist** (the real sibling is `return-correlation.ts`, which is clean)
+— and the file that actually carried the same defect was
+`e2e/specs/overview-degraded-grid.spec.ts`, whose collision key was built from
+raw NUL, SOH and STX bytes. So the **kept** degraded-grid spec, the one this
+repository has already lost once and had to re-derive two epics later, was
+equally unsearchable and nobody had noticed. A named pair of files is a corpus
+that cannot see the file the claim is about; the check below is a walk.
+
+**Mechanised rather than repaired alone**, because this entry's own owner line
+("the next person touching `topology.ts`") is the shape that lets a defect
+return the next time somebody wants an unambiguous separator.
+`pnpm invariants`' `a-source-file-stays-greppable` reads every `.ts`/`.tsx`/
+`.css`/`.mjs` file under the three shipped source trees, `e2e/` and `scripts/`
+with `readFileSync(path, "utf8")` — **never a shell `grep`, because that is
+precisely what the defect makes lie** — and refuses any raw C0 control byte
+except `\t`, `\n` and `\r`. 817 files read on the run that landed it, with a
+collapse anchor refusing a corpus under 200. Break:
+`pnpm break a-source-file-stops-being-greppable`, which plants the byte back
+into the pair key it was originally written in.
+
+**Why the claim is the whole control-byte class rather than NUL alone**: NUL is
+the byte that triggers `grep`'s binary detection, but SOH and STX were sitting
+beside it in the same expression in the second file, and the next author
+reaching for a separator reaches for whichever one is at hand.
+
+The original entry follows, unchanged, because it is the record of how long
+this stood and how it was found.
 
 Found 2026-11-26, incidentally, while independently verifying Task 7.4.1's
 fix-up commit: a `grep -r "TOPOLOGY_EDGE_KINDS" packages/shared/src` returned

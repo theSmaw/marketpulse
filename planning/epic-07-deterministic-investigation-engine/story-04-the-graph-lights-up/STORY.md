@@ -155,15 +155,22 @@ shared-layout` makes a server-side distance test structurally
 6. No code or markup is generated anywhere in this path — the command is
    a typed object the topology component already knows how to execute,
    and `pnpm invariants` confirms no new call site bypasses the validate
-   → permission-check → execute stages. **The record stage is real and
-   tested but not yet invariant-held** — a permitted command is recorded
-   onto the investigation's own append-only event log
+   → permission-check → execute stages. ~~**The record stage is real and
+   tested but not yet invariant-held**~~ — **closed 2026-12-07 by Task
+   7.7.3**: `a-workspace-command-is-recorded-only-through-the-event-log`
+   asserts that the literal `type: "WORKSPACE_COMMAND"` appears in exactly
+   one shipped file under `apps/backend/src` **and only inside a
+   `store.appendEvent(` call**, with its own break
+   (`a-workspace-command-told-to-a-reader-off-the-log`), so all four stages
+   are now invariant-held. The two-conjunct shape is the load-bearing part:
+   the one-file clause alone is green on a second channel written inside the
+   same module, which is what a next author fixing a dropped frame reaches
+   for first. The original state of this clause — a permitted command
+   recorded onto the investigation's own append-only event log
    (`store.appendEvent`), proven by a test reading it back out of
-   `eventsFrom`, and a refused command is an observable, countable
-   outcome rather than a silent drop — but no `pnpm invariants` entry
-   yet asserts that every `WORKSPACE_COMMAND` outcome reaches a reader
-   only through that log. Named rather than closed; see "Resolved at
-   Phase 3."
+   `eventsFrom`, and a refused command an observable, countable outcome
+   rather than a silent drop — is unchanged; what was missing was the check.
+   See "Resolved at Phase 3" for how it was named.
 7. The highlight arrives when the peer-comparison step completes and
    persists on the browser session that started the investigation, for
    as long as that session is on `/` — until it is cleared or superseded
@@ -260,8 +267,19 @@ loses both the stream and the _id_ needed to re-attach.
   producer is deterministic backend code in this repository, with the
   reversal trigger: _the first producer of a `WorkspaceCommand` that is
   not deterministic backend code in this repository_.
-- **`set_graph_encoding` ships as a narrow wrapper around this story's
-  one highlight.** All four shaping passes converged independently: no
+- ~~**`set_graph_encoding` ships as a narrow wrapper around this story's
+  one highlight.**~~ — **struck 2026-12-07 by Task 7.7.3: it never shipped,
+  and the bullet below contradicts its own first sentence.** What the four
+  shaping passes converged on, and what AC 5 as corrected at Phase 3 says, is
+  that **no `set_graph_encoding` tool is built** — the scope decision the rest
+  of this bullet argues for. Confirmed by grep across `apps`, `packages`,
+  `e2e` and `scripts`: the name occurs in exactly **two comments**
+  (`packages/shared/src/workspace-command.ts` and its own test), both of which
+  repeat this bullet's own "narrow wrapper" phrasing, and in no declaration,
+  registry or call site anywhere. Struck rather than rewritten, so a reader
+  can see that this file held two readings of one decision for twelve days.
+  The reasoning below is unchanged and correct:
+  All four shaping passes converged independently: no
   reachable scenario in this story's scope needs a second encoding — band
   and correlation-strength are each already owned elsewhere (live
   frontend state, and Story 6.6's shipped stroke-width encoding) or

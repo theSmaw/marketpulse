@@ -542,7 +542,7 @@ export function withCorrelationEdges(
         ? [pair.low, pair.high]
         : [pair.high, pair.low];
 
-    const key = `${from} ${to}`;
+    const key = `${from}\0${to}`;
     if (seen.has(key)) continue;
     seen.add(key);
 
