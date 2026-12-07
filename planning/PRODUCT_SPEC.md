@@ -2034,6 +2034,76 @@ fast can five in-memory tools answer_ — and the real question, what the
 pipeline costs with two real `market_bars` reads in it, is **unmeasured on
 any machine**. `docs/GAPS.md` carries it with an owner and a condition.
 
+**Re-measured 2026-12-07 by Story 7.7 (AC 2, Task 7.7.4) on the final,
+assembled six-story tree — the first SIX-step figure anywhere, the first
+DEPLOYED figure anywhere, and the target is met on both.** The instrument
+is no longer a throwaway: `scripts/investigation-instrument.mjs` is kept,
+every channel proved by a plant in its own transcript (six rows injected
+150 ms late, recovered at 184.5 ms; terminal at 300 ms, recovered at
+335.3 ms; `allCompleted` — a milestone that plant deliberately never
+reaches — returning **null** rather than 0; a 120 ms frame block caught by
+`long-animation-frame` at 133.4 ms, `longtask` at 120 ms and the rAF-gap
+recorder at 116.7 ms). Same paint-anchored method, **24 presses** per arm,
+each after a reload, 1440×900, production build asserted off the wire:
+
+```text
+                          LOCAL (loopback, store `marketpulse`)        DEPLOYED (real network, Azure)
+press → first row          p50 29.3  p95 30.4  max 30.5  min 27.5      p50 29.5  p95 30.2  max 44.0  min 28.3
+press → all six painted    p50 29.3  p95 30.4  max 30.5  min 27.5      p50 29.5  p95 30.2  max 44.0  min 28.3
+press → first step done    p50 46.0  p95 63.7  max 78.3  min 44.6      p50 662.9 p95 1112.3 max 1163.4 min 362.6
+press → all six COMPLETED  p50 96.1  p95 112.1 max 145.0 min 79.8      p50 1329.6 p95 1696.7 max 5943.5 min 961.8
+```
+
+**All six steps reached `completed` on 24 of 24 presses on both arms** —
+no step failed anywhere, so Story 7.2's five-step floor is superseded by a
+real six-step figure, and `calculate_rolling_correlation` has now answered
+with a figure (`Positive co-movement with SPY — 4,620 anchors, 60 sessions`
+locally, `4,507 anchors` deployed) for the first time on any machine.
+
+**Four things in that are more interesting than the quantiles.**
+
+- **This target is about _visible indication_, and that clause is met with
+  the same wide headroom on the real network as on loopback**: all six rows
+  are painted at **p50 29.5 ms deployed**, an order of magnitude under the
+  250 ms midpoint and ~17× under the 500 ms ceiling. The paint is
+  client-optimistic, so it costs one network round trip's worth of nothing.
+- **The deployed cost is the DATABASE, not the network — on a single sample
+  per arm, not the `n = 24` the headline quantiles are.** `finalRows` is read
+  once, after the last of the 24 presses, so the sixth step's own wire
+  `durationMs` — **1,054 ms** deployed against **66 ms** locally, with
+  steps 1–5 at 0–1 ms on both arms — is `n = 1` and is the LAST press's
+  figure, not a distribution. That same press's own `allCompleted` was
+  **1,680 ms**, so step 6 is **~63%** of it on this one sample — the one
+  `market_bars` read on the B1ms tier `HOSTING.md` measures at 10 MiB/s.
+  The shape (database-bound, not network-bound) is sound on this sample; a
+  per-step duration distribution across all 24 presses is still owed.
+- **A reader therefore waits past 500 ms for the first _result_ on the
+  deployed product**, though not for visible feedback: `press → first step
+done` is **p50 662.9 ms** deployed. This line does not target that
+  quantity and is not breached by it; it is recorded here rather than left
+  for somebody to discover, because a target about feedback and a reader's
+  experience of a result are different claims.
+- **One deployed press took 5,943.5 ms**, the first of the 24. The only
+  kept `/health` reading (**70.2 s** of container uptime) was taken before
+  this arm's plants and presses, not at that specific press — so "a cold
+  replica paying its first database read" is the plausible shape rather
+  than a measured one; no reading ties that specific press to a specific
+  uptime. It is the arm's own max rather than an outlier removed from it.
+
+**Four of the six steps answer with an honest refusal rather than a
+figure** on both arms — the snapshot, the price-anomaly, the volume and
+the sector-comparison steps (`provider=none` locally, and the market shut
+when the deployed arm ran, dated **2026-12-04** by its own breadth
+reading, besides no stored volume distribution anywhere), so
+"all six completed" means all six **ran to a settled, drawn outcome**, not
+that all six produced numbers. Two carry real measured figures: market
+breadth (`277 up, 220 down, 1 flat of 498 measured on 2026-12-04`,
+deployed) and the correlation above. Zero frames over 50 ms across 24 local
+presses, worst rAF gap 17.3–17.8 ms; one press of 24 deployed saw a frame
+over 50 ms, worst gap 83.3 ms, on that same cold first press. `n = 24` per
+arm, which clears `CLAUDE.md`'s own floor rather than arguing from §28's
+earlier `n = 20`. `INVESTIGATIONS.md` §20 carries the fuller account.
+
 ---
 
 # 29. Backend architecture

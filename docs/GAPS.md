@@ -6860,6 +6860,18 @@ carries **no row at all for Epic 7**, which this task deliberately did not
 open: Story 7.7 owns that ledger, and a row opened by a task that cannot
 produce a sitting would be a row that looks taken.
 
+**Half discharged 2026-12-07 by Task 7.7.4, and the surviving half is the
+word _watched_.** The machine half is closed: a six-step run now exists as a
+real figure on a populated local store **and against the deployed backend
+over the real network** (24 presses each, all six steps `completed` on 48 of
+48, `PRODUCT_SPEC.md` §28's 2026-12-07 amendment), so "the whole-pipeline
+figure does not exist on any machine" is false as of today and
+`calculate_rolling_correlation` has answered with a figure. **No person has
+watched any of it** — both arms are a headless browser — so the entry stands
+for its own original subject, now narrowed to exactly that: a sitting.
+`LIVE-REHEARSAL.md` carries Epic 7's rows, the fourth of them written by
+Task 7.7.3 for this surface.
+
 ## No reader has ever seen a step's own outcome — an inapplicable or a refused step draws the same checkmark as a figure
 
 **Added 2026-11-19 by Task 7.2.4**, which is the first task to produce an
@@ -7009,6 +7021,35 @@ after a deploy pays for a cold heap.
 — deliberately the condition rather than a story number, because it is
 answerable in thirty seconds by anybody with a populated store and is owed
 before Story 7.7 reports this epic's figures.
+
+**HALF-DISCHARGED 2026-12-07 by Task 7.7.4 — the shape this entry suspected is
+confirmed, and the deployed number is the one worth knowing, but neither arm
+reached the `n ≥ 20` this entry's own `Re-measure:` line asked for.** The
+condition above fired: `scripts/investigation-instrument.mjs` (kept, not
+throwaway) pressed `Investigate` 24 times against a populated local store and
+24 times against the deployed pair, and all six steps completed on 48 of 48
+presses — the real `n = 24` `allCompleted` distribution this entry's broader
+question needed. But the correlation step's own wire `durationMs` — **66 ms
+local**, **1,054 ms deployed** — is read once, from `finalRows` after the
+LAST press of each arm, so it is **`n = 1` per arm, not n ≥ 20**: this entry's
+suspicion was right about the shape and an order of magnitude out about the
+size on that one sample (the deployed read costs ~16× the laptop's, and it
+is **~63% of that same last press's own total**, 1,054 of 1,680 ms), but a
+per-step duration distribution across all 24 presses is still owed before
+this is fully discharged. Not a §28 breach as that target is worded (visible
+feedback is p50 29.5 ms deployed, client-seeded, n = 24), and the laptop's
+11.78 s whole-universe figure does **not** scale down the way a per-security
+share would have suggested. What is **not** discharged, and is now this
+entry's live residue: the first press after a deploy paid **5,943.5 ms**
+against a container whose only kept `/health` reading (**70.2 s** of uptime)
+was taken before this arm's plants and presses ran, not at that specific
+press — so the cold-start inference is plausible rather than measured, and the
+cold arm is one sample rather than a distribution either way.
+**Owner: the first task that presses `Investigate` against a container it
+restarted on purpose, capturing a per-step duration on every press** —
+n ≥ 10 cold presses with the correlation step's own `durationMs` read each
+time, which nothing to date has taken. `PRODUCT_SPEC.md` §28 and
+`INVESTIGATIONS.md` §20 carry the figures.
 
 ## `Abnormal-move indicators` is taller than the 390×780 scroll-padding box with ANY checklist in it, and the guard that would have caught it goes blind above the viewport height
 
