@@ -1,6 +1,6 @@
 # Task 7.7.2 — The upward and sideways sweeps
 
-**Status:** Not started
+**Status:** In progress — 2026-12-07
 **Story:** [7.7 The Rehearsal, the Sweep, & Epic 7's Close](STORY.md)
 **Depends on:** nothing (independent of 7.7.1/7.7.3)
 
