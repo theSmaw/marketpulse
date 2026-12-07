@@ -1,6 +1,6 @@
 # Task 7.7.4 — Full verification, §28's re-take, the exit criterion, and the close
 
-**Status:** Not started
+**Status:** In progress — 2026-12-07
 **Story:** [7.7 The Rehearsal, the Sweep, & Epic 7's Close](STORY.md)
 **Depends on:** 7.7.1, 7.7.2, 7.7.3
 
