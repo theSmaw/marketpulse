@@ -1,6 +1,12 @@
 # Story 7.7 — The Rehearsal, the Sweep, & Epic 7's Close
 
-**Status:** Not started
+**Status:** **Complete — 2026-12-08.** Accepted by the Product Owner at
+Gate 2. A real six-step investigation figure exists for the first time
+(24/24 presses complete on both a local store and the real deployed
+backend), the LLM-import invariant and an orchestrator-level step deadline
+are real, 56 criteria across Stories 7.1–7.6 are verdicted with evidence
+(53 Met, 2 Not applicable by design, 1 Met in part, 1 Not Met), the
+rehearsal row is a dated, owned waiver, and Epic 7 is closed with it.
 **Epic:** [Epic 7 — Deterministic Investigation Engine](../EPIC.md)
 **Depends on:** 7.1, 7.2, 7.3, 7.4, 7.5, 7.6
 **Epic scope covered:** the close
