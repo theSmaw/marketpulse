@@ -1,6 +1,13 @@
 # Task 7.7.2 — The upward and sideways sweeps
 
-**Status:** In progress — 2026-12-07
+**Status:** Complete — 2026-12-07. No product code changed. `PRODUCT_SPEC.md`
+§13/§14/§17/§41 Phase 2 reconciled with what shipped; 72 sideways mentions
+resolved to 9 missing hand-offs, written into six epics' own `EPIC.md` files;
+the volume-distribution scope item re-owned to Epic 14. An independent review
+found three real defects — an over-claimed grep, a premature "closed" claim
+inside the authoritative spec, and a re-owning decision written into the
+receiving epic but never propagated to the two documents still assigning the
+item to Epic 7 — all fixed before commit.
 **Story:** [7.7 The Rehearsal, the Sweep, & Epic 7's Close](STORY.md)
 **Depends on:** nothing (independent of 7.7.1/7.7.3)
 
@@ -289,3 +296,59 @@ reading the whole generation_ — **has not fired**, because
 
 <!-- Amendments from later tasks are appended here as:
 ## Amended by Task N.M.K — YYYY-MM-DD: <what changed> -->
+
+### A fix-up pass after independent review
+
+Three real defects, all fixed before commit:
+
+1. **An over-claim about a grep.** Both `PRODUCT_SPEC.md`'s §17 amendment and
+   the Epic 11 hand-off said `set_graph_encoding` "occurs in no source file" —
+   it survives in two comments (`workspace-command.ts` and its own test)
+   recording the decision. Corrected to name the real finding (no identifier,
+   no implementation, no registry entry, anywhere) in both places and in this
+   task's own record above.
+2. **A premature close, asserted inside the authoritative spec.** §41 Phase
+   2's amendment said Epic 7 "closed on 2026-12-07" — it had not; Task 7.7.3,
+   the epic-wide verdict and the close itself, did not exist yet. Corrected to
+   "is closing at this date."
+3. **The volume-distribution re-owning was written into Epic 14 and never
+   propagated to the two documents that still assigned the item to Epic 7** —
+   `planning/EPICS.md`'s own Scope blockquote and `planning/epic-07-…/EPIC.md`'s
+   own "Added to this epic's scope" section, both of which would have left a
+   reader believing Epic 7 owned the work while this epic closed without it.
+   Both now carry a dated amendment pointing at Epic 14, leaving the original
+   text standing.
+
+Three smaller corrections bundled in: the sideways-mention count corrected
+from 71 to 72, with the exact reproducing command now stated beside it; the
+Epic 14 fit argument narrowed from a capability claim ("this epic's does")
+to the cost-class claim that actually holds, since Epic 14 has no nightly
+pass built either; and Epic 13's hand-off corrected to attribute the
+`not-tracked` refusal to the tool's own gate (`tool-security-snapshot.ts`)
+rather than `current-market-state.ts`, which reads the same membership
+predicate but isn't where the refusal word is actually produced.
+
+### Gates
+
+`pnpm verify` — green, exit 0, before and after the fix-up: `104 invariants
+hold.`; shared 822, backend 1597, frontend 2270, scripts 21, process 63
+tests, all passed. `pnpm links` — 695 documents, 2100 cross-file links, 39
+anchor links, 0 broken. `pnpm test:database` and `pnpm e2e` not run —
+nothing in this change touches the data layer, a route, or any
+browser-visible surface; this changeset is `.md` files only.
+
+## For a stakeholder — a status report, 2026-12-07
+
+This reconciled four sections of the authoritative product spec with what
+Epic 7 actually built, and told six later epics what they inherit from it —
+four of which had no record of that at all before this task, discovered by
+walking every cross-reference this epic's own six stories had made rather
+than trusting a quick search for the word "Owner." One dangling scope item
+from an earlier epic's close (storing a volume distribution) had never been
+built and was quietly re-assigned to the epic that can actually finish it.
+An independent review caught one real omission before anything was
+committed: a re-ownership decision that was written down in its new home but
+left standing, unchanged, in the two places that still claimed the old
+owner — exactly the kind of thing that would have let this epic close while
+genuinely still owning work it had just handed away. All three real issues
+the review found were fixed in the same change.
