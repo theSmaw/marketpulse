@@ -37,6 +37,82 @@ or:
 
 with inspectable primary-source evidence.
 
+## Handed here by Epic 7's close — 2026-12-07 (Task 7.7.2), this epic's FIRST Epic-7 hand-off: a filing tool joining `TOOL_NAMES` forces five things at once, and you are the only producer of `CONFIRMED`
+
+**Written here rather than linked, because a pointer is what a reader follows
+when they already know to look.** Epic 7 built the deterministic investigation
+pipeline and explicitly declined `get_recent_filings`, `get_filing_metadata`,
+`search_filing` and `extract_filing_fact` to this epic by name
+(`PRODUCT_SPEC.md` §17, and Epic 7's own `EPIC.md`). Before this date **nothing
+in this file said what adding one of them actually costs** — it is not a new
+module beside six existing ones, it is five coupled changes, four of which fail
+the build if you forget them and one of which does not.
+
+**1. `TOOL_NAMES` is a closed vocabulary and a seventh member forces a
+`FINDING_TYPE_FOR_TOOL` entry.** `packages/shared/src/finding.ts` declares that
+map `satisfies Record<ToolName, FindingType>`, so a tool with no declared claim
+kind is a **compile error naming itself**. And `finding.test.ts` checks
+**totality in both directions** — every `ToolName` has an entry, and every
+`FindingType` is reached by one — so you cannot satisfy it by inventing a
+`FindingType` nothing mints either. Decide what **question** your filing step
+asks before you name the tool: the six existing types are named for the question
+asked rather than for the tool that answers it, deliberately, because Epic 10's
+model-driven orchestration can ask one question with two tools.
+
+**2. A seventh tool is a seventh checklist row, and the count crosses the
+wire.** `INVESTIGATION_STEP_COUNT`
+(`apps/frontend/src/investigations/investigation-checklist-state.ts`) is
+asserted equal to the number of `toRunnableTool(` calls in
+`apps/backend/src/index.ts`' `investigationTools`, by
+`pnpm invariants`' `the-checklist-seeds-one-row-per-tool`. The checklist paints
+that many rows **in the same frame as the press**, before any response, so a
+backend at seven with the frontend at six draws a checklist that grows a row
+mid-run. **Related: that panel does not fit its region at 390 or 768 already** —
+603 px before any press against a 613 px scroll-padding box at 390×780, with the
+Product Owner having withdrawn the fit budget as a target. A seventh row makes
+that measurably worse and `docs/GAPS.md` carries the figures.
+
+**3. A refusal or inapplicability word must be spelled exactly as the owning
+module spells it, never synonymised.** `TOOL_REFUSALS` and
+`TOOL_INAPPLICABILITIES` are two **disjoint** closed vocabularies — _we will not
+answer yet_ against _the question does not arise_ — and the disjointness is a
+type-level assertion. Each existing member was taken verbatim from the module
+that owns the fact (`PERCENTILE_REFUSALS`, `EXCESS_FACTOR_REFUSALS`,
+`CORRELATION_REFUSALS`, `FACTOR_ANSWER_STATES`), with a
+`X extends ToolRefusal ? true : never` assertion so widening the owning
+vocabulary without widening the tool one fails `tsc -b`. **Follow that pattern
+for EDGAR's own words**: _no CIK mapping for this security_ and _no filing in
+the window_ are different facts with different repairs and must not share one
+word, and _this security has no filings because it is an ETF_ is an
+**inapplicability** rather than a refusal — no amount of waiting gives a sector
+SPDR an 8-K.
+
+**4. Registry membership is what makes it a step at all.**
+`the-analytical-tool-registry-is-one-class` asserts that every
+`): AnalyticalTool<` factory under `apps/backend/src` is wired into
+`investigationTools` through `toRunnableTool(` — so _an `AnalyticalTool` **is** a
+pipeline step_, full stop. If what you are building answers a question for the
+**orchestrator** rather than painting a row, build it the way
+`get_related_securities` is built: not an `AnalyticalTool`, not in `TOOL_NAMES`,
+no `FindingType`, no row. That module's own header states the three consequences.
+
+**5. You are the ONLY producer of `CONFIRMED`, and nothing has ever produced
+one.** `CONFIDENCE_LEVELS` is `["CONFIRMED", "SUPPORTED", "POSSIBLE",
+"UNKNOWN"]`, ordered strongest first. The other three are a **stated function of
+a reading's own counted evidence** (`refused` → `UNKNOWN`; `ok` below the tool's
+sufficiency floor → `POSSIBLE`; above it → `SUPPORTED`), never a per-tool
+judgement. `CONFIRMED` was shipped in the vocabulary with **no producer
+anywhere**, reserved by name for _a finding corroborated against a primary
+source_ — which is this epic's whole subject. Two things follow: the word was
+shipped early precisely so you widen no union, and **`ConfidenceMark` already
+draws it** (`.confirmed`, a double-weight solid rule) so you add no treatment
+either. What you owe is the **rule** — what corroboration by a filing actually
+means, stated as a function of counted evidence like the other three, rather
+than as a tool's opinion. An `inapplicable` outcome produces **no finding at
+all**, so do not reach for a fourth word for _no filing found_: `No recent SEC
+filing was found.` is this epic's own exit criterion and it is a `SUPPORTED`
+claim about an absence, not an absent claim.
+
 ## Handed here by Story 5.6's close — 2026-10-29: ADR 0045's test was restated, and it is the one you apply to a filing-day move
 
 **ADR 0045 names this epic as meeting its test**, and the test's wording changed

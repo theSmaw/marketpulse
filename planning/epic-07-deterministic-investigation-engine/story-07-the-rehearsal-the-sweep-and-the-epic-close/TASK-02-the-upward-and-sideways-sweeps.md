@@ -1,6 +1,6 @@
 # Task 7.7.2 — The upward and sideways sweeps
 
-**Status:** Not started
+**Status:** In progress — 2026-12-07
 **Story:** [7.7 The Rehearsal, the Sweep, & Epic 7's Close](STORY.md)
 **Depends on:** nothing (independent of 7.7.1/7.7.3)
 
@@ -131,6 +131,161 @@ Nothing — the record.
 4. The sideways-check count is stated as a real number, not assumed zero.
 5. The design-chain confirmation is recorded, with any correction made.
 6. `pnpm links` and `pnpm verify` green.
+
+## What was done — 2026-12-07
+
+Documentation only; no product code changed.
+
+### 1. The upward sweep — four dated amendments in `PRODUCT_SPEC.md`
+
+Nothing was deleted or rewritten; each amendment sits directly beneath the
+section's own first sentence, above the box it corrects, and the original text
+(including the box) is left standing.
+
+- **§13** — four corrections: _persisted_ is false (a 200-entry,
+  process-lifetime, in-memory store; `evictOldestSettled` never evicts a
+  `running` one; a restart is an empty list, and the "outlives any one AI
+  response" sentence **is** true and is the load-bearing half);
+  `findings[]`/`evidence[]`/`workspaceState`/`messages[]` do not exist, with
+  each fact's real home named (`FINDING_CREATED` with evidence inline; Epic 12;
+  Epic 11; Epic 10); `subjectSymbols[]` is `readonly [Ticker]` since Task
+  7.6.1, with its reversal trigger quoted verbatim; and the shipped spelling is
+  `awaiting_user`, with no producer and possibly never one.
+- **§14** — `resultReference` and `error` never shipped (the result is
+  `TOOL_CALL_COMPLETED.outcome`, three arms; the failure reason is
+  `FailedStep.reason: StepFailureReason`, a closed vocabulary now at **two**
+  members after Task 7.7.1 — `tool-threw` / `tool-timed-out`, with why the
+  second was minted rather than spelled as the first); `durationMs` is a real
+  shipped field the box does not list and is what draws the example's `120 ms`
+  column; and `cancelled` has no producer, with `CancelledStep`'s own reversal
+  trigger brought here verbatim — §14 being where the step-status vocabulary is
+  actually specified, and where it carried no amendment at all.
+- **§17** — five reconciliations: `highlight_graph_nodes` shipped as the one
+  member of `WORKSPACE_COMMAND_TYPES`, not a tool; `set_graph_encoding` was
+  **never built anywhere** (confirmed by `grep -rn "set_graph_encoding"` over
+  the whole tree: the name survives in exactly two source files, both
+  comments recording the decision — no implementation, no registry entry, no
+  `WorkspaceCommandType` member, anywhere); `get_related_securities` ships
+  and is deliberately
+  **not** an `AnalyticalTool`, with the three structural consequences;
+  `get_price_series` and `calculate_return` **recorded as deliberately unbuilt,
+  each with a condition** rather than assigned (see the judgement below); and a
+  one-sentence note that `calculate_volume_ratio` is a permanent structural
+  refusal, so §17's closing line stays literally true without surprising a
+  reader.
+- **§41 Phase 2** — the phase **spans two epics**, which the list did not say:
+  the first three items are Epic 7's and shipped; the evidence model shipped in
+  a different shape from the one the word implies (inline on `Finding`, with
+  `EVIDENCE_ADDED` having no producer); the investigation workspace is Epic
+  8's, and `/investigations` is still a `Placeholder` component (verified in
+  `apps/frontend/src/routes/InvestigationWorkspace.tsx`).
+
+**The `get_price_series` / `calculate_return` judgement, stated rather than
+implied.** Both were assigned to no epic by any file — Epic 7's own "Explicitly
+not this epic's" paragraph names every _other_ §17 tool and omits these two.
+They are recorded as deliberately unbuilt because in each case the **quantity
+already exists and a tool around it would be a figure with no reader**:
+`GET /market-data/bars` already serves a window and nothing in the pipeline
+consumes a series (condition: the same one `EVIDENCE_KINDS`' own `price_series`
+member already carries — _the first evidence item whose raw-data reference is a
+window of bars rather than a single read_ — so the two arrive together or
+neither does); and `changeFromClose` already computes a return, consumed
+**inside** two existing tools, because this product's shipped pattern is that a
+return reaches a reader **ranked or compared**, never bare (condition: _the
+first consumer that needs a return over a span the pipeline does not already
+measure_ — a model choosing its own window, Epic 10's).
+
+### 2. The sideways sweep — the real count
+
+**72 `Epic 8|9|10|11|12|13|14|15` mentions** across all six stories' own files,
+by `grep -rohE "Epic (8|9|10|11|12|13|14|15)\b"` over
+`story-0{1,2,3,4,5,6}-*/STORY.md` and every `TASK-*.md` under them — the exact
+command, so the next reader's own grep either agrees or tells them this count
+has moved. Enumerated by grep rather than by `Owner:`, which Story 7.5's own
+close found returns zero in some story's files even where real ownership
+claims exist.
+
+Those 72 mentions resolve to **22 distinct ownership or constraint claims**
+(the rest are repeats of the same claim across a story and its tasks, or
+out-of-scope notes naming an epic with nothing handed to it). Each was checked
+against the named epic's own `EPIC.md`:
+
+- **13 were already recorded there** — every Epic 10 claim (the `AgentProvider`
+  contract, the hung-tool risk, `Stopping…`'s treatment, the agent as a second
+  producer), every Epic 12 claim except one, and four of the Epic 8 claims
+  (`subjectSymbols`' trigger, the zero-peers taxonomy, the evidence panel's own
+  §15/§16/§8.2 citation, branching). Story 7.5's and Story 7.6's own closes had
+  already written these.
+- **9 were missing**, and are written in by this task as **six new sections
+  across six receiving `EPIC.md` files**, in Task 7.6.4's house style (written
+  in, never linked back):
+
+| Recipient | Written in                                                                    | What was missing                                                                                                                                                                                                                                                                                                                          |
+| --------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Epic 8    | second hand-off section, beside the existing `subjectSymbols` one (untouched) | no `GET /investigations/:id` route; the SSE event log is the only path back to a finished investigation's findings, bounded three ways; the honest "no longer held" state a `404` needs. Plus AC 5b's unrecorded ownership and `EVIDENCE_ADDED`'s reserved condition                                                                      |
+| Epic 9    | first Epic-7 hand-off                                                         | the five coupled costs a filing tool joining `TOOL_NAMES` forces, and that this epic is the **only** producer of `CONFIRMED`                                                                                                                                                                                                              |
+| Epic 11   | first Epic-7 hand-off                                                         | the command pipeline is real with one member; `set_graph_encoding` was never built; `readWorkspaceCommand`'s silent-relabel defect that only a second member can reach; the permission-stage mint invariant                                                                                                                               |
+| Epic 12   | first Epic-7 hand-off on this subject                                         | `Investigation` has no `findings[]`/`evidence[]`, named by the type's own docblock as this epic's; the three consequences for a schema                                                                                                                                                                                                    |
+| Epic 13   | first Epic-7 hand-off                                                         | `asOf`/`currentTime` as invariant 4's hook held by `a-tool-reads-no-clock`; `InvestigationMode: "replay"` reserved with no producer; and `get_security_snapshot` as a **second consumer of the membership leak** this epic already owns, with a sharper failure than the existing two (a wrong refusal word rather than a silent absence) |
+| Epic 14   | first Epic-7 hand-off                                                         | the correlation tool's two untimed `market_bars` reads as a named §28 breach candidate; **and the volume-distribution re-owning**                                                                                                                                                                                                         |
+
+**Nine data points in the sequence `1, 6, 3, 6, 2, 8, 10, 1` → `9`.**
+
+**Where the volume distribution went, and why.** Epic 14 rather than Epic 9.
+Epic 9's own Scope section is SEC EDGAR, CIK mapping, filing retrieval,
+metadata, timelines, a viewer and filing evidence — **there is no nightly
+derived-aggregate pass in it at all**, so "Epic 9's nightly passes" names a
+capability that epic does not have. Epic 14's scope does carry this class of
+work: it already holds _a periodic multi-minute database pass is a cost class
+§28 has nothing to say about_ (Story 5.3's close) and every per-batch backend
+figure in the repository. And the real blocker is a **sampling** one rather than
+an implementation one — `NVDA`, the best case, is 80 samples at 10.65% relative
+SE against a 5% target and needs 132 sessions; 95.5% of buckets refuse even on
+the better tape at full depth — which is this epic's own subject. Both
+travelling constraints are written in: `ANOMALY_BAND_FLOORS` (`32 / 63 / 73`)
+must move in the **same commit**, and the selecting inequality
+`elevated ≤ 40 < high` must be **re-derived rather than re-applied**, because
+`40` is a function of a two-factor score's own cap and a third factor changes
+that number.
+
+### 3. Story 7.4's peer-highlight limitation — an owner
+
+Recorded as a dated amendment to the **existing** `docs/GAPS.md` entry (the
+thirteenth screen-reader one, which already carried the finding), rather than as
+a new entry or a note in Story 7.4's own file — matching how this epic has named
+owners elsewhere, and keeping one home for the fact.
+
+The owner is sharpened from _a Product-Owner scope decision_ to **a named
+region with a condition: `Connected securities`, on `/securities/:symbol`, owned
+by the first story that fills it.** Two things were checked rather than assumed:
+the data a textual home needs **now exists** (`RelatedSecuritiesReading` carries
+each related security with its own edge kinds, per row); and that region's own
+stated condition — _the first reader that asks for one node's edges without
+reading the whole generation_ — **has not fired**, because
+`related-securities.ts` reads the whole nightly generation through
+`generationAsOf(asOf)` and walks it in memory, so `0018` §7's absent
+`security_high_id` index is still correctly absent.
+
+### 4. The coherence note and the design-chain walk
+
+- **`INVESTIGATIONS.md` §9** gained one bullet naming the relationship between
+  the two homes for _what an investigation is doing_ — the SSE event log
+  (per-investigation, replayable, the only home a `Finding` has) and
+  `GET /investigations`' list projection (capped, clock-less, five rows) — with
+  the three consequences their two separate `docs/GAPS.md` entries each state
+  alone and neither joins, and **Epic 8** as owner.
+- **`INVESTIGATIONS.md` §19** records the design-chain walk. **It holds, and
+  nothing was corrected, because this epic introduced no design token at all**:
+  `grep` for `confidence|investigat|lifecycle|step-` in `tokens.css` returns one
+  comment and no declaration; `LifecycleGlyph` wraps the existing `Marker`/`Icon`
+  and sets no colour in any member; `ConfidenceMark` spends zero colour, held by
+  two `pnpm invariants` entries; the cycling control is
+  `Button size="small" variant="secondary"`. `VISUAL-LANGUAGE.md`'s silence
+  about all three is therefore **correct rather than stale**, and its own _colour
+  is never the sole encoding_ rule is quoted and satisfied by each of them with
+  room to spare. **Nothing was uploaded to the design canvas and nothing needed
+  to be**, with the condition under which that changes stated so a later reader
+  can tell _checked_ from _skipped_.
 
 <!-- Amendments from later tasks are appended here as:
 ## Amended by Task N.M.K — YYYY-MM-DD: <what changed> -->

@@ -71,6 +71,72 @@ It needs a person with VoiceOver or NVDA. `e2e/README.md`'s own words: a green
 axe run is not an accessibility review — and this epic's gate is not a check
 that can be added.
 
+## Handed here by Epic 7's close — 2026-12-07 (Task 7.7.2), this epic's FIRST Epic-7 hand-off: the workspace-command pipeline is REAL and has exactly ONE command type, and the decoder has a quiet defect waiting for your second one
+
+**Written here rather than linked, because a pointer is what a reader follows
+when they already know to look.** Six of this epic's scope items
+(`focusSymbols`, `openChart`, `compareSymbols`, `setTimeWindow`,
+`setGraphEncoding`, `pinEvidence`) are **second, third and fourth members of a
+vocabulary that already exists and already has one** — so this epic does not
+build the mechanism, it extends it, and what it extends was built with three
+constraints that are now contracts.
+
+**1. Invariant 2's whole pipeline is real, driven by deterministic code.**
+`validate → permission-check → execute → record` ships (Story 7.4): a
+`WorkspaceCommand` is schema-validated, permission-checked, executed against a
+trusted pre-existing component, and recorded as a `WORKSPACE_COMMAND` event
+carrying a **`WorkspaceCommandOutcome`** rather than a bare command — so a
+**refused** command is a wire fact rather than a log line (ADR 0029's rule
+arriving on the permission stage: an observable, countable outcome, never a
+silent drop). Your model-driven producer mints the identical command object from
+a different step; nothing about the pipeline changes.
+
+**2. `WORKSPACE_COMMAND_TYPES` has exactly ONE member, and a second one is
+likely this epic's first act — reconcile that against `docs/GAPS.md`'s own
+existing owner before you build it.** `packages/shared/src/workspace-command.ts`
+declares `["highlightNodes"]`. **`set_graph_encoding` was never built
+anywhere** — Story 7.4's Gate 1 settled it, all four shaping passes
+converging, as a narrow wrapper around that one highlight with nothing of its
+own to decide; `PRODUCT_SPEC.md` §17 carries the dated amendment. The name
+survives in exactly two source files, both comments recording the decision
+(`packages/shared/src/workspace-command.ts` and its own test) — no
+implementation, no registry entry, no `WorkspaceCommandType` member, anywhere.
+So your `setGraphEncoding` scope item starts from nothing, not from a stub.
+**One thing to settle, not assume**: `docs/GAPS.md`'s own `readWorkspaceCommand`
+entry already names an owner for "the first second `WorkspaceCommandType`" —
+Epic 10, by name, per invariant 2's own example list — and this section names
+you instead, because your own scope lists `setGraphEncoding` alongside
+`focusSymbols`/`pinEvidence`. Two epics are named for one job with nothing
+joining them; whichever of you builds it first should correct the other's
+record in the same change rather than leave both standing.
+
+**3. And the decoder has a defect that only your second member can reach.**
+`readWorkspaceCommand` validates an incoming `type` against the whole shared
+vocabulary and then **hard-codes the literal `"highlightNodes"`** in the object
+it constructs. Harmless at one member — everything that validates _is_
+`highlightNodes`. The day the vocabulary has two, a command that validates as the
+new type is **silently relabelled** rather than rejected: a quiet wrong claim in
+place of a loud reachable failure. `docs/GAPS.md` carries it with the
+re-measure, and its owner is worded as _the story that adds the second
+`WorkspaceCommandType`_ — **the repair is a discriminated switch over the
+validated `type`, and it must land in the same change that adds the second
+member, not before and not after.**
+
+**4. The contract you inherit, held mechanically: a permitted command is minted
+only by the permission stage.** `pnpm invariants`'
+`a-permitted-command-is-minted-only-by-the-permission-stage` asserts that
+`kind: "permitted"` appears in **exactly one** shipped file under
+`apps/backend/src` — `workspace-command-permission.ts` — so no producer can mint
+a permitted outcome for itself. Read that entry's own comment before you add a
+producer: it exists because the claim it replaced was **false**.
+`WorkspaceCommandOutcome` is a plain structural union with **no brand**
+(correctly — a command has no explanation to protect, ADR 0051 Decision 1), so
+`{ kind: "permitted", command }` compiles anywhere with zero error and `tsc` has
+never complained about it. **A model-driven producer is exactly the author that
+check was written against**, and the gap it closes is the one this repository
+names most often: a claimed mechanism reading identically whether the mechanism
+is there or not.
+
 ## Handed here by Epic 5's close — 2026-10-29 (Task 5.7.5): three new things a listener cannot read from a DOM
 
 `CLAUDE.md`'s standing open item — _a listening pass with a real screen

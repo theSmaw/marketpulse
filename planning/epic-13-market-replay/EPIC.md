@@ -703,3 +703,90 @@ already-untracked security never gets a `return_correlations` row to drop
 in the first place. This is purely a hand-off ahead of the need, in the
 same spirit as the one above it — found going to verify system coherence
 at Story 6.5's own close, not by this epic's own decomposition.
+
+## Handed here by Epic 7's close — 2026-12-07 (Task 7.7.2), this epic's FIRST Epic-7 hand-off: the investigation engine was built with your seam in it from its first commit, and ONE tool already reaches through it
+
+**Written here rather than linked, because a pointer is what a reader follows
+when they already know to look.** Epic 7 built the deterministic investigation
+engine, and unlike every surface this file already carries a bound for, **this
+one was designed around invariant 4 before any of it ran**. So most of what
+follows is good news you should know you have, and one item is a real second
+consumer of the membership leak this epic already owns.
+
+### What already exists for you, and is held mechanically
+
+**`Investigation.currentTime` and `ToolContext.asOf` are invariant 4's hook, and
+no tool may read a clock.** Every analytical tool receives `asOf` as an
+**explicit argument** and reads no process clock of its own, so a replayed
+investigation is isolated by construction rather than by a convention a later
+tool can quietly break. It is **not** prose: `pnpm invariants`'
+`a-tool-reads-no-clock` walks every file under `apps/backend/src` that declares
+`): AnalyticalTool<` and refuses a `Date.now()` or a zero-argument `new Date()`
+in any of them. The anchor is the **return-type annotation** rather than the
+interface name, deliberately — the clause a re-implementer cannot avoid writing.
+`get_related_securities`, which is not an `AnalyticalTool`, follows the same rule
+by hand and says so in its own header, and its correlation read takes an
+`atOrBefore` bound rather than _now_.
+
+**`InvestigationMode: "replay"` exists in the type today, with no producer, for
+you.** `packages/shared/src/investigation.ts` declares
+`type InvestigationMode = "live" | "replay"` and its docblock states why: so
+invariant 4's seam "has somewhere to land the day Epic 13 calls it." **Nothing
+in this product produces a `"replay"` investigation** — `POST /investigations`
+mints `"live"` and there is no other producer. You widen no union; you add a
+producer and the surfaces that answer to it.
+
+**And the two-hop correlation read is already bounded.**
+`related-securities.ts` reads only the **stored nightly generation**
+(`return_correlations`, through `generationAsOf(asOf)`), never the live
+on-demand measured-relation path that serves `/market-data/relationships`. That
+boundary is stated in that module's own header rather than implied, which is
+what keeps it from acquiring a clock-reading reader later.
+
+### The one real item: `get_security_snapshot` is a SECOND consumer of the membership leak this epic already owns
+
+**`get_security_snapshot` reads `currentMarketState`**, and the tool's own gate
+in front of that read — `tool-security-snapshot.ts`'s `untrackedRefusal`,
+checked against `trackedSymbols()` before `state.read(symbol)` is ever
+reached — filters against the universe **as it stands now**, the same
+predicate `current-market-state.ts` itself is compiled from (an in-memory
+`Set`, not a SQL filter — `universe.ts` builds it once from `trackedTickers`).
+Both gates read the same **membership** fact, which is the same leak the
+sections above this one already hand you for the overview aggregate and the
+topology graph. Nothing in a bar's own timestamp is the problem; the problem
+is **membership**. A replayed investigation asking for a snapshot would
+consult **today's** roster while claiming to describe a past session: present
+information reaching a replayed past, inside the one subsystem whose every
+other temporal edge is already closed.
+
+**What is new here is not the leak, it is that a TOOL is now a consumer of it.**
+Three consequences that the aggregate and the graph versions do not carry:
+
+1. **The refusal word already exists and would be wrong.** A security the filter
+   excludes produces `not-tracked` — _this security is not a member of the
+   curated universe at all_ — which is a perfectly honest sentence about today
+   and a **false** one about a session in which it was tracked. `nothing-observed`
+   is the neighbouring word and is equally wrong, for the opposite reason. So a
+   replayed snapshot of an untracked-since security is not merely absent, it is
+   **misdescribed**, which is worse than the topology's silent edge drop and
+   worse than a refusal.
+2. **`security_memberships` is the repair and it begins on 2026-10-12.** The
+   table exists (`0012_security_memberships.sql`, append-only, one row per
+   transition, `effective_from` with no default) and says **nothing whatever
+   about any session before that date**, so a replayed investigation of an
+   earlier session must **refuse** rather than fall back to today's roster — the
+   same rule the sections above state, now with a tool as the asker. The read
+   takes the replay clock **explicitly**, because `effective_from` is
+   deliberately not `observed_at` and a generic temporal plugin will not cover
+   that table.
+3. **`currentMarketState` is in-memory and fed by the live socket, so your
+   plugin cannot see it at all.** It is not a query to rewrite; it is a `Map`
+   this process filled from a stream. The hand-off for that accumulator is
+   already on this file (Story 5.2's close, the trailing window), and this is a
+   second reader of the same structure — so whatever answers _where does a
+   replayed snapshot's price come from_ has to answer it for a tool, not only
+   for the chrome.
+
+**Nothing shipped today is wrong**: no replay context exists, every
+investigation is `"live"`, and `asOf` is the investigation's own `createdAt`.
+This is a hand-off ahead of the need, in the same spirit as the two above it.

@@ -1158,3 +1158,112 @@ to also be **filter-blind**, so a filtered view costs the renderer nothing
 beyond skipping already-laid-out nodes; your synthetic-mode instrument does
 not need a filtered arm to answer §28's question, because filtering changes
 what is drawn, never what is computed to lay it out.
+
+## Handed here by Epic 7's close — 2026-12-07 (Task 7.7.2), this epic's FIRST Epic-7 hand-off: an unmeasured §28 breach candidate inside a request a reader is watching, and the volume distribution re-owned to you with two travelling constraints
+
+**Written here rather than linked, because a pointer is what a reader follows
+when they already know to look.** Two items, both of them Epic 7's and neither
+of them previously recorded on this file.
+
+### 1. The correlation tool's two database reads have never been timed, on any machine
+
+`calculate_rolling_correlation` is the **only** tool in the six-step
+`Investigate` pipeline that touches PostgreSQL: **two per-security window reads**
+(the subject and `SPY`) through `readWindowCloses` — the same read the nightly
+baseline pass issues 516 times, and whose own docblock records that it was
+budgeted **for a GitHub runner, not for a 0.25 vCPU container**.
+
+**No machine anyone has run this epic against has had a database reachable, so
+the sixth step has never completed anywhere.** Every published figure in
+`PRODUCT_SPEC.md` §28's investigation amendment is therefore a **five**-step
+figure, stated as such.
+
+**What makes it a breach candidate rather than a worry.** §28's own target is
+<500 ms to visible feedback, which the client-seeded first paint settles at
+**13.5 ms** whatever the tools do — so the risk is not the target as worded. It
+is the **two unmeasured reads landing on the tier `HOSTING.md` describes at 10
+MiB/s of disk, inside a request a reader is watching**, where the laptop figure
+for one such read is 11.78 s warm / 20.67 s cold **for the whole universe**
+(Story 5.3) and the per-security share of that has never been isolated. One
+press issues two of them, on demand. `docs/GAPS.md` carries the entry with its
+own re-measure; it is here because this epic owns §28.
+
+**It is cheap to take and the wire already carries the answer**: that step's own
+`durationMs` is on `TOOL_CALL_COMPLETED` and drawn in the checklist's duration
+column, so a populated local store plus one press is the whole instrument.
+Want n ≥ 20 and the cold/warm distinction stated, because the first read after a
+deploy pays for a cold heap. **A deployed arm is the one that matters** and it
+needs a deployed backend and a press.
+
+**Beside it, a related absence with no figure at all**: Story 7.4's highlight
+and filter paths added per-live-batch work to `/`'s topology region — the one
+region in this product with a published 60 FPS / 16.7 ms median figure (Story
+6.7) — and **no performance figure exists anywhere in that story**. Both new
+walks are gated on a command being in force and cost exactly zero otherwise,
+which is why it is a gap rather than a defect. The instrument is
+`scripts/topology-instrument.mjs`' `--live` arm with a command applied.
+
+### 2. The volume distribution is re-owned to this epic, and TWO constraints travel with it
+
+**This is a re-owning rather than a new scope item, and the history matters
+because the expensive part is not the code.** Epic 5's close added "store a
+volume distribution" to **Epic 7's** scope by name, with two non-optional
+travelling constraints. No story in Epic 7's seven-story decomposition ever
+built it, and Epic 7's own `EPIC.md` separately says the volume tool "ships as a
+structural refusal … until a later nightly pass stores one" — so the item was
+assigned and contradicted in the same file. Epic 7's own Gate 1 (2026-12-05)
+re-owned it rather than declaring it withdrawn (which would lose the
+expensive-to-rediscover part) or holding that epic open for it.
+
+**Why here and not Epic 9, which was the other candidate.** Epic 9's own scope
+section is SEC EDGAR, CIK mapping, filing retrieval, metadata, timelines, a
+viewer and filing evidence — **there is no nightly derived-aggregate pass in it
+at all**, so "Epic 9's nightly passes" describes a capability that epic does not
+have. This epic has no such pass built either, but it already carries the
+**cost class** such a pass belongs to — _a periodic multi-minute database
+pass is a cost class §28 has nothing to say about_ (Story 5.3's close) — and
+every per-batch backend figure in the repository, so a nightly derived
+aggregate is this epic's own subject to validate rather than a foreign
+capability it would need to invent. And the real blocker is a **sampling**
+one rather than an implementation one — see below — which is this epic's own
+subject too, validating behaviour beyond the deliberately constrained
+universe.
+
+**What the product state is today.** `0015_volume_baselines.sql` stores a
+**median and a dispersion, not a distribution**, so there is no history of that
+quantity to rank a multiple against **for any security, anywhere**.
+`calculate_volume_ratio` consequently answers a structured `refused` outcome
+with the reason `no-distribution` on every store that exists, for every security,
+at every instant — a **permanent structural refusal rather than a coverage gap**.
+`PRODUCT_SPEC.md` §17 carries that as a dated note.
+
+**And the blocker is arithmetic, not effort.** On the best case in the universe
+(`NVDA`) a same-tape bucket holds **80 samples** at **10.65% relative standard
+error** against a 5% target, and needs **132 sessions**; on the better tape at
+full depth **38,448 of 40,248 buckets still refuse (95.5%)** and 173 of 516
+securities have **no** drawable bucket. So most of the time-of-day space is not
+measurable from any store that exists today, and the question _how much history
+does a drawable distribution need_ is a scale question before it is a schema one.
+
+**Constraint 1 — `ANOMALY_BAND_FLOORS` must move in the SAME COMMIT.** The band
+floors are `elevated: 32, high: 63, extreme: 73`
+(`packages/shared/src/composite-score.ts`), and **every quantile behind those
+three numbers was measured on a two-factor, max-75 distribution** of 34,318
+scores. A third contributing factor changes the distribution those floors
+describe, so shipping a distribution store without moving them leaves every
+band word on two screens (`/`'s `Unusual activity` heading and the security
+page's own chip) describing a population that no longer exists — silently, with
+every individual figure still correct. **Not a follow-up task: the same commit.**
+
+**Constraint 2 — the selecting inequality must be RE-DERIVED, not re-applied.**
+The floors were not chosen; they were **selected** by the inequality
+`elevated ≤ 40 < high`, on the reasoning that a one-factor score caps at 40 and
+**less evidence must mean less claim** — which is what rejected p75 = 49, a value
+that would have made every reduced-factor score `normal` for ever. That
+inequality is a function of **the maximum a reduced-factor score can reach**, and
+a third factor changes that maximum: with three factors contributing, the caps
+are different numbers and `40` is not one of them. So the constraint is to
+**re-run the derivation** with the new arity's own caps and record the new
+inequality beside the new floors — **re-applying `elevated ≤ 40 < high` to a
+three-factor distribution would be this repository's own _measure rather than
+cite_ rule broken on the one figure it was written for.**

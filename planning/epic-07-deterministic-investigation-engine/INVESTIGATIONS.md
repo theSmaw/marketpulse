@@ -389,6 +389,24 @@ story and carried forward.
   and why none of them is this task's to take. Owner: **the first story
   that adds anything else to this region** — Story 7.3 by intent, with the
   Product Owner owning which answer.
+- **Two homes for _what an investigation is doing_, and the relationship
+  between them stated for the first time.** Added 2026-12-07 by Task 7.7.2,
+  found by walking this epic's own surfaces rather than by any story meeting
+  it: **the SSE event log is the per-investigation, replayable, complete record
+  and the only home a `Finding` has, while `GET /investigations`' list
+  projection is a capped, clock-less, five-row selection of _which runs exist_
+  — so the two answer different questions over different lifetimes, neither is
+  derivable from the other, and a run can be visible in one and unreadable in
+  the other at the same instant.** Three consequences the two halves' separate
+  `docs/GAPS.md` entries each state alone and neither joins: a hung run (Task
+  7.7.1's own subject) pins a `Running` row at the top of `/`'s region for the
+  life of the process while its event log sits silent forever; an evicted run
+  vanishes from both, but the list simply gets shorter while the events route
+  answers a `404` indistinguishable from an id that never existed; and the list
+  carries no instant of its own, so nothing on that region can say _as of
+  when_. Owner: **Epic 8**, whose evidence panel is the first surface that has
+  to read a finished investigation back and therefore the first that must
+  choose between them — its own `EPIC.md` carries the hand-off.
 - **What the correlation step costs with rows in it.** Added 2026-11-20 by
   Task 7.2.7. It is the one tool in the pipeline that reads a database, two
   per-security window reads per press, and it has never been timed on any
@@ -1458,3 +1476,62 @@ shipped predicate, the shipped collapse and the real poll, with no synthetic
 delay added to production code — the discipline Story 7.5 established for
 `Stop`. The real `POST`-to-drawn-row direction is produced end to end in the
 same file, and `LIVE-REHEARSAL.md`'s row for this epic is still unwatched.
+
+## 19. Story 7.7, Task 7.7.2 — the design-chain walk, and why it found nothing to correct
+
+**A walk rather than a re-audit** (Story 7.7's own `Design work` section, and
+Epic 6's Task 6.9.2's precedent): does the canvas → `VISUAL-LANGUAGE.md` →
+`tokens.css` → components chain hold for the three things this epic put on a
+screen — the checklist's status glyphs (`LifecycleGlyph`), the confidence chip
+(`ConfidenceMark`), and the cycling `Investigate` / `Stop` / `Stopping…`
+control?
+
+**It holds, and the reason is that this epic introduced no design token at
+all.** Taken 2026-12-07, read off the shipped files rather than argued:
+
+- **No new token exists.** `grep` for `confidence`, `investigat`, `lifecycle`
+  and `step-` across `apps/frontend/src/styles/tokens.css` returns **one**
+  match, and it is a comment about `Current investigations`' panel height at
+  390×780 — no declaration. Every value these three components spend is an
+  existing one: `--space-4`, `--space-12`, `--border-width`, `--ink-secondary`,
+  `--ink-disabled`, and `--marker-color` set by the consumer.
+- **The glyphs are an extraction, not a new vocabulary.** `LifecycleGlyph` wraps
+  the existing `Marker` and `Icon` and owns _the shape per state and nothing
+  else_; it sets **no colour** in any member (`Icon` draws in `currentColor`,
+  `Marker`'s tones come from `--marker-color`), and it reuses `Marker`'s own
+  existing meaning for `dashed` — _not yet_, _did not happen_ — rather than
+  minting a treatment. `DirectionGlyph`'s extraction out of `PriceChange` is the
+  precedent it names.
+- **The confidence mark spends zero colour, which is a stronger claim than the
+  chain asks for and is held mechanically.** Four levels differing only in a
+  12 px rule's **stroke style and weight**, with `--ink-secondary` on every one
+  of them; `pnpm invariants` holds it in two entries rather than a comment
+  (`the-confidence-mark-spends-no-fill-and-no-colour`,
+  `confidence-and-band-never-share-a-component`).
+- **The control is `Button size="small" variant="secondary"`** — an existing
+  component in existing variants, on the same element through all three labels.
+
+**So `VISUAL-LANGUAGE.md` needs no amendment**, and its silence about these
+three components is correct rather than stale: that file is the design
+_language_, and a component that introduces no value, no hue and no silhouette
+has nothing to add to it. What it does already say governs all three directly,
+and all three satisfy it as written:
+
+> **Colour is never the sole encoding.** A negative change is red **and**
+> carries its sign **and** a glyph … A feed status is a colour **and** a marker
+> silhouette.
+
+Each of these spends **less** than that rule permits, not more: the glyph is a
+silhouette **and** a word in every state (`LifecycleGlyph`'s own header: "the
+word beside it is what distinguishes them in every state … colour is never the
+sole encoding of anything, and neither is a silhouette" — which is why `queued`
+and `cancelled` sharing one silhouette is safe), the confidence mark is a stroke
+**and** the level's own word, and the control is a label change on a stable role
+and tab stop.
+
+**Nothing was uploaded to the design canvas and nothing needed to be.** The one
+condition under which that changes is named here so a later reader can tell
+_checked_ from _skipped_: **the first of these components that spends a hue** —
+which for `ConfidenceMark` is forbidden by two invariants, and for
+`LifecycleGlyph` would be a consumer setting `--marker-color`, not a change to
+the component.

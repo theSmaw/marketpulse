@@ -7839,6 +7839,42 @@ itself remains **a person with a screen reader, before Epic 11 hands this
 surface to an agent**, the same owner and condition every entry in this section
 carries.
 
+**Amended 2026-12-07 (Task 7.7.2, at Epic 7's close) — the owner above is
+sharpened from a scope decision into a NAMED REGION with a condition, and two
+facts were checked rather than assumed.** Epic 7's Gate 1 ratified both this
+entry and its sibling (the 390 illegibility) as measured limitations rather than
+defects to fix, and asked this task to name an owner for the one repair that
+would actually discharge them: **giving the peer set a textual home.**
+
+**It is `Connected securities`, on `/securities/:symbol`, and the condition is
+_the first story that fills that region_.** Not Epic 8 by number, and not the
+Product Owner's scope decision alone — the region is the only surface in this
+product whose stated subject already _is_ the answer: its `filledBy` sentence
+reads _"Which securities move with this one, and the evidence for saying so."_
+(`SecurityExplorer.tsx`), which is a description of
+`get_related_securities`' own output with the word _evidence_ in it. A clause on
+the peer-comparison claim is the cheaper alternative and the worse one, because
+a claim names one benchmark by design (`toCompareSecuritiesFinding`'s own
+decision) and a 61-ticker clause on it would be the `/` announcement Gate 1
+already refused, moved one route over.
+
+**Fact 1, checked: the data a textual home needs now exists, and it did not when
+that placeholder's condition was written.** `RelatedSecuritiesReading` carries
+each related security **with its own edge kinds**, per row — not a count and not
+a set-level summary — so a region drawing one row per peer with its relation
+named needs no new backend read. What it needs is a surface.
+
+**Fact 2, checked, and it is why the placeholder's own wording is still
+correct.** That region's stated condition is _the first reader that asks for one
+node's edges without reading the whole generation_ (`0018` §7's own index
+trigger, which is why there is deliberately no index on `security_high_id`).
+**It has NOT fired.** `related-securities.ts` reads the whole nightly generation
+through `generationAsOf(asOf)` and then walks it in memory — so Epic 7 built the
+adjacent capability without firing that trigger, and the index is still
+correctly absent. Do not read "the data exists" as "the read exists": a region
+rendering this per page load, rather than once per investigation, is the thing
+that fires it.
+
 ## The highlight's de-emphasis is illegible at 390, and the note is the only thing that says anything there
 
 **Added 2026-11-26 by Task 7.4.4**, from the large-highlight probe that task's
