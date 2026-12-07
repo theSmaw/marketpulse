@@ -1535,3 +1535,154 @@ _checked_ from _skipped_: **the first of these components that spends a hue** �
 which for `ConfidenceMark` is forbidden by two invariants, and for
 `LifecycleGlyph` would be a consumer setting `--marker-color`, not a change to
 the component.
+
+## 20. Story 7.7, Task 7.7.4 — the kept instrument, and the first six-step figure anywhere
+
+**`scripts/investigation-instrument.mjs` exists, and that is the part of this
+section that outlives its own figures.** Both of this epic's published §28
+readings — Story 7.1's `p50 8.6 ms` first paint and Story 7.2's
+`13.5 / 32.0 ms` pair in §7 above — came out of a throwaway script that is
+now gone, which is exactly the cost `CLAUDE.md`'s rule about throwaway
+instruments names: the conclusions survived, the evidence did not, and
+neither figure can be re-taken or compared against. This one is kept, and
+every channel it reports is proved by a plant in its own transcript.
+
+### 20.1 What it measures, and why `allTerminal` and `allCompleted` are two figures
+
+Five paint-anchored milestones from the press, read off the checklist's own
+`data-step` attributes by one continuous `requestAnimationFrame` loop:
+`firstRow`, `allRowsPainted`, `firstComplete`, `allTerminal` (six rows
+`completed` **or** `failed`) and `allCompleted` (six rows `completed`).
+
+**The last two are separate on purpose, and the difference is precisely what
+Story 7.2 could not take.** A run whose sixth tool throws reaches
+`allTerminal` and never reaches `allCompleted`, so one "the run finished"
+number cannot say whether the sixth step answered or died — which is how a
+five-step floor gets published as a six-step figure. Reporting both makes
+that mistake unavailable.
+
+**Paint-anchored means one frame later, deliberately.** A rAF callback runs
+_before_ its own frame's paint, so the frame that first sees the new DOM has
+not drawn it; each milestone is stamped with the **next** frame's timestamp.
+Every figure is therefore an upper bound on when a reader could have seen
+the thing. `t0` is the browser's own dispatch of the press, taken in a
+capture-phase `click` listener rather than from a `page.evaluate` before
+`button.click()` — a CDP round trip is milliseconds and these figures are
+tens of milliseconds.
+
+### 20.2 The plants, including the one that proves the negative
+
+```text
+rows injected 150 ms late      recovered firstRow/allRowsPainted at 184.5 ms
+turned terminal at 300 ms      recovered allTerminal at 335.3 ms
+allCompleted (never reached)   null  — not 0
+120 ms frame block             LoAF 133.4 ms · longtask 120 ms · rAF-gap 116.7 ms
+```
+
+The row plant clicks a **planted control** so `t0` arrives through the same
+listener a real press uses, and it turns one of its six rows `failed` — so
+`allCompleted` is a milestone the plant cannot reach, and a recorder that
+reported `0` there rather than `null` would fail its own proof. A milestone
+recorder that never attached reports a page where nothing was ever painted,
+which is the same output as a page where everything was; this is the half
+that tells them apart.
+
+### 20.3 The figures — 2026-12-07, 24 presses per arm, final tree
+
+Production build asserted off the wire, 1440×900, a reload before every
+press (a second press against a live checklist carries the prior run's
+claims forward, so every row is already painted and `allRowsPainted` would
+read ~0 ms for a reason that has nothing to do with this product).
+
+```text
+                          LOCAL (loopback, store `marketpulse`)        DEPLOYED (real network, Azure)
+press → first row          p50 29.3  p95 30.4  max 30.5  min 27.5      p50 29.5  p95 30.2  max 44.0  min 28.3
+press → all six painted    p50 29.3  p95 30.4  max 30.5  min 27.5      p50 29.5  p95 30.2  max 44.0  min 28.3
+press → first step done    p50 46.0  p95 63.7  max 78.3  min 44.6      p50 662.9 p95 1112.3 max 1163.4 min 362.6
+press → all six COMPLETED  p50 96.1  p95 112.1 max 145.0 min 79.8      p50 1329.6 p95 1696.7 max 5943.5 min 961.8
+```
+
+**All six steps reached `completed` on 24 of 24 presses on both arms.** No
+step failed anywhere, so §7's five-step floor is superseded, and
+`calculate_rolling_correlation` has answered with a figure for the first
+time on any machine:
+
+```text
+local     [completed] Compare against the broad market  66 ms   SUPPORTED
+          Positive co-movement with SPY — 4,620 anchors, 60 sessions
+deployed  [completed] Compare against the broad market  1054 ms SUPPORTED
+          Positive co-movement with SPY — 4,507 anchors, 60 sessions
+```
+
+### 20.4 Four findings that matter more than the quantiles
+
+- **The deployed cost is the DATABASE, not the network — on a single
+  sample per arm, not the `n = 24` the headline quantiles are.** `finalRows`
+  is read once, after the last of the 24 presses, so the sixth step's own
+  wire `durationMs` (**1,054 ms** deployed against **66 ms** locally, with
+  steps 1–5 at 0–1 ms on both arms) is `n = 1`, that last press's own
+  figure. That same press's own `allCompleted` was **1,680 ms**, so step 6
+  is **~63%** of it on this one sample — the one `market_bars` read on the
+  B1ms tier `HOSTING.md` measures at 10 MiB/s. The shape is sound on this
+  sample; a per-step duration distribution across all 24 presses is still
+  owed.
+- **A reader waits past 500 ms for the first _result_ on the deployed
+  product, though not for visible feedback.** `press → first step done` is
+  **p50 662.9 ms** deployed, from the real `n = 24` distribution. §28's
+  clause targets visible indication, which is met at p50 29.5 ms, so this
+  is not a breach — it is recorded because a target about feedback and a
+  reader's experience of a result are different claims, and nobody had
+  ever had the second figure.
+- **One deployed press took 5,943.5 ms**, the first of the 24. The only
+  kept `/health` reading (**70.2 s** of container uptime) was taken before
+  this arm's plants and presses ran, not at this specific press — so "a
+  cold replica paying its first database read" is the plausible shape
+  rather than a measured one. Kept as the arm's own max rather than
+  removed.
+- **"All six completed" is not "all six produced figures."** Four of the
+  six answer an honest refusal on both arms — the snapshot, the
+  price-anomaly, the volume and the sector-comparison steps (`provider=none`
+  locally, and the market shut when the deployed arm ran, dated
+  **2026-12-04** by its own breadth reading, besides no stored volume
+  distribution on any machine, ever) — so what is proved is that all six
+  ran to a settled, drawn outcome. Two carry measured figures: market
+  breadth (`277 up, 220 down, 1 flat of 498 measured on 2026-12-04`,
+  deployed) and the correlation above. **This is the exit criterion's
+  "streams the results" clause discharged in part rather than whole**, and
+  the remaining part is a store question rather than a pipeline one.
+
+Frame health, for the record: **zero frames over 50 ms across 24 local
+presses**, worst rAF gap 17.3–17.8 ms; **one** press of 24 deployed saw a
+frame over 50 ms, worst gap 83.3 ms, on that same cold first press. The
+calibrator (own loop, browser-side, ×1.00 caveat) read p50 1.6 ms as the
+reference and discarded 3 of 20 samples on each arm.
+
+### 20.5 What this arm still does not reach
+
+- **Story 7.4's per-live-batch cost on `/`'s topology with a highlight in
+  force is still unmeasured**, and it is still `docs/GAPS.md`'s. This
+  instrument measures _when a thing became visible after a press_; that
+  question is _what one market batch costs_, whose channels are
+  `overview-instrument.mjs`'s commit counter and socket wrapper, and whose
+  `running`-highlight condition needs a client-side navigation from
+  `/securities/:symbol` to `/` with a command already held. It is a second
+  arm on a different instrument rather than a flag on this one. Owner: the
+  first task that needs a per-batch figure for a highlighted topology.
+- **The deployed arm POSTs real investigations to the deployed backend, and
+  the consequence is visitor-visible, not only a store-side fact.** Real
+  product data rather than synthetic market data, so it clears this
+  repository's standing rule, and it is opt-in (`--deployed`) — but
+  `/`'s `Current investigations` region reads `GET /investigations` and
+  draws up to five rows, so the 24 completed `NVDA` runs this arm left
+  behind put five `NVDA` rows and a `Showing 5 of 24` denominator in front
+  of every visitor, not only in the store. It self-clears on the
+  container's next restart or deploy (the store is process-memory, capped
+  at 200, nothing evicted by this arm's 24), and nothing else on the
+  deployed product reads or depends on it. **This write was taken as part
+  of this task's own scope rather than paused for a separate confirmation
+  first** — worth naming, because "if reachable" authorised reaching the
+  deployed product, and a visitor-visible write is a different kind of
+  action than a read.
+- **Nobody watched any of it.** Both arms are a headless browser;
+  `LIVE-REHEARSAL.md`'s fourth Epic-7 row is about a person, and this
+  section does not fill it.
