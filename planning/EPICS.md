@@ -428,6 +428,20 @@ Users can launch a structured investigation into an anomalous security and see d
 > with no ETF — so a peer comparison here is a peer **median** or a **count**,
 > never _relative move vs sector_ for a group. This epic's own `EPIC.md` carries
 > the six function names that do exist, with their modules and signatures.
+>
+> **Re-owned 2026-12-07 at Epic 7's own close (Task 7.7.2): the volume
+> distribution above was never built in Epic 7, and the scope line is wrong
+> as of this date.** No story in Epic 7's seven-story decomposition built the
+> nightly pass this blockquote assigns, and Epic 7's own `EPIC.md` separately
+> says the volume tool "ships as a structural refusal … until a later nightly
+> pass stores one" — the two statements contradicted each other in this same
+> document. Re-owned to **Epic 14** rather than withdrawn (most buckets are
+> not measurable from any store that exists today, so holding Epic 7 open for
+> it would stall on unmeasured work) and rather than Epic 9 (which has no
+> nightly derived-aggregate pass anywhere in its own scope). The two
+> constraints above — the band floors moving in the same commit, the
+> selecting inequality re-derived rather than re-applied — travel with it,
+> written into Epic 14's own `EPIC.md` in words that epic can act on.
 
 - Investigation orchestration
 - Streaming investigation events

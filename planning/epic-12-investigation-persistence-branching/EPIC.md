@@ -109,3 +109,55 @@ does, three things are decidable that are not decidable now.
    That entry is deliberately **not** owned by this epic: persistence gives an
    owner column somewhere to sit, but what it needs is an **identity**, and
    this product has none. Do not read the two entries as one job.
+
+## Handed here by Epic 7's close — 2026-12-07 (Task 7.7.2): `Investigation` has NO `findings[]` and NO `evidence[]`, and you are named by the type itself as the epic that adds them
+
+**Written here rather than linked, because a pointer is what a reader follows
+when they already know to look** — and this one was named in three of Epic 7's
+own files and in none of yours until this date, which is exactly the
+sideways-sweep failure `CLAUDE.md` describes.
+
+**`PRODUCT_SPEC.md` §13's own box lists `findings[]` and `evidence[]` and
+neither field exists** (that section carries a dated amendment, same date). They
+were omitted rather than shipped empty, per ADR 0029 — a fully-formed record
+about nothing is a false impression — and `Investigation`'s own docblock
+(`packages/shared/src/investigation.ts`) names the condition in as many words:
+
+> The arrays on _this_ type are a property of an investigation that **outlives
+> its own run**, and nothing in this epic re-reads a finished investigation's
+> claims: `investigation-store.ts` is a 200-entry process-lifetime cache, so a
+> field here would be populated, evicted and never read. They arrive with
+> **Epic 12's persistence**, which is the story that gives them a reader.
+
+**Where a finding actually lives today, and what that means for a schema.** A
+`Finding` travels on the event stream as `FINDING_CREATED`, **with its evidence
+inline** (`packages/shared/src/finding.ts`) — Story 7.3's Gate 1 decision, taken
+over an evidence-first-and-reference-by-id shape, because it keeps the guarantee
+that **an evidenced finding cannot be constructed without its evidence** and
+therefore cannot be _sent_ before it either. Three consequences for a
+persistence layer:
+
+1. **There is no normalised evidence table to mirror.** Evidence is not a
+   separately-identified record with findings pointing at it; it is a non-empty
+   tuple on the finding. If you normalise it, you are choosing a shape this
+   product deliberately rejected — the rejection's reasoning is in that
+   module's own header and is about a type-level guarantee, not storage cost.
+2. **`EVIDENCE_ADDED` is a name in the event vocabulary with no producer at
+   all.** It is reserved for evidence **pinned with no attached finding**, which
+   is Epic 8's workspace. A persisted event log that assumes every evidence item
+   arrived with a finding will be wrong the day that producer exists.
+3. **The brand dies at `JSON.parse` and `finding.ts` deliberately has no
+   reader.** Unlike `AnomalyScore`, which re-mints after re-adding its published
+   contributions, nothing reconstitutes a `Finding` from a wire frame — the
+   browser declares its own wire shape. So **the guarantee is a backend
+   guarantee**, and a persistence layer that reads findings back out of storage
+   is the first thing in this product that will need a reader for them. Writing
+   one means deciding what it checks before it re-mints, which is the same
+   decision `readAnomalyScore` already took and the same one Epic 10's own
+   hand-off on this subject describes.
+
+**And the only path back to a finished investigation's findings today is to
+replay its SSE event log** — there is no `GET /investigations/:id`, and the log
+is bounded by the same 200-entry in-memory store this file's section above
+describes. Epic 8's own `EPIC.md` carries that hand-off in full; it is noted here
+because _the store that outlives a restart_ is the condition that discharges it.

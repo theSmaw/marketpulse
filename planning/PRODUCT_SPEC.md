@@ -1101,7 +1101,61 @@ Results stream into the workspace.
 
 # 13. Investigation model
 
-An investigation is a first-class persisted domain object.
+An investigation is a first-class ~~persisted~~ domain object.
+
+**Amended 2026-12-07 (Task 7.7.2, at Epic 7's close) — four corrections, and
+the word _persisted_ is the first of them.** The shape above is what was
+specified; this is what shipped in
+`packages/shared/src/investigation.ts` and `apps/backend/src/investigation-store.ts`.
+Nothing above is rewritten.
+
+**1. _Persisted_ is false today, and deliberately so.** An investigation lives in
+`investigation-store.ts` — an **in-memory, 200-entry, process-lifetime** store
+(`INVESTIGATION_STORE_CAPACITY = 200`), which evicts the oldest **settled** entry
+when it is full and never evicts a `running` one. A restart is an empty list.
+What the sentence below the box asserts — that an investigation outlives any one
+AI response — **is** true and is the load-bearing half: it outlives a response,
+a reader's page and the SSE channel. It does not outlive the process.
+**Persistence across a restart, and branching, are Epic 12's by name**, which is
+also where the two absent arrays below arrive.
+
+**2. Four of the twelve fields do not exist, and each one's fact has a real
+home.** They were omitted rather than shipped empty, per ADR 0029 (a
+fully-formed record about nothing is a false impression):
+
+- `findings[]` / `evidence[]` — a finding travels on the **event stream**, as
+  `FINDING_CREATED`, **with its evidence inline** on the `Finding` itself
+  (`packages/shared/src/finding.ts`; Story 7.3's Gate 1 decision, recorded in
+  §33's own amendment). An array on this type is a property of an investigation
+  that **outlives its own run**, and nothing in this epic re-reads a finished
+  investigation's claims — a field here would be populated, evicted and never
+  read. **Both arrive with Epic 12's persistence**, which is the story that
+  gives them a reader.
+- `workspaceState` — **Epic 11's** (§18, §19). Nothing in this epic holds
+  workspace state on an investigation; a `WORKSPACE_COMMAND` event carries an
+  outcome to a surface and the surface holds its own.
+- `messages[]` — **Epic 10's**. There is no model and no conversation; the
+  scripted `AgentProvider` has nothing to say.
+
+**3. `subjectSymbols[]` is not a list — it is `readonly [Ticker]`, exactly one,
+since 2026-12-02 (Task 7.6.1).** A one-element tuple rather than a non-empty
+tuple (`[Ticker, ...Ticker[]]`), which was the drafted shape and was rejected:
+_at least one_ leaves _which one_ unanswered while letting a two-subject
+investigation compile, and `/`'s `Current investigations` region has to answer
+_which security does this row open_. Its **reversal trigger, as a condition**,
+quoted from the type's own docblock: _"the first investigation with more than one
+subject symbol"_ — Epic 8's evidence workspace, where a reader compares two
+securities under one investigation, and which carries that hand-off in its own
+`EPIC.md`.
+
+**4. The shipped spelling is `awaiting_user`, and it has no producer.** The list
+below reads _awaiting user_; `INVESTIGATION_STATUSES` spells it `awaiting_user`.
+It is declared so the vocabulary is whole on the wire and in the type, and
+**nothing in this product produces one — it may never gain a producer**, because
+nothing in a deterministic pipeline asks a reader a mid-run question. The
+condition for one is a model that pauses for an answer (Epic 10's
+human-in-the-loop, §34). `LifecycleGlyph` deliberately draws no silhouette for
+it, for the same reason.
 
 ```text
 Investigation
@@ -1139,6 +1193,54 @@ The product models a **long-running agent workflow**, not just request/response 
 # 14. Investigation steps
 
 Each step has observable state:
+
+**Amended 2026-12-07 (Task 7.7.2, at Epic 7's close) — two of the eight fields
+below never shipped, one real shipped field is missing from the box, and one of
+the five statuses has no producer.** The shape above the amendment is what was
+specified; `packages/shared/src/investigation.ts` is what shipped, as a
+**discriminated union on `status`** rather than one flat record with optional
+fields — so a `queued` step cannot spell a `completedAt` and a `completed` step
+cannot omit one. Nothing above is rewritten.
+
+**1. `resultReference` does not exist, and the result does not live on the
+step.** A tool's answer travels on the event stream, as
+`TOOL_CALL_COMPLETED.outcome`: a `WireToolOutcome`, three arms —
+`ok` / `refused` / `inapplicable` — rather than a reference to a result held
+somewhere else. There is nowhere for a reference to point: the orchestrator
+holds no result store, by design, and a tool's outcome is the frame it is sent
+in. A `resultReference` would arrive the day a result is too large for the wire
+and is held for later retrieval; no tool in this product has one.
+
+**2. `error` does not exist either, and that is a stronger decision than a
+rename.** A failed step carries `FailedStep.reason: StepFailureReason` — a
+**closed vocabulary, never a thrown message**, the same rule as "a 5xx never
+carries the thrown message": a message written for a developer is internal
+detail, and the reader-facing sentence is composed in the browser from the
+step's own `description`. The vocabulary has **two** members as of 2026-12-05
+(Task 7.7.1): `tool-threw` (a tool answered, with an error, and the work is
+over) and `tool-timed-out` (the orchestrator stopped waiting; the tool's own
+promise is **still pending** when that word is written). They are two different
+facts about the world and only one is a fact about the tool, which is why the
+second was minted rather than spelled as the first.
+
+**3. `durationMs` is a real shipped field this box does not list.** On
+`CompletedStep` and `FailedStep`, **server-measured** (`completedAt −
+startedAt`) rather than a subtraction a reader performs, and never padded — a
+sub-millisecond read is a legitimate `0`. It is what draws the `120 ms` column
+in the example below, which the box has never had a field for.
+
+**4. `cancelled` has no producer, deliberately, and the step vocabulary is
+otherwise whole.** A reader's `Stop` halts the orchestrator **between** steps: a
+step already running finishes or fails on its own, and a step that never started
+stays `queued`. `CancelledStep` requires both `startedAt` and `completedAt`, so a
+never-started step is **structurally untypeable** as cancelled under
+`exactOptionalPropertyTypes` — the type system telling the truth rather than a
+gap to route around. There is no `STEP_CANCELLED` event either, for the same
+reason: nothing for one to describe. **Reversal trigger, as a condition, quoted
+from that type's own docblock: _"the first tool whose own call can be
+meaningfully aborted mid-flight"_. Today none can be.** A cancelled run's
+never-started steps are counted instead, on
+`INVESTIGATION_CANCELLED.notRunStepCount`, and drawn as `not run`.
 
 ```text
 Step
@@ -1240,6 +1342,89 @@ from every substantive AI finding.
 # 17. Agent toolset
 
 The AI receives constrained tools rather than database access.
+
+**Amended 2026-12-07 (Task 7.7.2, at Epic 7's close) — the list below holds
+three kinds of entry and read as one, so four reconciliations.** Epic 7 built
+**six** tools and this section lists eighteen names at equal standing. Nothing
+below is rewritten; `packages/shared/src/investigation.ts`'s `TOOL_NAMES` is the
+shipped, closed vocabulary and `apps/backend/src/analytical-tool.ts`'s registry
+is the shipped set. Epic 7's own `EPIC.md` already assigns the filings tools to
+Epic 9, the five `WorkspaceCommand`-shaped ones to Epic 10/11, and the three
+"later" tools past this product's first release of investigations — **this
+amendment is for the five entries that assignment does not cover.**
+
+**1. `highlight_graph_nodes` is not a tool and never will be — it shipped as a
+`WorkspaceCommand`.** `WORKSPACE_COMMAND_TYPES` has exactly one member,
+`highlightNodes` (`packages/shared/src/workspace-command.ts`), and it travels on
+a `WORKSPACE_COMMAND` event carrying a permission **outcome** rather than being
+called like a tool and answering with data. The distinction is invariant 2's: a
+tool answers a question about the market, a command is a typed instruction to a
+trusted, pre-existing component. Listing it here beside `get_market_breadth`
+invites the wrong shape.
+
+**2. `set_graph_encoding` was never built, anywhere, and that is a settled
+decision rather than an omission.** Confirmed by grep at this date
+(`grep -rn "set_graph_encoding"` over the whole tree): the name survives in
+exactly two source files, both comments recording the decision
+(`packages/shared/src/workspace-command.ts` and its own test) — no
+identifier, no implementation, no registry entry, no `WorkspaceCommandType`
+member, anywhere. Story 7.4's Gate 1
+settled it — all four shaping passes converging — as **a narrow wrapper around
+the one highlight command**, with nothing of its own to decide: Epic 6's node
+encodings are each closed by a named story, node **size** was refused outright
+with its own reversal trigger, and the remaining axes are either curated or move
+at feed cadence. If it is ever wanted, it is a second
+`WorkspaceCommandType` rather than a tool — which lands on `docs/GAPS.md`'s own
+`readWorkspaceCommand` entry and on Epic 11's inherited hand-off.
+
+**3. `get_related_securities` ships and is deliberately NOT an `AnalyticalTool`.**
+It exists (`apps/backend/src/related-securities.ts`), it is the first consumer of
+Epic 6's graph model that is not a browser, and it is held **out** of
+`TOOL_NAMES` on purpose: being an `AnalyticalTool` in this product means _being a
+pipeline step_, and three things follow structurally from not being one — it
+produces no `Finding` (`FINDING_TYPE_FOR_TOOL` is a total map over `ToolName`, and
+there is no honest `FindingType` for something that makes no claim about the
+market), it paints no checklist row, and it cannot be reached from a step. The
+orchestrator calls it, from the investigation's own subject and `asOf`, and its
+answer becomes a `WORKSPACE_COMMAND` and nothing else.
+
+**4. `get_price_series` and `calculate_return` are assigned to no epic at all,
+and this amendment records them as deliberately unbuilt with a condition
+each** — rather than leaving them silently unowned, which is what they were
+until this date. Both quantities already exist and are already reachable; what
+is absent is a _tool_ around them, and in each case a tool would be a figure
+with no reader:
+
+- **`get_price_series`** — `GET /market-data/bars` already serves a window of
+  bars to the browser, and nothing in the deterministic pipeline consumes a
+  series: every step's arithmetic reduces a window to a scalar server-side and
+  sends the scalar. A step whose outcome were a whole series would also be the
+  first whose evidence's raw-data reference is a **window** rather than a single
+  read. **Condition, deliberately the same one `EVIDENCE_KINDS`' own
+  `price_series` member already carries** (`packages/shared/src/finding.ts`):
+  _the first evidence item whose raw-data reference is a window of bars rather
+  than a single read._ The two arrive together or neither does.
+- **`calculate_return`** — `changeFromClose` (`packages/shared/src/live-change.ts`)
+  and the five-minute return already compute this, and both are consumed
+  **inside** other tools rather than exposed as one: `calculate_return_percentile`
+  ranks a return against its own history, `compare_securities` compares two. That
+  is this product's shipped pattern and §5.3's own rule — a return reaches a
+  reader **ranked or compared**, never bare, because a bare figure carries no
+  claim and no confidence. **Condition**: _the first consumer that needs a return
+  over a span the pipeline does not already measure_ — a model choosing its own
+  window, which is Epic 10's.
+
+**5. The closing line stays literally true and one case is worth stating.**
+Every analytical tool does return structured data — including
+`calculate_volume_ratio`, which returns a structured `refused` outcome with the
+reason `no-distribution` **for every security, at every instant, on every store
+that exists**. `0015_volume_baselines.sql` stores a median and a dispersion, **not
+a distribution**, so there is no history of that quantity to rank a multiple
+against for any security anywhere. It is a **permanent structural refusal rather
+than a coverage gap**, it is not a defect, and a reader of this section should not
+expect a figure from it. The day a distribution is stored the word leaves
+`TOOL_REFUSALS` with the arm that produces it — see Epic 14's own inherited
+hand-off, which carries the two constraints that travel with building one.
 
 Initial tools:
 
@@ -2414,6 +2599,33 @@ Build:
 - investigation workspace.
 
 Initially run investigations without an LLM.
+
+**Amended 2026-12-07 (Task 7.7.2, during Epic 7's own close) — this phase
+SPANS TWO EPICS, which the list does not say, and its last two items landed
+differently from the first three.** Epic 7 built the first three whole and is
+closing at this date (Story 7.7, Task 7.7.3 is the epic-wide verdict and the
+close itself — not yet written when this amendment was made); the last two are
+Epic 8's. Nothing above is rewritten.
+
+- **Investigation domain model, deterministic analytical tools, investigation
+  event stream — Epic 7, shipped.** Six tools, twelve typed event kinds, a
+  scripted `AgentProvider` behind invariant 7's interface, and a real
+  `Investigate` control on `/securities/:symbol`. The phase's own outcome
+  sentence holds for these three.
+- **Evidence model — shipped, in a different shape from the one the word
+  implies.** `Evidence` is a real domain type
+  (`packages/shared/src/finding.ts`) carrying source, event timestamp,
+  retrieval timestamp, calculation method and a raw-data reference per
+  invariant 5 — but it travels **inline on its `Finding`**, so an evidenced
+  finding cannot be constructed without its evidence. `EVIDENCE_ADDED` is a
+  name in the event vocabulary with **no producer at all** (see §33's own
+  amendment): it is reserved for the story where evidence can be **pinned with
+  no attached finding**, which is Epic 8's.
+- **Investigation workspace — NOT this phase's epic.** The dedicated
+  `/investigations` route is still a placeholder, and the evidence panel,
+  finding cards and `View evidence` interaction (§8.2, §15, §16) are **Epic
+  8's** by that epic's own citation of those sections. Epic 7's UI is the step
+  checklist on the security page and `/`'s own `Current investigations` region.
 
 Outcome:
 

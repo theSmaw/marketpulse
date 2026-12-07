@@ -623,6 +623,24 @@ rather than re-purposed when it fires — it is not a refusal and not an absence
 data, and its payload-free shape exists precisely so there is no invented bound
 to carry forward.
 
+**Re-owned 2026-12-07 at this epic's own close (Task 7.7.2): nothing above was
+ever built, and this section's own heading is wrong as of this date.** No story
+in this epic's seven-story decomposition built the nightly pass this section
+assigns — Epic 7 is closing without it, and the Scope section above already
+says the volume tool "ships as a structural refusal … until a later nightly
+pass stores one" with no author named for that pass, which is this document
+contradicting itself. The work above is correct and complete as a **spec** for
+the nightly pass still to be built; what moves is **who builds it**: **Epic 14**,
+re-owned rather than withdrawn (most of the depth question above is arithmetic
+this product's own measured buckets cannot clear today, so holding this epic
+open for it would stall on unmeasured work) and rather than Epic 9 (no nightly
+derived-aggregate pass exists anywhere in that epic's own scope). Both
+constraints above — the band floors moving in the same commit, the selecting
+inequality re-derived rather than re-applied — are written into
+[Epic 14's own `EPIC.md`](../epic-14-performance-scale-validation/EPIC.md) in
+words that epic can act on; read this section first for the full depth
+arithmetic, which is not repeated there.
+
 ## Handed here by Story 6.3's close — 2026-11-03: a THIRD consumer of `ANOMALY_BAND_FLOORS`, beyond the score and the chip
 
 **The two consequences already written above — the dead weight and the

@@ -250,3 +250,98 @@ things you inherit the moment you widen it, none of them free:
    first surface meant to tell a reader why no highlight was placed), and a
    multi-subject investigation is the second question of the same shape: which
    subject's peers get highlighted, and what the note says.
+
+## Handed here by Epic 7's close — 2026-12-07 (Task 7.7.2): there is NO `GET /investigations/:id`, the SSE event log is the only way back to a finished investigation's findings, and it is bounded three ways
+
+**Written here rather than linked, because a pointer is what a reader follows
+when they already know to look — and the specific failure this is written
+against is this epic going looking for a route that does not exist.** This is
+the bigger of the two Epic-7 hand-offs on this file; the `subjectSymbols` one
+above is the narrower.
+
+**The shipped route table is four routes, and the obvious one is not among
+them** (`apps/backend/src/routes/investigations.ts`):
+
+- `GET /investigations` — the **capped list projection** Story 7.6 built. Five
+  rows at most, four fields each (`id`, `subjectSymbols`, `status`,
+  `createdAt`), a `total` beside them. **No `steps`, no findings, no events.**
+- `POST /investigations` — start one, with second-press idempotency per symbol.
+- `POST /investigations/:id/cancel`.
+- `GET /investigations/:id/events` — the SSE stream.
+
+**There is no `GET /investigations/:id`.** `investigation-store.ts`'s own header
+comment says the map exists for "`GET /investigations/:id`-shaped lookups (not
+yet a route)", which is still true at this epic's close.
+
+**So the only path back to a finished investigation's findings is to replay its
+event log.** `GET /investigations/:id/events?from=0` replays every event from
+the beginning and then follows live; `Last-Event-ID` is honoured when `?from=`
+is absent, which is the header a browser's own `EventSource` reconnect sends
+automatically. Neither present means _from the beginning_ — the default replays
+everything rather than nothing, because a client attaching after the run started
+is the common case the `seq` field exists for. **This works today and is
+verified**; a caught-up stream is answered correctly because the route calls
+`flushHeaders()` explicitly, without which a client attaching after a run
+finished never receives so much as a status line.
+
+**A finding exists NOWHERE else.** `Investigation` has no `findings[]` or
+`evidence[]` field (`PRODUCT_SPEC.md` §13 carries the dated amendment, same
+date); a `Finding` travels on `FINDING_CREATED` **with its evidence inline**, and
+nothing else in this product reads one. The event log is not a convenience path —
+it is the whole path.
+
+**Three bounds you inherit, and the third needs a UI state this product does not
+have.**
+
+1. **200 entries, process-lifetime, in memory.** `INVESTIGATION_STORE_CAPACITY =
+200`. The store evicts the **oldest settled** entry when full and never evicts
+   a `running` one — so a store that is all-running holds more than its cap
+   rather than breaking that guarantee.
+2. **A restart loses everything.** The map, the logs and the emitters are all
+   process-local. Epic 12's persistence is the only thing that changes this, and
+   it is named for it.
+3. **An evicted or restarted-away investigation 404s, and your evidence panel
+   needs an honest "this investigation is no longer held" state rather than an
+   error.** The route answers `404 NOT_FOUND` with `"No investigation with this
+id."` for an id the store does not hold — which is **indistinguishable from an
+   id that never existed**, by construction, since nothing records that an
+   eviction happened. That is a correct answer and a poor sentence for a reader
+   who had the page open an hour ago. ADR 0029's rule applies directly: a
+   surface may make the confident claim only when the thing that would license
+   it has been read, so the honest treatment is a stated absence
+   (`Market topology`'s and `Current investigations`' own shape — a sentence, a
+   control where retrying is worth offering, and the correlation id), **not** a
+   failure box and **not** a blank panel. Note retrying is _not_ worth offering
+   here: a 404 from this store will never become a 200.
+
+### And one smaller claim the same sweep found unrecorded here: AC 5b names this epic and nothing on this file said so
+
+**Story 7.3's AC 5b could not be measured at all, and its stated owner is this
+epic.** The criterion is that a `ConfidenceMark` and an `AnomalyBadge` band chip
+sitting **in one row** must be distinguishable in greyscale. It was unmeasurable
+for two reasons: no database on any machine that story was built on, and —
+the one that matters to you — **no screen in this product puts the two in one
+row.** `/securities/:symbol` stacks them as vertical siblings roughly 12 px
+apart (`SecurityExplorer.tsx`'s own render order: `InvestigationChecklist` then
+`AbnormalMove`), which is close, and is a column.
+
+**Your evidence panel is the first surface that will ever put them in one row**,
+which is why `docs/GAPS.md` names this epic as the owner and why the entry is
+still open. What _is_ mechanically held, and what it does and does not
+establish: `the-confidence-mark-spends-no-fill-and-no-colour` and
+`confidence-and-band-never-share-a-component` guarantee that the mark draws no
+box, no border, no `min-width` and **no colour at all** while every band state
+draws a filled or bordered `6rem` lozenge — a real guarantee about the two
+components' **shapes in isolation**, and **not** a confirmation that the pair
+reads as two different facts to a person looking at one row of them.
+Stylesheets do not compose the way a reader's eye does, and this repository's
+own greyscale lesson exists because a reasoned argument and a looked-at screen
+have disagreed before. **Photograph it at all four widths in `grayscale(1)` the
+first time your panel renders both.**
+
+**And if you add `GET /investigations/:id`, two things follow.** The `steps`
+array is the expensive field the list route deliberately projects away — six
+objects of up to seven fields each — so a detail route is where it belongs
+rather than a widening of the list (ADR 0050's own dated amendment, Story 7.6's
+Gate 1). And a detail route still would not carry findings, for the reason
+above: the only producer of a `Finding` is an event.
