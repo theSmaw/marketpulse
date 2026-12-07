@@ -7645,4 +7645,82 @@ export const BREAKS = [
     command: ["node", "scripts/check-invariants.mjs"],
     expect: "no-model-sdk-inside-the-investigation-seam",
   },
+
+  {
+    name: "a-workspace-command-told-to-a-reader-off-the-log",
+    proves:
+      "`a-workspace-command-is-recorded-only-through-the-event-log` goes red " +
+      "on a `WORKSPACE_COMMAND` named anywhere but inside a " +
+      "`store.appendEvent(` call — invariant 2's FOURTH stage, **record**, " +
+      "skipped (Task 7.7.3, closing Story 7.4's own AC 6, which Phase 3 had " +
+      'corrected to say this stage was "real and tested but not yet ' +
+      'invariant-held").\n\n' +
+      "**The plant is a second channel for the same fact, which is what the " +
+      "record stage has no symbol to defend itself with.** " +
+      "`workspace-command-pipeline.ts`' own stage-4 docblock is right that " +
+      "nothing should be exported for this stage — the record IS the event " +
+      "log, and a function there would be a second home for `appendEvent` — " +
+      "but the cost is that there is no type to fail and no name to grep, so " +
+      "a producer telling a reader about a command down any other channel is " +
+      "invisible.\n\n" +
+      "**Nothing else sees it.** `tsc -b` is clean: the plant is a plain " +
+      "object expression, and `WorkspaceCommandOutcome` carries no brand on " +
+      "purpose (ADR 0051 Decision 1). `pnpm test` passes: every assertion in " +
+      "this epic reads the event log back through `eventsFrom`, so a SECOND " +
+      "writer beside it adds a frame nobody asserts the absence of. And " +
+      "`pnpm e2e` passes because CI's store has zero bars and the highlight " +
+      "is never drawn there at all.\n\n" +
+      "**The plant KEEPS the found line and appends beside it** " +
+      "(2026-10-16's rule), so the registry's own `find` survives its own " +
+      "break, and it sits in the one file the check anchors on — so a green " +
+      "run would mean the second conjunct (the enclosing `appendEvent` call) " +
+      "has stopped being read, not merely the one-file clause.",
+    file: "apps/backend/src/scripted-agent-provider.ts",
+    find: "        for (const producer of workspaceCommands) {",
+    replace:
+      "        for (const producer of workspaceCommands) {\n" +
+      "          // pnpm break: reverted automatically\n" +
+      '          void { type: "WORKSPACE_COMMAND", toldElsewhere: true };',
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "a-workspace-command-is-recorded-only-through-the-event-log",
+  },
+
+  {
+    name: "a-source-file-stops-being-greppable",
+    proves:
+      "`a-source-file-stays-greppable` goes red on a RAW control byte written " +
+      "into a source file instead of its escape sequence — the defect " +
+      "`packages/shared/src/topology.ts` carried for eleven weeks " +
+      "(`1a616de3`, Story 6.5's correlation-pair key) and " +
+      "`e2e/specs/overview-degraded-grid.spec.ts` carried beside it, both " +
+      "repaired by Task 7.7.3 in the change that added this check.\n\n" +
+      "**The plant is the byte in the place it was actually written**: the " +
+      "pair key, where an author wants an unambiguous separator and a raw " +
+      "`NUL` is what a copy-paste or an editor's own insertion produces. The " +
+      "runtime string is IDENTICAL to the escaped form, which is why nothing " +
+      "downstream can see it.\n\n" +
+      "**Nothing else sees it, and that is the whole point.** `tsc -b` is " +
+      "clean, `pnpm lint` is clean, `pnpm test` is clean (the key is a `Set` " +
+      "member, never printed), `pnpm format:check` is clean — and every other " +
+      "`pnpm invariants` entry stays green, because they all " +
+      '`readFileSync(path, "utf8")` rather than shelling out to `grep`. ' +
+      "What breaks is every HUMAN sweep of the file: `grep` without `-a` " +
+      "treats a file containing a NUL as binary and refuses to search it with " +
+      "no error and no warning, so `grep -c buildTopologyGraph " +
+      "packages/shared/src/topology.ts` returned nothing where `grep -ac` " +
+      "returned 7.\n\n" +
+      "**This check must never shell out to `grep`**, for the reason the " +
+      "plant demonstrates — the thing being checked for is precisely what " +
+      "makes `grep` lie. **The plant KEEPS the found line and appends beside " +
+      "it** (2026-10-16's rule).",
+    file: "packages/shared/src/topology.ts",
+    find: "    const key = `${from}\\0${to}`;",
+    replace:
+      "    const key = `${from}\\0${to}`;\n" +
+      "    // pnpm break: reverted automatically\n" +
+      "    const unsearchable = `${from}\u0000${to}`;\n" +
+      "    void unsearchable;",
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "a-source-file-stays-greppable",
+  },
 ];

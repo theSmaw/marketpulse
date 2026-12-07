@@ -841,8 +841,8 @@ async function mastheadOf(page: Page): Promise<string | null> {
 
 const keyOf = (reading: Reading, surfaces: readonly Surface[]): string =>
   surfaces
-    .map((surface) => `${surface} ${reading[surface] ?? "nothing"}`)
-    .join("");
+    .map((surface) => `${surface}\0${reading[surface] ?? "\u0001nothing"}`)
+    .join("\u0002");
 
 // ---------------------------------------------------------------------------
 // The collision classes, declared rather than counted

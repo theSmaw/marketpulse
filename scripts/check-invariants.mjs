@@ -324,6 +324,34 @@ const REHEARSAL_LEDGER_EPICS = [
       "planning/epic-06-market-topology/" +
       "story-09-the-rehearsal-the-sweep-and-the-epic-close/STORY.md",
   },
+  // **Epic 7, added 2026-12-07 by Task 7.7.3 — and this is the first entry
+  // added BEFORE the epic's own close rather than by it.** Epic 6 reached its
+  // close with its entry still missing and Task 6.9.3 wrote it in the same
+  // breath as the waiver it needed; Story 7.7's own `STORY.md` names that as a
+  // lesson and says to register this epic "from this story, not after
+  // discovering the gate cannot see it."
+  //
+  // **`rowFloor` is 4, and the fourth row was written in this change.** Three
+  // rows existed before it (7.4, 7.5 and 7.6, each written at its own story's
+  // Gate 2 close) and all three cover surfaces this epic DECORATES rather than
+  // the pipeline it exists to build — the peer-highlight, cancellation, and
+  // `/`'s list. Task 7.7.3 added the row for Stories 7.1–7.3's own
+  // `Investigate` pipeline, labelled `7.1`, and raised the floor in the same
+  // change: Epic 5's entry above is the recorded cost of not doing that, where
+  // five of six rows could have been deleted with the anchor still passing.
+  //
+  // All four rows are **unwatched** as this lands, which the gate correctly
+  // tolerates while this epic's close story is not yet marked complete —
+  // whether the 7.1 row is taken or waived is Task 7.7.4's Gate 2 question,
+  // and this entry is what will refuse the close if neither happens.
+  {
+    epic: "7",
+    rowPattern: /^\|\s*7\.\d+\s*\|/u,
+    rowFloor: 4,
+    closeStoryPath:
+      "planning/epic-07-deterministic-investigation-engine/" +
+      "story-07-the-rehearsal-the-sweep-and-the-epic-close/STORY.md",
+  },
 ];
 
 /**
@@ -13676,6 +13704,286 @@ const INVARIANTS = [
             "deterministic code, and a model asked for a figure inside " +
             "`AnalyticalTool.run` breaks that with `tsc`, `pnpm lint` and " +
             "every test at every level staying green.",
+        );
+      }
+    },
+  },
+  {
+    id: "a-workspace-command-is-recorded-only-through-the-event-log",
+    claim:
+      'The literal `type: "WORKSPACE_COMMAND"` appears in exactly one shipped ' +
+      "file under `apps/backend/src` and only inside a `store.appendEvent(` " +
+      "call, so invariant 2's fourth stage — **record** — is structural: " +
+      "every workspace-command outcome a reader can ever receive is on the " +
+      "investigation's own append-only event log.",
+    check() {
+      // **Task 7.7.3, closing Story 7.4's own AC 6 by name.** That criterion
+      // promises `pnpm invariants` confirms no new call site bypasses the
+      // validate → permission-check → execute → record pipeline, and three of
+      // those four stages have had an entry since Story 7.4
+      // (`readWorkspaceCommand`'s schema boundary,
+      // `a-permitted-command-is-minted-only-by-the-permission-stage`, and
+      // `a-highlight-command-is-minted-only-where-the-wire-is-decoded` on the
+      // browser's side). The fourth did not: Phase 3's own correction to AC 6
+      // says in as many words that the record stage is "real and tested but
+      // not yet invariant-held". This is that entry.
+      //
+      // ## Why the record stage needs a check at all
+      //
+      // `workspace-command-pipeline.ts`'s own stage-4 docblock argues — and it
+      // is right — that there is deliberately **nothing exported** for this
+      // stage, because the record IS the event log and a function here would
+      // be a second home for `appendEvent`. The cost of that correctness is
+      // that there is no symbol a reader can grep for and no type that fails:
+      // a second producer can emit a `WORKSPACE_COMMAND` down any channel it
+      // likes — a side array on `Investigation`, a direct `raw.write` on the
+      // SSE response, a log line — and `tsc -b`, every test and every other
+      // invariant stay green, because `WorkspaceCommandOutcome` carries no
+      // brand (ADR 0051 Decision 1) and the wire has no opinion about which
+      // writer produced a frame. A claim about a mechanism reads identically
+      // whether the mechanism is there or not; this is the mechanism.
+      //
+      // ## The clause a re-implementer cannot avoid writing
+      //
+      // **The event-type literal.** To tell a reader anything at all about a
+      // workspace command you have to name the event, and `appendEvent` is the
+      // only writer whose output `streamEvents`/`eventsFrom` replay — so a
+      // producer that names the event anywhere else has either skipped the log
+      // or built a second one. The second conjunct (the enclosing
+      // `store.appendEvent(` call) is what makes this a check about the
+      // RECORD rather than about the file: the one-file clause alone would be
+      // green on `raw.write(\`event: WORKSPACE_COMMAND\`)` written in the same
+      // module, which is exactly the defect a next author fixing a dropped
+      // frame would reach for first.
+      //
+      // Tests are excluded for `a-permitted-command-is-minted-only-by-the-
+      // permission-stage`'s own stated reason: a test legitimately furnishes
+      // an event to assert the decoder and the reducer against, and the
+      // guarantee is about shipped code.
+      const WRITER = "apps/backend/src/scripted-agent-provider.ts";
+      const EVENT = /type:\s*"WORKSPACE_COMMAND"/gu;
+      const APPEND = "store.appendEvent(";
+
+      const files = sourceFilesUnder(resolve(REPO_ROOT, "apps/backend/src"))
+        .filter(({ path }) => !/\.test\.ts$/u.test(path))
+        .map(({ path, text }) => ({
+          path: relative(REPO_ROOT, path),
+          text: withoutTrailingComments(text),
+        }));
+
+      const naming = files.filter(({ text }) => {
+        EVENT.lastIndex = 0;
+        return EVENT.test(text);
+      });
+
+      if (!naming.some(({ path }) => path === WRITER)) {
+        throw new InvariantFailure(
+          `No \`type: "WORKSPACE_COMMAND"\` in \`${WRITER}\` — the ` +
+            "orchestrator no longer names the event it exists to append, so " +
+            "this check has nothing to anchor on and would pass vacuously " +
+            "over a tree where nobody records anything. If the emission " +
+            "moved, repoint this in the same change: a grep that matches " +
+            "nothing looks exactly like a grep that passes.",
+        );
+      }
+
+      const offenders = naming
+        .filter(({ path }) => path !== WRITER)
+        .map(({ path }) => `${path}  names the event outside the one writer`);
+
+      // The second conjunct, over the one writer: every occurrence sits inside
+      // an `appendEvent` argument. `;` is the boundary — a statement that
+      // names the event and is not an `appendEvent` call has one between the
+      // nearest preceding call and the literal.
+      const writer = naming.find(({ path }) => path === WRITER)?.text ?? "";
+
+      for (const match of writer.matchAll(EVENT)) {
+        const before = writer.slice(0, match.index);
+        const opened = before.lastIndexOf(APPEND);
+
+        if (opened === -1 || before.slice(opened).includes(";")) {
+          const line = before.split("\n").length;
+          offenders.push(
+            `${WRITER}:${String(line)}  names the event outside a ` +
+              `\`${APPEND}\` call`,
+          );
+        }
+      }
+
+      if (offenders.length > 0) {
+        throw new InvariantFailure(
+          `${String(offenders.length)} site(s) name a \`WORKSPACE_COMMAND\` ` +
+            "event outside the investigation's own append-only log:\n      " +
+            offenders.join("\n      ") +
+            "\n    Invariant 2's pipeline is validate → permission-check → " +
+            "execute → **record**, and the record is `store.appendEvent` — " +
+            "the one writer `store.eventsFrom(id, 1)` replays, which is what " +
+            "`GET /investigations/:id/events` serves and what a client " +
+            "attaching mid-run receives. Both arms belong in it: a refusal is " +
+            "recorded beside a permission, so an audit cannot mistake *we " +
+            "declined* for *nothing happened*. A second channel for this " +
+            "event hands a reader a command with no history behind it, and " +
+            "nothing else in this repository can see that — the outcome union " +
+            "carries no brand on purpose (ADR 0051 Decision 1) and a frame on " +
+            "the wire looks the same whichever writer produced it. If what " +
+            "you need is a command recorded somewhere a later process can " +
+            "read, that is Epic 12's persistence, and " +
+            "`workspace-command-pipeline.ts`'s own stage-4 docblock states " +
+            "why a `workspaceCommands` array on `Investigation` was refused.",
+        );
+      }
+    },
+  },
+  {
+    id: "a-source-file-stays-greppable",
+    claim:
+      "No `.ts`, `.tsx`, `.css` or `.mjs` file under the three shipped " +
+      "source trees, `e2e/` or `scripts/` carries a raw C0 control byte, so " +
+      "`grep` never treats one of this product's own source files as binary " +
+      "and silently finds nothing in it.",
+    check() {
+      // **Task 7.7.3, mechanising a `docs/GAPS.md` entry found 2026-11-26 and
+      // repaired in the same change as this check.**
+      //
+      // `packages/shared/src/topology.ts` carried a **raw** NUL byte inside
+      // Story 6.5's own correlation-pair key (`` `${from}<NUL>${to}` ``,
+      // landed by `1a616de3`) rather than the `\0` escape sequence — and
+      // `grep` without `-a` treats any file containing one as binary and
+      // refuses to search it at all, with **no error and no warning**.
+      // Measured on the tree before the repair:
+      // `grep -c buildTopologyGraph packages/shared/src/topology.ts` returned
+      // nothing and exited 1, where `grep -ac` returned 7. So this product's
+      // own graph model — the file `CLAUDE.md`, `TOPOLOGY.md` and two ADRs all
+      // send a reader to — was invisible to every plain grep over it, human or
+      // scripted, for eleven weeks.
+      //
+      // **A second file nobody had found carried the same defect**, discovered
+      // by this check's own first run: `e2e/specs/overview-degraded-grid.spec.ts`
+      // built its collision key from raw NUL, SOH and STX bytes, so the kept
+      // degraded-grid spec — 17 states × 4 widths × 9 surfaces, the one this
+      // repository has already lost once and had to re-derive two epics later
+      // — was equally unsearchable. The `docs/GAPS.md` entry named
+      // `return-correlation-selection.ts` as the file to check beside it; that
+      // file does not exist, which is why the corpus here is a walk rather
+      // than the two names the entry happened to know.
+      //
+      // ## Why this is the right shape, and why a shell `grep` is not
+      //
+      // This check must never shell out to `grep`, because the thing it is
+      // checking for is precisely what makes `grep` lie. It reads each file
+      // with `readFileSync(path, "utf8")`, the same way every other invariant
+      // and every `pnpm break` does — which is also why `pnpm verify` was
+      // green throughout and why no check could ever have caught this as a
+      // side effect.
+      //
+      // ## The clause, and why it is the whole class rather than NUL alone
+      //
+      // NUL is the byte that triggers binary detection, but SOH and STX were
+      // sitting beside it in the same expression and the next author reaching
+      // for an unambiguous separator reaches for whichever one is at hand. The
+      // claim is therefore the class — every C0 control byte except the three
+      // a text file legitimately contains (`\t`, `\n`, `\r`) — and the repair
+      // is always the same single character: write the escape (`\0`,
+      // `\u0001`), which produces the identical runtime string and leaves the
+      // file plain UTF-8 text.
+      //
+      // Tests, stories and specs are deliberately **in** the corpus: this is a
+      // claim about whether a file can be searched, and a spec nobody can grep
+      // is exactly the case this check's own second finding was.
+      // **A code-point test rather than a regular expression**, because
+      // `no-control-regex` is an ESLint error in this repository and a regex
+      // literal spelling these bytes cannot be written at all — which is
+      // itself a small confirmation that the escape sequence is the right
+      // spelling everywhere. `\t` (9), `\n` (10) and `\r` (13) are the three
+      // a text file legitimately contains.
+      const isRawControl = (code) =>
+        (code < 0x20 && code !== 9 && code !== 10 && code !== 13) ||
+        code === 0x7f;
+
+      const trees = [
+        "apps/frontend/src",
+        "apps/backend/src",
+        "packages/shared/src",
+        "e2e",
+        "scripts",
+      ];
+
+      // A walker of this check's own, rather than `sourceFilesUnder` — that
+      // helper takes `.ts`/`.tsx`/`.css` only, and `scripts/` is `.mjs`, which
+      // is the half of this claim a future script-based invariant written the
+      // obvious way (with `grep`) would land in.
+      const SEARCHABLE = /\.(?:tsx?|css|mjs)$/u;
+
+      const walk = (directory, found) => {
+        for (const entry of readdirSync(directory, { withFileTypes: true })) {
+          // **Excluded explicitly rather than by luck.** `scripts/` and `e2e/`
+          // both hold a `node_modules` under pnpm, and the only reason this
+          // walk did not descend into one is that pnpm's own layout makes
+          // those entries symlinks, which `entry.isDirectory()` reports
+          // `false` for. That is a property of one package manager's install
+          // layout, not of this claim — a hoisted or `node-linker=hoisted`
+          // tree would walk a vendored dependency's whole source and report a
+          // third party's bytes as this product's own defect.
+          if (entry.name === "node_modules") continue;
+          const child = resolve(directory, entry.name);
+          if (entry.isDirectory()) {
+            walk(child, found);
+          } else if (SEARCHABLE.test(entry.name)) {
+            found.push({ path: child, text: readFileSync(child, "utf8") });
+          }
+        }
+        return found;
+      };
+
+      const offenders = [];
+      let read = 0;
+
+      for (const tree of trees) {
+        for (const { path, text } of walk(resolve(REPO_ROOT, tree), [])) {
+          read += 1;
+          let line = 1;
+
+          for (let at = 0; at < text.length; at += 1) {
+            const code = text.charCodeAt(at);
+            if (code === 10) line += 1;
+            if (!isRawControl(code)) continue;
+
+            offenders.push(
+              `${relative(REPO_ROOT, path)}:${String(line)}  ` +
+                `U+${code.toString(16).padStart(4, "0").toUpperCase()}`,
+            );
+          }
+        }
+      }
+
+      // The collapse anchor: a walk that reads nothing is a check that passes
+      // over an empty corpus, which is the same failure shape as the defect
+      // this check exists for.
+      if (read < 200) {
+        throw new InvariantFailure(
+          `This check read only ${String(read)} file(s) across ` +
+            `${String(trees.length)} trees, and the repository holds an ` +
+            "order of magnitude more. If the trees moved, or the suffixes " +
+            "this repository writes changed, widen `SEARCHABLE` in the same " +
+            "change.",
+        );
+      }
+
+      if (offenders.length > 0) {
+        throw new InvariantFailure(
+          `${String(offenders.length)} raw C0 control byte(s) in source ` +
+            `files (${String(read)} file(s) read):\n      ` +
+            offenders.join("\n      ") +
+            "\n    `grep` without `-a` treats a file containing one as " +
+            "binary and refuses to search it, with no error and no warning — " +
+            "so every plain grep over that file silently finds nothing, " +
+            "which is `docs/GAPS.md`'s own first rule (*a grep that matches " +
+            "nothing looks exactly like a grep that passes*) arriving on this " +
+            "product's own source. It cost `packages/shared/src/topology.ts` " +
+            "eleven weeks of invisibility to every hand-off sweep, " +
+            "renumbering check and reading pass. Write the escape sequence " +
+            "instead (`\\0`, `\\u0001`): the runtime string is identical and " +
+            "the file stays plain UTF-8 text.",
         );
       }
     },
