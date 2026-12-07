@@ -1,6 +1,31 @@
 # Epic 7 — Deterministic Investigation Engine
 
-**Status:** Decomposed into seven stories on 2026-11-14; none started.
+**Status:** **Complete — closed 2026-12-08 at Story 7.7's own Gate 2.** All
+seven stories shipped. The exit criterion above is met as a judgement rather
+than a literal match, with three named divergences presented at Gate 2 rather
+than hidden: the shipped workflow is **six** steps, not five (a snapshot
+tool is row 1); "compare peers" shipped as "Compare against sector
+benchmark"; "measure volume anomaly" is a **permanent structural refusal**
+on every store that exists, because `0015` stores a median and a dispersion
+rather than a distribution. The criterion's own "such as" is the hedge that
+makes this a judgement. "Streams the results into the UI" is proved in
+full: Story 7.7's own instrument (`scripts/investigation-instrument.mjs`,
+kept) is the first in this epic to take a real **six-step** figure rather
+than a five-step floor — all six steps reached `completed` on 24 of 24
+presses on both a local store and the real deployed backend, with
+`calculate_rolling_correlation` answering with a real figure for the first
+time on any machine. "No LLM is involved yet" is mechanical and currently
+vacuous, held by `no-model-sdk-inside-the-investigation-seam`.
+[`INVESTIGATIONS.md`](INVESTIGATIONS.md) is the maintained account and
+carries every figure; nothing here restates them. **The rehearsal row is a
+dated, owned waiver** rather than a sitting taken — `LIVE-REHEARSAL.md` row
+7.1, narrowed to its real residue at Story 7.7's own close. What ships open
+carries an owner and a condition: Story 7.3's AC 5b (Epic 8's evidence
+panel), the zero-peers taxonomy gap (Epic 8, likely), the volume-distribution
+scope item re-owned from this epic to Epic 14, `producer.propose`'s own
+absent timeout (Epic 10), and Story 7.4's peer-highlight readability gap,
+ratified as a measured limitation with a reversal trigger rather than fixed
+here.
 **Sequence:** 7 of 15 — follows Epic 6 (Market Topology)
 **Spec references:** PRODUCT_SPEC.md §13 (investigation model), §14 (investigation steps), §17 (agent toolset), §33 (agent event protocol), §41 Phase 2
 

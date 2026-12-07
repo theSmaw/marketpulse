@@ -916,6 +916,40 @@ whose subject needs no market at all — an investigation is a fact about
 this process rather than about the tape, so this is the rare row a
 sitting could clear at any hour.
 
+**And Story 7.7 closed the epic on 2026-12-08, leaving no new product
+capability and the exit criterion met as a judgement rather than a
+literal match.** `/securities/:symbol`'s `Investigate` control is
+unchanged by this story — it is the record Epic 7 leaves behind: 56
+acceptance criteria across Stories 7.1–7.6 verdicted in one table (53
+Met, 2 Not applicable by correct design — Story 7.5's `Retry?` and
+Story 7.6's reverse-navigation clause, both struck at their own Gate 1
+— 1 Met in part — Story 7.2's five-step performance floor, now
+superseded — and 1 Not Met — Story 7.3's AC 5b, owed to Epic 8). A real
+investigation-performance instrument (`scripts/investigation-instrument.mjs`,
+kept — this epic's first two §28 figures came from throwaway scripts
+that no longer exist) took the first real **six-step** figure anywhere:
+all six steps reached `completed` on 24 of 24 presses, on both a local
+store and the real deployed backend, with `calculate_rolling_correlation`
+answering with a real figure for the first time on any machine (local
+p50 96.1 ms all-six-complete; deployed p50 1,329.6 ms, the difference
+being a real, measured database cost on the hosting tier rather than
+the network). The exit criterion's three divergences from its own
+literal wording — six steps rather than five, "compare peers" shipped
+as "compare against sector benchmark," volume anomaly a permanent
+refusal — were presented plainly at Gate 2 rather than smoothed over,
+and accepted as a judgement the criterion's own "such as" licenses.
+**The rehearsal row is a dated, owned waiver rather than a sitting
+taken** — `LIVE-REHEARSAL.md` row 7.1, narrowed at this story's own
+close to its real residue once the instrument had machine-measured two
+of the row's original four only-a-sitting-returns items. One bout of
+real CI contention (three heavy jobs run back to back, load 22.54)
+produced three failures in this epic's two known pre-existing flakes;
+told apart from a regression by re-running the three specs alone on a
+settled machine, where all three passed clean — the documented
+contention-versus-regression protocol working as designed, not a new
+finding. `INVESTIGATIONS.md` remains the maintained account of every
+figure this epic produced; this file restates none of them.
+
 ### What a user can see today
 
 Five routes, a **one-row masthead** carrying the navigation and the market
