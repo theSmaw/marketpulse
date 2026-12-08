@@ -2,7 +2,7 @@
 
 **Status:** Not started
 **Epic:** [Epic 8 — Evidence & Investigation Workspace](../EPIC.md)
-**Depends on:** nothing (independent of 8.1–8.6)
+**Depends on:** nothing
 **Epic scope covered:** `Anomaly history` (added to this epic's scope 2026-10-30, at Epic 5's close)
 
 ## Description
