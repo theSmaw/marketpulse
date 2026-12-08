@@ -7151,7 +7151,7 @@ no height ceiling exists on this region today and the gap's own "why it is
 not mechanisable" paragraph is unchanged; what closed is the predicate's own
 accuracy, not the design question.
 
-## `overview-market-topology-burst-absorption.spec.ts` has failed on SEVEN separate PRs — six documentation-only, one touching unrelated backend code — with `overview-market-topology-live-mark.spec.ts` co-failing on two of the seven
+## `overview-market-topology-burst-absorption.spec.ts` has failed on EIGHT separate PRs — seven documentation-only, one touching unrelated backend code — with `overview-market-topology-live-mark.spec.ts` co-failing on two of the eight
 
 **Added 2026-11-21, found while shipping Story 7.2's close and Story 7.3's
 Gate 1 — neither of which touched any application code.** CI `e2e` runs
@@ -7348,6 +7348,32 @@ band-filter (twice) rather than furnished-population (three times) or
 real-population (twice) — no single sub-test dominates, which is itself
 evidence for shared timing-sensitive machinery under contention rather
 than one broken assertion.
+
+**Amended 2026-12-08 by Epic 8's decomposition PR (#743, commit
+`36bf6384`): an EIGHTH occurrence, documentation-only again, and the
+largest overage recorded here by a wide margin.** `gh pr diff 743
+--name-only` lists nine `planning/` files only, nothing under `apps/`,
+`packages/`, `scripts/` or `e2e/`. The **same furnished-population
+sub-test** PRs #698 and #733 failed on ("a furnished, narrower population
+(the pre-6.7.1 ~30) absorbs the same 3 bursts, for comparison") failed a
+fourth time — the repeat sub-test's fourth occurrence against the
+real-population sub-test's two and the band-filter sub-test's two.
+Verbatim: `furnished arm (30 symbols): burst 1 produced a task over 50 ms
+within 1 s of arriving: [{"type":"long-animation-frame","ms":
+447.20000000001164,"at":7103.299999999988}]` — **397.2 ms over the 50 ms
+ceiling**, nearly ten times the seventh occurrence's largest reading
+(43.4 ms over) and by far the largest of any of the eight occurrences
+recorded here. The same run's own preceding sub-tests (the real-516 and
+band-filtered arms, both immediately before the failing one in the same
+file) read a clean worst rAF gap of 16.8–33.4 ms with zero entries over
+50 ms, so the contention arrived specifically around the furnished arm's
+own burst rather than persisting through the whole spec file. The run's
+own `e2e` job spanned 16m39s (08:08:03–08:24:42 UTC), well inside the
+contended band four of the eight occurrences now share. **Eight
+occurrences, still short of this file's own n = 24 floor**; re-triggered
+by pushing a new commit, per this entry's own established mechanism,
+rather than `gh run rerun --failed`, which this session's permission
+settings again refused.
 
 ## A full `e2e` run took 17.0 minutes against this workflow's own documented 69–73 s, with zero test failures
 

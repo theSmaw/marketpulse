@@ -1,6 +1,6 @@
 # Epic 8 — Evidence & Investigation Workspace
 
-**Status:** Not started
+**Status:** Decomposed into eight stories on 2026-12-08; none started.
 **Sequence:** 8 of 15 — follows Epic 7 (Deterministic Investigation Engine)
 **Spec references:** PRODUCT_SPEC.md §5.2 (evidence before explanation), §5.3 (visible uncertainty), §8.2 (Investigation Workspace), §15 (findings), §16 (evidence), §36 (failure/partial states)
 
@@ -36,6 +36,136 @@ A deterministic investigation results in an understandable collection of finding
 and the user can inspect the exact calculations supporting that statement.
 
 **Milestone:** by the end of this epic MarketPulse should already be a credible non-AI product.
+
+## Stories — split 2026-12-08
+
+> 8.1 → 8.2 → { 8.3, 8.4, 8.5 } → 8.6 → 8.8, with 8.7 independent throughout
+
+| #   | Story                                                                                                                  | Depends on | Visible?                                                                                              |
+| --- | ---------------------------------------------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------- |
+| 8.1 | [The Workspace Route & the Replay](story-01-the-workspace-route-and-the-replay/STORY.md)                               | nothing    | **Yes** — a real `/investigations/:id` page, reached from the security page's checklist               |
+| 8.2 | [Evidence Cards](story-02-evidence-cards/STORY.md)                                                                     | 8.1        | **Yes** — expanding a finding reveals its real evidence for the first time anywhere                   |
+| 8.3 | [The Band Moves to the Header](story-03-the-band-moves-to-the-header/STORY.md)                                         | 8.1        | **Yes** — the subject's anomaly band appears once, in the header, beside its confidence marks         |
+| 8.4 | [The Timeline & the Keyboard Model](story-04-the-timeline-and-the-keyboard-model/STORY.md)                             | 8.2        | **Yes** — steps reorder by when they ran; a roving keyboard model reaches every step and its evidence |
+| 8.5 | [The Comparison Chart](story-05-the-comparison-chart/STORY.md)                                                         | 8.2        | **Yes** — one chart region whose subject changes with the selected finding                            |
+| 8.6 | [The Sector-Breadth Tool & the Synthesis Finding](story-06-the-sector-breadth-tool-and-the-synthesis-finding/STORY.md) | 8.2        | **Yes** — the exit criterion's own sentence, drawn for the first time                                 |
+| 8.7 | [Anomaly History](story-07-anomaly-history/STORY.md)                                                                   | nothing    | **Yes** — the security page's last placeholder region fills                                           |
+| 8.8 | [The Rehearsal, the Sweep, & Epic 8's Close](story-08-the-rehearsal-the-sweep-and-epic-8s-close/STORY.md)              | 8.1–8.7    | no — the record, not the product                                                                      |
+
+### Why this order
+
+**8.1 proves the route and the read model before anything is built on top
+of them.** There is no `GET /investigations/:id` and this epic deliberately
+does not add one — the only path to a finished investigation's findings is
+replaying its SSE event log, the same mechanism the security page's
+checklist already uses. Proving that replay works on a dedicated,
+bookmarkable, reloadable page, with the three honest absences it needs (no
+events yet, the stream died, the id is no longer held), is cheaper to get
+right once than to retrofit under five later stories that all assume it.
+
+**8.2 is next because nothing else can be built on an evidence model that
+does not exist on the wire yet.** `FINDING_CREATED` today decodes exactly
+three fields (`stepId`, `claim`, `confidence?`) — the frontend throws away
+every `Evidence` item the backend already sends. Widening that decoder, and
+minting the `evidenceId` nothing in this product has needed until now, is
+the one change every later story depends on: 8.4's focus model, 8.5's
+chart-linking and 8.6's synthesis finding all need an addressable evidence
+item, and none of them can be built first.
+
+**8.3, 8.4 and 8.5 are independent of each other and all depend only on
+8.2**, so they can ship in any order; they are sequenced together here
+because none blocks another and splitting attention across three small,
+orthogonal slices is cheaper than forcing a false dependency between them.
+
+**8.6 is deliberately not first, despite being the exit criterion's own
+sentence.** It needs a reasonable set of real evidence and a working
+evidence model to synthesize over — building it before 8.2 would mean
+inventing the finding→finding evidence shape twice. It is also the
+heaviest single slice (a new analytical tool reaching the six-step pipeline
+on the security page too, not only this epic's own workspace), so it
+benefits from landing once the lighter workspace stories have already
+exercised the route and the evidence model.
+
+**8.7 runs independently of all of it.** `Anomaly history` shares no data
+path with the workspace — it is a range read over `0017_session_composite_scores`
+on the security page, not an investigation's own findings — so it can be
+picked up by a second track at any point without waiting on 8.1–8.6, and is
+sequenced last here only because the workspace is this epic's named
+subject and its own placeholder has waited the longest.
+
+**8.8 closes the epic**, exactly as Story 6.9 and Story 7.7 did for theirs.
+
+## Resolved at Gate 1 — 2026-12-08
+
+Four questions were put to the Product Owner, batched with a recommendation
+each; all four were answered with the recommended option. A fifth set of
+decisions had unanimous, independent convergence across all six shaping
+passes (business, technical, UX, information architecture, design,
+architecture) and were adopted without asking, per the skill's own rule
+against inventing a question the roles have already answered — they are
+recorded here so a later story does not re-litigate them.
+
+**1. The exit criterion's own sentence needs a seventh tool and a new kind
+of finding, and this epic builds both (Story 8.6).** "Broader than NVDA but
+concentrated within semiconductors" needs a sector-breadth figure no
+shipped tool computes and a comparative judgement across two findings that
+no `Finding` can express today (`Evidence.rawData` is a reference to a
+single read, not an edge to another finding). The alternative — reword the
+exit criterion to a sentence the six shipped tools can already support —
+was declined: it would make this epic's milestone ("a credible non-AI
+product") true by redefinition rather than by capability.
+
+**2. The confidence mark and the anomaly band never share a row (Story
+8.3).** `EPIC.md`'s own earlier hand-off assumed this epic's panel would be
+the first surface to put the two in one row, and asked for a greyscale
+photograph to prove they read as separable there. Both the designer and the
+UX architect, independently, recommended dissolving the collision
+structurally instead: the band is a property of the subject security on
+this day, the confidence is a property of one claim, and they belong at
+different levels of the page — the band once in the workspace's own
+header, confidence per finding row. Story 7.3's AC 5b is still closed by
+this story, by design rather than by coexistence, and is still photographed
+in greyscale at all four widths to confirm the separation reads as
+intended rather than merely existing.
+
+**3. `/investigations` with no id is a stated absence, not a list
+(Story 8.1).** `/`'s `Current investigations` region already lists up to
+five investigations with a stated `total`; a second list at the bare route
+would be a second home for the same fact. The bare route names where an
+investigation starts and points there, in the shape `Market topology` and
+`Current investigations` already use for an owned absence — a sentence, a
+destination, no retry control.
+
+**4. `/`'s `Current investigations` region is unchanged by this epic
+(Story 8.1).** Its one link per row stays pointed at the subject's security
+page. A reader reaches the new workspace from the security page's own
+checklist instead, where an investigation is started and its id is already
+in hand — the UX architect's alternative (a second link on the status
+word) was declined because it changes a shipped destination for a benefit
+this epic does not need, and the region's row-link semantics (one
+activatable thing per row, resolved at render) are load-bearing elsewhere.
+
+**5. Adopted without asking, by unanimous convergence.**
+`Investigation.subjectSymbols` stays `readonly [Ticker]` — nothing in this
+epic's scope needs more than one subject, and three independent passes
+warned that widening it risks firing its own reversal trigger vacuously,
+the way `Anomaly history`'s first wording did at Epic 5's close.
+Evidence-to-chart linking and the comparison chart's finding-selection
+interaction are built as plain frontend state, never as new
+`WorkspaceCommandType` members — invariant 3 (the product works with the
+AI switched off) argues against routing a human's own click through the
+command pipeline invariant 2 governs for an _agent's_ UI changes, and
+nothing in this epic's scope has a deterministic producer for one the way
+Story 7.4's `highlightNodes` did. The comparison chart does get a named,
+typed handle in the same shape `MarketTopologyHandle` already uses, so
+Epic 10's eventual command executor has something stable to call rather
+than reaching into component internals. `Connected securities` is not this
+epic's committed scope; its placeholder's condition (_the first story that
+reads one security's own strongest relationships, rather than the whole
+night's retained set_) has not fired, confirmed by reading
+`related-securities.ts`, and it may be filled opportunistically if Story
+8.5 or 8.6's own per-pair correlation read happens to satisfy it, but no
+story here is written against it as a requirement.
 
 ## Handed here by Story 3.9's close — 2026-09-24: a comparison chart shares a frame that now grows
 
