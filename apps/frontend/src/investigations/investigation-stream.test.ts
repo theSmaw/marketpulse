@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { REQUEST_ID_HEADER } from "@marketpulse/shared";
+
 import { stubFetch } from "../fixtures/stub-fetch.js";
 import {
   startInvestigation,
@@ -216,7 +218,18 @@ describe("streamInvestigationEvents", () => {
     });
   });
 
-  it("yields unreadable rather than throwing when the response is not ok", async () => {
+  // **These four replace one `unreadable` assertion** (Task 8.1.1). It read
+  // `{kind: "unreadable", reason: "stream answered 503"}`, which carried the
+  // status inside a log-grade string and threw the correlation id away — and
+  // a surface cannot tell a 404 (an id this store does not hold, which will
+  // never answer differently) from a 503 (briefly unavailable) by matching
+  // prose. Both facts are fields now.
+  //
+  // The status and the id are **read off a controllable `Response`** rather
+  // than furnished: the header these assert on is the one
+  // `server.ts`'s `onRequest` hook puts on every managed reply, which is why
+  // a 404 from this route carries it with no backend change.
+  it("yields unopened carrying the real status when the response is not ok", async () => {
     stubFetch(() => Promise.resolve(new Response("", { status: 503 })));
 
     const decoded = [];
@@ -229,7 +242,95 @@ describe("streamInvestigationEvents", () => {
     }
 
     expect(decoded).toStrictEqual([
-      { kind: "unreadable", reason: "stream answered 503" },
+      { kind: "unopened", status: 503, requestId: null },
+    ]);
+  });
+
+  it("yields unopened carrying the request id the response actually sent", async () => {
+    stubFetch(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            code: "NOT_FOUND",
+            message: "No investigation with this id.",
+            requestId: "req-404",
+          }),
+          {
+            status: 404,
+            headers: {
+              "content-type": "application/json",
+              [REQUEST_ID_HEADER]: "req-404",
+            },
+          },
+        ),
+      ),
+    );
+
+    const decoded = [];
+    for await (const event of streamInvestigationEvents(
+      "inv-404",
+      0,
+      new AbortController().signal,
+    )) {
+      decoded.push(event);
+    }
+
+    expect(decoded).toStrictEqual([
+      { kind: "unopened", status: 404, requestId: "req-404" },
+    ]);
+  });
+
+  it("reads the request id off the header rather than out of the body", async () => {
+    // The two disagree on purpose. `apiError`'s own `requestId` is in the
+    // body and this transport never parses one — a 404's body is JSON, but a
+    // 500 from a proxy is an HTML page, so the header is the only source that
+    // exists in every state. Asserted so a later "simplification" that reads
+    // the body cannot pass.
+    stubFetch(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ requestId: "from-the-body" }), {
+          status: 404,
+          headers: {
+            "content-type": "application/json",
+            [REQUEST_ID_HEADER]: "from-the-header",
+          },
+        }),
+      ),
+    );
+
+    const decoded = [];
+    for await (const event of streamInvestigationEvents(
+      "inv-404",
+      0,
+      new AbortController().signal,
+    )) {
+      decoded.push(event);
+    }
+
+    expect(decoded).toStrictEqual([
+      { kind: "unopened", status: 404, requestId: "from-the-header" },
+    ]);
+  });
+
+  it("yields unopened for an ok response carrying no body at all", async () => {
+    // `response.ok && response.body === null` reaches the same branch, and the
+    // status it reports is the real 200 rather than a number invented to mean
+    // *something was wrong*. `attachmentCauseOf` maps it to `service` — a
+    // retry, which is the right offer for a service that answered and sent
+    // nothing.
+    stubFetch(() => Promise.resolve(new Response(null, { status: 200 })));
+
+    const decoded = [];
+    for await (const event of streamInvestigationEvents(
+      "inv-1",
+      0,
+      new AbortController().signal,
+    )) {
+      decoded.push(event);
+    }
+
+    expect(decoded).toStrictEqual([
+      { kind: "unopened", status: 200, requestId: null },
     ]);
   });
 

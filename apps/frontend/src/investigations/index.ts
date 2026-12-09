@@ -21,6 +21,28 @@ export type {
   UseInvestigationResult,
 } from "./use-investigation.js";
 
+// **Whether this service holds the id in the address** (Task 8.1.1) — the
+// workspace route's own two states, and deliberately not a replay. The hook is
+// here rather than in the route for the reason stated at the top of this file:
+// the stream stays private, and every subscription comes with the state that
+// interprets it. The pure half travels with it so the route can render a
+// sentence rather than choose one. **Task 8.1.2's replay hook is expected to
+// absorb this** — see `use-investigation-attachment.ts`' own header.
+export { useInvestigationAttachment } from "./use-investigation-attachment.js";
+export type {
+  InvestigationAttachment,
+  UseInvestigationAttachmentResult,
+} from "./use-investigation-attachment.js";
+export {
+  attachmentCauseOf,
+  investigationAttachmentFailure,
+  investigationAttachmentSentence,
+} from "./investigation-attachment.js";
+export type {
+  InvestigationAttachmentCause,
+  InvestigationAttachmentFailure,
+} from "./investigation-attachment.js";
+
 // **The highlight's own lifetime, Task 7.4.3.** The holder lives in `App.tsx`
 // — outside every route, because it is the one element that outlives the
 // navigation from the page that produces a command to the page that draws it
