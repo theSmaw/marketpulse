@@ -1,6 +1,12 @@
 # Task 8.1.1 — The Route, the Stated Absences, and the Unopened-Stream Arm
 
-**Status:** Not started
+**Status:** Complete — 2026-12-09: the route, the two stated absences, and a
+widened wire arm that genuinely distinguishes a dead id from a dropped
+stream now exist, with the request id already reaching the browser — the
+backend needed no change at all; the header was already set and exposed.
+Independent review found two real defects before merge (a retry press
+dropping focus to `<body>`, a documented no-op that was not one), both
+fixed with red-then-green tests.
 **Story:** [8.1 The Workspace Route & the Replay](STORY.md)
 **Depends on:** nothing
 
@@ -85,3 +91,148 @@ continue` already ignores any arm it doesn't recognise — confirm this
 
 <!-- Amendments from later tasks are appended here as:
 ## Amended by Task 8.1.K — YYYY-MM-DD: <what changed> -->
+
+---
+
+## What was done — 2026-12-09
+
+**The backend needed no change at all — the gap was entirely a frontend
+omission.** `apps/backend/src/server.ts`'s `onRequest` hook already sets
+`x-request-id` on every managed reply, including a 404, before any route
+code runs, and `cors.ts` already exposes it. Verified directly against the
+running backend: `GET /investigations/made-up-id/events?from=0` → `404`,
+`x-request-id` present, `access-control-expose-headers: x-request-id`. The
+one thing missing was a reader on the frontend's side of that header.
+
+**What shipped:**
+
+- `paths.ts` gained `ROUTE_PATTERNS.investigation = "/investigations/:id"`
+  and `investigationPath(id)`, mirroring `securityPath`'s shape exactly —
+  a pattern, never admitted into `PATHS`, so `App.test.tsx`'s exhaustive
+  distinct-`<h1>` walk stays correctly blind to it.
+- `DecodedInvestigationEvent` gained a fourth arm, `unopened` (`status`,
+  `requestId`), built in `investigation-stream.ts` from the real response
+  — the existing `unreadable` arm (20 producers, untouched) still covers
+  everything it always did.
+- A new pure module, `investigation-attachment.ts`
+  (`attachmentCauseOf`, two non-overlapping sentences,
+  `investigationAttachmentFailure()`), mirroring `current-investigations.ts`'s
+  own `CurrentInvestigationsFailure` shape rather than inventing a second
+  one.
+- A new hook, `use-investigation-attachment.ts`, explicitly marked in its
+  own header as scaffolding Task 8.1.2 will absorb — it exists only to let
+  this task's shell discover whether an id is held, not to be the final
+  replay mechanism.
+- `InvestigationWorkspace.tsx` (the bare route) now draws a real sentence
+  and a working link to the security page, with no `Placeholder` eyebrow
+  anywhere in its DOM.
+- A new `InvestigationRun.tsx` + module CSS for the parameterised route,
+  drawing exactly the two states this task owns — a 160ms-covered
+  _attaching_ state and a _failure_ state that reads two genuinely
+  different sentences for a 404 ("not held," no retry) against anything
+  else ("service failure," retryable) — wired into `App.tsx`.
+
+**Three real defects found and fixed before independent review, by the
+implementer's own instruments:**
+
+1. The first draft of the 404 sentence read "Investigations **live** in
+   memory" — colliding with this product's one reserved feed word,
+   sitting a few centimetres below in the status bar. Corrected to "are
+   kept in memory," with a test asserting the sentence says nothing about
+   the feed.
+2. The React Compiler's `set-state-in-effect` rule fired on the hook's
+   first draft, which reset state inside an effect on every id change.
+   Repaired by keying both pieces of state on `` `${attempt}\0${investigationId}` ``
+   and deriving rather than resetting — closing a narrower race the reset
+   shape had: for one render after an id changed, the previous id's
+   answer was still being returned.
+3. `pnpm probe` — not any test — found the not-held panel's header
+   reading "Findings" over a sentence denying any evidence exists at all.
+   The panel now draws no header in that one state.
+
+**Two further real defects found by independent review, confirmed against
+the running code rather than assumed, and fixed before merge:**
+
+1. **Pressing `Try again` dropped keyboard focus to `<body>`.** The
+   original shape unmounted the failed state back into _attaching_ on
+   every retry, taking the just-pressed button with it, and briefly
+   re-showed the "Findings"-over-empty flash the probe had already caught
+   once, now reachable by a press rather than only by URL. Fixed by
+   following `CurrentInvestigations.tsx`'s own established precedent
+   exactly: the failed state now carries a `retrying` flag and the SAME
+   button stays mounted throughout a retry, cycling its own label
+   (`Trying again…`) and its accessible name, never disabled (a disabled
+   control loses focus in every browser — this product's own documented
+   rule). Proven red first: a scratch assertion on the unfixed tree read
+   `document.activeElement` as `BODY` immediately after the press; the
+   shipped test asserts it is the same button, both immediately and after
+   200ms.
+2. **`retry()`'s own docblock claimed a guard that did not exist.** The
+   comment said a non-retryable failure makes `retry` a no-op; the
+   function unconditionally advanced `attempt` regardless. Unreachable
+   today (nothing renders a retry control for the 404 case), but exactly
+   the shape `CLAUDE.md` names explicitly: a claim about a mechanism that
+   reads identically whether the mechanism is there or not. Fixed with a
+   real `retryable` check; proven red first (`attempt` advancing, a
+   second fetch firing) before the guard was added.
+
+**A sixth real defect, found by CI rather than by any local gate: a
+genuine test-suite regression, not a flake.** `e2e/specs/market-clock.spec.ts`'s
+own "the clock is on every route" test clicks the masthead's four
+destinations by their accessible names, unscoped — and the bare
+`/investigations` route's new "Go to Security Explorer" link is a
+substring match for "Security Explorer" under Playwright's default
+name matching, so the moment that route carried a second matching link
+the lookup became ambiguous and the test failed outright (confirmed on
+PR #745's own CI run, not locally — this machine has no Docker and
+cannot run `pnpm e2e`). The test's own subject has always been the
+masthead's navigation rather than "any link with this name," so the fix
+scopes its lookup to the banner landmark, matching the clock locator's
+own existing scope — a correction this test was owed regardless of
+which route first grew a second matching link, rather than a weakening
+of the new link's own wording to dodge the collision.
+
+**Left open, named, for the task it belongs to:** `investigation-stream.ts`'s
+early `return` on a mid-stream break never calls `cancel()` on the
+response body, so a mounted workspace page that leaves this hook's loop
+holds an open, undrained SSE connection until unmount. Benign at one page;
+named for Task 8.1.2, which absorbs `use-investigation-attachment.ts`
+entirely and is the right place to close it.
+
+### Gates
+
+- `pnpm --filter @marketpulse/frontend test` — 121 files, 2,318 tests,
+  all passed, no `Unhandled Errors` block.
+- `pnpm typecheck`, `pnpm lint` (`--max-warnings 0`), `pnpm format:check`
+  — all clean.
+- `pnpm --filter @marketpulse/frontend test use-investigation` — 2 files,
+  45 tests, unchanged, confirming the wire widening is genuinely invisible
+  to today's one consumer (Done-when 5).
+- Full `pnpm verify`, load read before the run (17.30 1-minute average) —
+  **exit 0**, `106 invariants hold` (unchanged — this task added none).
+- `pnpm e2e` was **not run** — this machine's local PostgreSQL container
+  was not running, and starting it was out of scope for an unasked
+  service start. The one existing spec that reaches `/investigations`
+  (`backend-failure-states.spec.ts`) asserts the bare route's `<h1>`
+  string, which this task deliberately preserved; Task 8.1.4 owns the
+  real browser pass for everything this task shipped.
+- One contention episode during the implementer's own run (two unrelated
+  test files timed out at load 87.63); re-run alone on a settled machine,
+  both passed cleanly (104 tests, 6.66s) — confirmed as contention per
+  this repository's own protocol before the green `pnpm verify` above was
+  taken.
+
+## For a stakeholder — a status report, 2026-12-09
+
+This task gave Epic 8's new investigation workspace its first two real
+states: a security page's checklist can now be reached from a direct,
+bookmarkable address once it's parameterised (the next task), and that
+address already answers honestly when the id doesn't exist — naming the
+possibility that the backend simply doesn't hold it anymore, with a
+reference number, and no "try again" button that could never succeed.
+The backend needed no change: the information was already there, nobody
+on the frontend had been reading it. An independent review caught a real
+accessibility defect (a retry press losing a keyboard reader's place)
+before it ever shipped, following the same build-review-fix discipline
+this project uses throughout. The deeper work — actually replaying a real
+investigation's six findings on this page — is the next task.

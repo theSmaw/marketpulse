@@ -272,11 +272,52 @@ export type WireWorkspaceCommandOutcome =
   | { readonly kind: "refused"; readonly because: string };
 
 /** What a decode produced — `market-stream-protocol.ts`'s own three-member
- * shape, carried over rather than re-invented. */
+ * shape, carried over rather than re-invented.
+ *
+ * **A fourth member since Task 8.1.1, and it is the one that is not a decode.**
+ * `unopened` is the stream never having been opened at all, which is a fact
+ * about the *response* rather than about a frame — see its own member below.
+ * It is on this union rather than beside it because
+ * {@link streamInvestigationEvents} is an `AsyncGenerator` of this type and
+ * that is the one channel a caller reads: a second return shape would make
+ * every consumer branch before it could iterate, and today's one consumer
+ * (`use-investigation.ts`) would have had to learn about a state it does not
+ * care about. */
 export type DecodedInvestigationEvent =
   | { readonly kind: "event"; readonly event: WireInvestigationEvent }
   | { readonly kind: "unreadable"; readonly reason: string }
-  | { readonly kind: "unsupported"; readonly type: string };
+  | { readonly kind: "unsupported"; readonly type: string }
+  /**
+   * **The stream was never opened** (Task 8.1.1) — the response was not ok, or
+   * carried no body at all.
+   *
+   * It replaces a `{kind: "unreadable", reason: "stream answered 404"}` that
+   * had carried the only two facts a reader needs **inside a log-grade
+   * string**. The two are a different kind of thing and the difference is
+   * load-bearing for Story 8.1: a **404** is this backend's answer for an id
+   * its 200-entry, process-lifetime store does not hold, which will never
+   * become a 200 — so the surface says so plainly and offers no retry. A 503
+   * is the service being briefly unavailable, which will, and must never read
+   * as *this run was evicted*. Telling those apart by parsing `reason` would
+   * be a surface deciding a product question from a diagnostic.
+   *
+   * `requestId` is the response's own `x-request-id`, which is the correlation
+   * id a reader can quote. It reaches a browser on this route's 404 with no
+   * backend change: `server.ts`'s `onRequest` hook puts it on every **managed**
+   * reply before any route code runs, and `cors.ts` already exposes it. The
+   * route's 200 path writes the same header by hand, because `reply.hijack()`
+   * bypasses that hook — verified rather than assumed, and the asymmetry is
+   * why this comment names which half is which.
+   *
+   * `null` rather than absent where no header arrived, which is
+   * `api-client.ts`'s own `readRequestId` contract: a missing id is a worse
+   * diagnosis rather than a missing value.
+   */
+  | {
+      readonly kind: "unopened";
+      readonly status: number;
+      readonly requestId: string | null;
+    };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

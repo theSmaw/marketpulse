@@ -85,6 +85,21 @@ export const ROUTE_PATTERNS = {
    * shape that file predicted.
    */
   security: "/securities/:symbol",
+  /**
+   * §8.2 for one investigation (Task 8.1.1). Nested under
+   * {@link PATHS.investigations}, which is the same shape `security` above
+   * already took one entry up — and for the same reason, arriving two epics
+   * later: there is now something behind it.
+   *
+   * **The parent is a destination and this is not, which is why only one of
+   * them is in `PATHS`.** `/investigations` is a page a reader can reach from
+   * the masthead and does; it draws a stated absence naming where an
+   * investigation starts (Story 8.1's AC 6). This matches an address and is not
+   * one, so `App.test.tsx`'s *every declared path has a distinct `<h1>`* walk
+   * never sees it — see this export's own docblock for why that separation is
+   * worth two tables.
+   */
+  investigation: "/investigations/:id",
 } as const;
 
 /**
@@ -127,4 +142,34 @@ export function securityPath(symbol: string, sessions?: number): string {
   const query = new URLSearchParams({ [SESSIONS_PARAM]: String(sessions) });
 
   return `${path}?${query.toString()}`;
+}
+
+/**
+ * The address of one investigation's workspace (Task 8.1.1).
+ *
+ * {@link securityPath}'s shape, with both of its refusals kept and its one
+ * extra half dropped:
+ *
+ * **`encodeURIComponent`, for the same reason** — a segment is encoded once,
+ * here, so no call site has to remember, and so a value that would otherwise
+ * open a second path segment cannot. The ids this product mints today are
+ * `crypto.randomUUID()`'s, which need no encoding at all; that is a fact about
+ * today's generator rather than about the type, and `InvestigationId` is a
+ * forgeable string-literal brand (`CLAUDE.md`'s own note on the one variant
+ * that is deliberately not the real-`Symbol` convention), so nothing upstream
+ * of here constrains what reaches it.
+ *
+ * **And it does not validate**, for the same reason again: the id's
+ * well-formedness is the backend's, which answers a 404 for an id it does not
+ * hold and cannot tell that apart from one that never existed — the state
+ * Story 8.1's AC 4 draws a sentence for. Re-checking here would be a second
+ * definition of well-formedness in the copy that drifts.
+ *
+ * **No query-string half**, unlike `securityPath`: nothing on this route is
+ * addressable below the id. The stream is always replayed from the beginning
+ * (`?from=0` is the transport's, not the address's), so there is no
+ * *default-means-absent* decision to make here.
+ */
+export function investigationPath(id: string): string {
+  return `${PATHS.investigations}/${encodeURIComponent(id)}`;
 }

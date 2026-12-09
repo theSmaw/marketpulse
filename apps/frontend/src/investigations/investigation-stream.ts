@@ -15,11 +15,32 @@
 // caller. `CLAUDE.md`'s repo map owes this line a dated correction at this
 // story's own close.
 
+import { REQUEST_ID_HEADER } from "@marketpulse/shared";
+
 import { apiBaseUrl } from "../api-base-url.js";
 import {
   readInvestigationEvent,
   type DecodedInvestigationEvent,
 } from "./investigation-event.js";
+
+/**
+ * **The correlation id off a response, and the same two words
+ * `api-client.ts` reads it with** (Task 8.1.1).
+ *
+ * That file's own `readRequestId` is **private** and stays private: this
+ * module is already *a second, deliberate `fetch` call site* (see this file's
+ * header), and exporting a one-line header read from the JSON client so an SSE
+ * transport could borrow it would widen that client's API for a caller it
+ * explicitly is not serving. `REQUEST_ID_HEADER` is the thing with one home,
+ * and it is imported rather than spelled — which is the half that can actually
+ * drift.
+ *
+ * `null`, never `undefined`, for the contract that file states: a missing id is
+ * a worse diagnosis rather than a missing value.
+ */
+function readRequestId(response: Response): string | null {
+  return response.headers.get(REQUEST_ID_HEADER);
+}
 
 /** The investigation this story's one tool starts, as the POST response's own
  * body — just enough to seed the checklist's first paint before the stream's
@@ -138,9 +159,16 @@ export async function* streamInvestigationEvents(
   const url = `${apiBaseUrl}/investigations/${investigationId}/events?from=${String(fromSeq)}`;
   const response = await fetch(url, { signal });
   if (!response.ok || response.body === null) {
+    // **The two facts a reader needs, as fields rather than inside a
+    // sentence** (Task 8.1.1). This yielded
+    // `{kind: "unreadable", reason: "stream answered 404"}` until now, which
+    // put the status in a log-grade string and threw the correlation id away
+    // entirely — see `DecodedInvestigationEvent`'s own `unopened` member for
+    // why a 404 and a 503 must not be told apart by parsing prose.
     yield {
-      kind: "unreadable",
-      reason: `stream answered ${String(response.status)}`,
+      kind: "unopened",
+      status: response.status,
+      requestId: readRequestId(response),
     };
     return;
   }

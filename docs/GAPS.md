@@ -8100,6 +8100,22 @@ tolerant of the last frame of a decay.
 with the load average read **before** the run. Count failures per execution
 and state the worker count — the rate is a property of both.
 
+**Met again 2026-12-09, on a PR that does not touch this spec or anything it
+exercises.** Epic 8's Task 8.1.1 (PR #745) — a new `/investigations` route and
+a widened SSE decoder arm, confirmed by `gh pr diff --name-only` to touch
+`apps/frontend/src/App.tsx`, `apps/frontend/src/investigations/`,
+`apps/frontend/src/routes/paths.ts`/`InvestigationWorkspace.tsx`/`InvestigationRun.tsx`
+and one `e2e/specs/market-clock.spec.ts` fix for an unrelated, genuine
+regression that PR's own first CI attempt found — hit this spec's same
+failing assertion (`a live burst produces one decaying graph-level mark, and
+the loop is proved running rather than assumed`) on its second CI attempt, job
+duration 14m52s (10:45:47–11:00:39 UTC), inside the contended band this entry
+already measures. Re-triggered by pushing this very amendment, per the
+established mechanism (`gh run rerun --failed` refused by this session's
+permission settings). No repair attempted here for the same reason Task
+7.4.4 declined one — fixing a flaky assertion in an unrelated spec on the way
+past is the unreviewed change this repository's rules are against.
+
 **Owner: the next story that touches this spec or the live-mark loop**, and
 until then every full `pnpm e2e` run has roughly a one-in-five chance of a red
 `e2e` check that is nobody's defect. That is work owed under this project's

@@ -128,19 +128,31 @@ test("the clock is on every route and does not restart when one changes", async 
 }) => {
   await page.goto("/");
 
-  const clock = page.getByRole("banner").getByText(CLOCK_SHAPE);
+  const banner = page.getByRole("banner");
+  const clock = banner.getByText(CLOCK_SHAPE);
 
   // `AppHeader` is rendered once, outside `<Routes>`, so navigating must not
   // remount it. If it did, the clock would flash back to its mount value —
   // which is the same property `backend-recovery.spec.ts` asserts about the
   // health poll, arriving on a second consumer of the same arrangement.
+  //
+  // **Scoped to the banner since Task 8.1.1**, which is a correction rather
+  // than a tightening for its own sake: `/investigations`' own bare-route
+  // body now carries a second link, "Go to Security Explorer", whose
+  // accessible name is a substring match for the masthead's own "Security
+  // Explorer" under Playwright's default (non-exact) name matching — a real
+  // ambiguity this test's own unscoped lookup could not see until a second
+  // matching link existed anywhere on the page. This test's subject has
+  // always been the masthead's own navigation, never "any link with this
+  // name," so scoping to `banner` is the fix that was owed regardless of
+  // which route first grew a second matching link.
   for (const name of [
     "Investigation Workspace",
     "Security Explorer",
     "Market Replay",
     "Market Overview",
   ]) {
-    await page.getByRole("link", { name }).click();
+    await banner.getByRole("link", { name }).click();
     await expect(clock).toBeVisible();
     await expect(clock).toHaveText(CLOCK_SHAPE);
   }

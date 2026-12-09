@@ -1,0 +1,117 @@
+/*
+ * **The workspace route's own two states** (Task 8.1.1) — the cover while an
+ * attach is outstanding, and the sentence when there is no run to draw.
+ *
+ * It is deliberately **not** the workspace layout. Story 8.1's design work owns
+ * that — a two-column reading shape at `≥1440px` with findings as the primary
+ * column — and inventing it in the task that only has to tell a held id from an
+ * unheld one would be scaffolding ahead of the iteration that needs it, and the
+ * layout it invented would be wrong.
+ *
+ * Every declaration reads a token; there is not a literal colour, length or
+ * font in this file.
+ */
+
+/*
+ * --- The cover while an attach is outstanding ---
+ *
+ * `ChartPending`'s statement, at a different surface: one block, breathing,
+ * saying *this is not the answer* and nothing else. Deliberately **not** a
+ * skeleton of the content — a drawn shape that is not data is the thing this
+ * product's first invariant forbids, and a fake row of claims is worse here
+ * than a fake line on a chart, because a claim is prose a reader will read.
+ *
+ * It is `aria-hidden` at the call site: what a listener is handed is the
+ * heading and the panel's own name, which already say what page this is.
+ *
+ * Reduced motion is answered at the token layer and nowhere here —
+ * `--motion-duration-pulse` is `0ms` under `prefers-reduced-motion: reduce`,
+ * and an animation of zero duration does not run. What is left is the same
+ * block, the same size, holding still, which is the same statement made without
+ * movement rather than a degraded version of it.
+ */
+.pending {
+  height: calc(var(--space-40) * 3);
+  background: var(--surface-sunken);
+  animation: breathe var(--motion-duration-pulse) ease-in-out infinite;
+}
+
+/*
+ * The surface moves, not the opacity — `ChartPending.module.css`' own measured
+ * correction, which generalises: this block sits on the panel's ground, so
+ * fading it would fade the ground in and out underneath and what breathes would
+ * be the panel rather than the cover.
+ *
+ * The two ends are `--surface-sunken` and `--surface-page`, which is a
+ * difference a reader perceives as texture rather than as a value changing. A
+ * pulse with real contrast in it competes with the page around it, and this is
+ * chrome.
+ */
+@keyframes breathe {
+  0%,
+  100% {
+    background: var(--surface-sunken);
+  }
+
+  50% {
+    background: var(--surface-page);
+  }
+}
+
+/*
+ * --- The failure: a sentence, a control, a reference ---
+ *
+ * `CurrentInvestigations.module.css`' own five rules, which are
+ * `MarketTopology.module.css`' before them — the shape Story 8.1's design work
+ * names for this route by reference. **`composes:` is deliberately NOT used**:
+ * those rules live in another component's module, and `composes` concatenates
+ * class names rather than cascading, so which declaration wins is decided by
+ * stylesheet order — the trap `a-compose-never-carries-an-override` exists for.
+ * The declarations are spelled.
+ *
+ * It is NOT absolutely positioned over a reservation, which is the one place
+ * this departs from both of those: a region of seven on a dashboard must hold
+ * its height so the lower page does not step, and this is the whole content of
+ * its own page with nothing below it to move.
+ *
+ * The measure is capped, unlike the investigations region's: that region is
+ * 308 px of content at 390 and the narrow end binds, where this one runs the
+ * full width of the page at 1440 and a sentence of this length set across it
+ * would be unreadable.
+ */
+.state {
+  display: grid;
+  gap: var(--space-12);
+  justify-items: start;
+  max-width: 46rem;
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-dense);
+  line-height: var(--line-height-dense);
+}
+
+.sentence {
+  margin: 0;
+}
+
+.action {
+  margin: 0;
+}
+
+.reference {
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-micro);
+}
+
+/*
+ * The id itself, in `--font-data`. A value somebody is being asked to read back
+ * to somebody else is the one string on this surface a proportional face
+ * genuinely damages — that token's own comment carries the argument.
+ */
+.command {
+  color: var(--ink-primary);
+  font-family: var(--font-data);
+  font-size: 0.92em;
+}

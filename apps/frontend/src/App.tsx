@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes } from "react-router";
 import { AppFooter } from "./components/AppFooter/AppFooter.js";
 import { AppHeader } from "./components/AppHeader/AppHeader.js";
 import { ErrorBoundary } from "./components/ErrorBoundary/ErrorBoundary.js";
+import { InvestigationRun } from "./routes/InvestigationRun.js";
 import { InvestigationWorkspace } from "./routes/InvestigationWorkspace.js";
 import { MarketOverview } from "./routes/MarketOverview.js";
 import { MarketReplay } from "./routes/MarketReplay.js";
@@ -408,6 +409,24 @@ export function App() {
               <Route
                 path={PATHS.investigations}
                 element={<InvestigationWorkspace />}
+              />
+              {/* One investigation, read in depth (Task 8.1.1). A sibling
+                  rather than a nested `<Route>` with an `<Outlet>`, which is
+                  the same judgement `ROUTE_PATTERNS.security` below records
+                  and for the opposite reason: there, the two addresses render
+                  the *same* component with a different parameter; here they
+                  render two different components with no shared chrome
+                  between them — `/investigations` is a stated absence naming
+                  where a run starts, and this is the run. A layout route
+                  would be an indirection around nothing in both cases.
+
+                  It takes no props at all. Every other route here is threaded
+                  a feed, a clock or the workspace-command holder; this one
+                  reads an investigation's own event log, which is a fact
+                  about this service's store rather than about the market. */}
+              <Route
+                path={ROUTE_PATTERNS.investigation}
+                element={<InvestigationRun />}
               />
               {/* `marketFeed` is threaded in rather than fetched again: the
                   rule above is that a hook which makes a network request is
