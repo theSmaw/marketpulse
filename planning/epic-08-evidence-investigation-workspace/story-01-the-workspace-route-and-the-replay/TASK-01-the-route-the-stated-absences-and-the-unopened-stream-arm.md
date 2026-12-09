@@ -176,6 +176,22 @@ the running code rather than assumed, and fixed before merge:**
    real `retryable` check; proven red first (`attempt` advancing, a
    second fetch firing) before the guard was added.
 
+**A sixth real defect, found by CI rather than by any local gate: a
+genuine test-suite regression, not a flake.** `e2e/specs/market-clock.spec.ts`'s
+own "the clock is on every route" test clicks the masthead's four
+destinations by their accessible names, unscoped — and the bare
+`/investigations` route's new "Go to Security Explorer" link is a
+substring match for "Security Explorer" under Playwright's default
+name matching, so the moment that route carried a second matching link
+the lookup became ambiguous and the test failed outright (confirmed on
+PR #745's own CI run, not locally — this machine has no Docker and
+cannot run `pnpm e2e`). The test's own subject has always been the
+masthead's navigation rather than "any link with this name," so the fix
+scopes its lookup to the banner landmark, matching the clock locator's
+own existing scope — a correction this test was owed regardless of
+which route first grew a second matching link, rather than a weakening
+of the new link's own wording to dodge the collision.
+
 **Left open, named, for the task it belongs to:** `investigation-stream.ts`'s
 early `return` on a mid-stream break never calls `cancel()` on the
 response body, so a mounted workspace page that leaves this hook's loop
