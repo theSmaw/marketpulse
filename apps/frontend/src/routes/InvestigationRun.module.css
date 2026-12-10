@@ -1,6 +1,8 @@
 /*
- * **The workspace route's own two states** (Task 8.1.1) — the cover while an
- * attach is outstanding, and the sentence when there is no run to draw.
+ * **The workspace route's own states** (Task 8.1.1, extended by Task 8.1.2) —
+ * the subject's own ticker, the cover while an attach is outstanding, and the
+ * sentence when there is no run to draw. The claims themselves are
+ * `InvestigationChecklist.module.css`', reused rather than restyled.
  *
  * It is deliberately **not** the workspace layout. Story 8.1's design work owns
  * that — a two-column reading shape at `≥1440px` with findings as the primary
@@ -11,6 +13,39 @@
  * Every declaration reads a token; there is not a literal colour, length or
  * font in this file.
  */
+
+/*
+ * --- The subject's own ticker, in the panel's `meta` slot ---
+ *
+ * The one anchor this page draws (Task 8.1.2): the security this run is about,
+ * opening its own page. It sits in `Panel`'s header end, so the geometry is that
+ * slot's and nothing here lays anything out.
+ *
+ * **`--font-data`, like every other ticker in this product.** A symbol is an
+ * identifier a reader carries out of the screen and reads back — the one string
+ * on this surface a proportional face genuinely damages, which is the same
+ * argument `.command` below makes for a correlation id.
+ *
+ * **No underline and no colour of its own.** It is `--ink-primary` on the
+ * panel's own ground, which is how `RankedList`'s own ticker links read: the
+ * identifier is already the most emphatic thing in its slot, and a second
+ * channel of emphasis here would compete with the panel's title beside it.
+ * Hover and focus are the two states that say it is an anchor —
+ * `:focus-visible` is answered at the token layer, globally, and is deliberately
+ * not declared here.
+ */
+.subject {
+  color: var(--ink-primary);
+  font-family: var(--font-data);
+  font-size: var(--font-size-dense);
+  letter-spacing: var(--letter-spacing-micro);
+  line-height: var(--line-height-dense);
+  text-decoration: none;
+}
+
+.subject:hover {
+  text-decoration: underline;
+}
 
 /*
  * --- The cover while an attach is outstanding ---

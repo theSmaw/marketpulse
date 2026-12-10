@@ -5,9 +5,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { REQUEST_ID_HEADER } from "@marketpulse/shared";
 
 import { stubFetch } from "../fixtures/stub-fetch.js";
-import { investigationAttachmentSentence } from "../investigations/index.js";
+import {
+  CONNECTION_LOST_SENTENCE,
+  INVESTIGATION_STEP_COUNT,
+  investigationAttachmentSentence,
+} from "../investigations/index.js";
 import { InvestigationRun } from "./InvestigationRun.js";
-import { investigationPath, ROUTE_PATTERNS } from "./paths.js";
+import { investigationPath, ROUTE_PATTERNS, securityPath } from "./paths.js";
 
 // `/investigations/:id` — the two states Task 8.1.1 builds, plus the third
 // (*the stream opened*) that proves the 404's sentence is not reachable from a
@@ -248,14 +252,76 @@ describe("InvestigationRun", () => {
 
     renderAt(HELD_ID);
 
-    // The deferred field names what fills it; `RegionPlaceholder` supplies the
-    // words `Filled by` itself, which is the clause a re-implementer cannot
-    // avoid writing.
-    expect(await screen.findByText(/Filled by/u)).toBeDefined();
+    // **Task 8.1.2 replaced the deferred field with the real surface**, whose
+    // own stated condition — *the first surface that reads this run's own event
+    // log rather than only whether this service holds it* — this route now is.
+    // The subject anchor is what proves a frame was read rather than only a
+    // status: its ticker came off `INVESTIGATION_STARTED`.
+    expect(await screen.findByRole("link", { name: "NVDA" })).toBeDefined();
     expect(
       screen.queryByText(investigationAttachmentSentence("not-held")),
     ).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  // --- The six claims, and the subject they are about (Task 8.1.2) ---
+
+  it("links the subject's ticker to its own security page", async () => {
+    // Story 8.1's AC 7 and the *names the subject* half of AC 9. Resolved at
+    // render from the decoded event — there is no `navigate()` on this route,
+    // which `one-home-for-imperative-navigation` holds product-wide.
+    stubFetch(() => Promise.resolve(sseResponse()));
+
+    renderAt(HELD_ID);
+
+    const link = await screen.findByRole("link", { name: "NVDA" });
+    expect(link.getAttribute("href")).toBe(securityPath("NVDA"));
+  });
+
+  it("draws the checklist's own rows once the stream has named a run", async () => {
+    stubFetch(() => Promise.resolve(sseResponse()));
+
+    renderAt(HELD_ID);
+
+    await screen.findByRole("link", { name: "NVDA" });
+    // `InvestigationChecklist`'s own `<ul>`/`<li>`, reused rather than
+    // reimplemented, which is what makes AC 3's *the identical six claims* a
+    // property of one rendering. This fixture's stream carries only
+    // `INVESTIGATION_STARTED` and then closes, so what is drawn is the seeded
+    // rows with the **last one replaced** by the dropped-stream row the hook's
+    // own `withConnectionLost` produces — that substitution is the checklist's
+    // existing shipped behaviour (its `index === steps.length - 1` clause), not
+    // an extra row, so the count is unchanged by it.
+    expect(screen.getByRole("list")).toBeDefined();
+    expect(screen.getAllByRole("listitem")).toHaveLength(
+      INVESTIGATION_STEP_COUNT,
+    );
+    expect(screen.getByText(CONNECTION_LOST_SENTENCE)).toBeDefined();
+    // And the panel keeps its own title in this state — only the `failed` state
+    // loses it (Task 8.1.1's own probe finding).
+    expect(screen.getByText("Findings")).toBeDefined();
+  });
+
+  it("draws no subject anchor and no claims while nothing has been read", () => {
+    vi.useFakeTimers();
+    try {
+      stubFetch(() => new Promise<Response>(() => undefined));
+
+      renderAt(HELD_ID);
+
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+
+      // The cover is drawn and nothing else: no ticker, no rows. A page that
+      // painted six blank placeholder rows here would be making a claim about
+      // the shape of a run it has not read — those rows are a press's own
+      // optimistic paint and this page has no press.
+      expect(screen.queryByRole("link")).toBeNull();
+      expect(screen.queryByRole("list")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // --- The heading (Task 8.1.1's own rule; Task 8.1.4 owns AC 9's test) ---
@@ -269,7 +335,7 @@ describe("InvestigationRun", () => {
     expect(before).toHaveLength(1);
     const title = before[0]?.textContent;
 
-    await screen.findByText(/Filled by/u);
+    await screen.findByRole("link", { name: "NVDA" });
 
     const after = screen.getAllByRole("heading", { level: 1 });
     expect(after).toHaveLength(1);

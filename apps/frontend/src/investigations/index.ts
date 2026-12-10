@@ -21,18 +21,21 @@ export type {
   UseInvestigationResult,
 } from "./use-investigation.js";
 
-// **Whether this service holds the id in the address** (Task 8.1.1) — the
-// workspace route's own two states, and deliberately not a replay. The hook is
-// here rather than in the route for the reason stated at the top of this file:
-// the stream stays private, and every subscription comes with the state that
-// interprets it. The pure half travels with it so the route can render a
-// sentence rather than choose one. **Task 8.1.2's replay hook is expected to
-// absorb this** — see `use-investigation-attachment.ts`' own header.
-export { useInvestigationAttachment } from "./use-investigation-attachment.js";
+// **One investigation, addressed by id, replayed from its own event log** (Task
+// 8.1.2) — `/investigations/:id`'s one hook and its only subscription. The hook
+// is here rather than in the route for the reason stated at the top of this
+// file: the stream stays private, and every subscription comes with the state
+// that interprets it. The pure half travels with it so the route can render a
+// sentence rather than choose one.
+//
+// **It absorbed Task 8.1.1's `useInvestigationAttachment`**, which was
+// scaffolding by its own header's admission and is deleted: a page with two
+// hooks each opening the same stream is two subscriptions for one page.
+export { useInvestigationReplay } from "./use-investigation-replay.js";
 export type {
-  InvestigationAttachment,
-  UseInvestigationAttachmentResult,
-} from "./use-investigation-attachment.js";
+  InvestigationReplay,
+  UseInvestigationReplayResult,
+} from "./use-investigation-replay.js";
 export {
   attachmentCauseOf,
   investigationAttachmentFailure,
@@ -62,6 +65,14 @@ export type {
   ChecklistStepStatus,
   ChecklistStepView,
 } from "./investigation-checklist-state.js";
+
+// **How many rows a checklist holds** (exported 2026-12-10 by Task 8.1.2). The
+// arity is part of this module's API rather than its business now that a SECOND
+// surface draws the rows: a test asserting *the whole checklist is drawn* would
+// otherwise spell the number itself, which is the second home
+// `the-checklist-seeds-one-row-per-tool` exists to refuse. The constant's own
+// home is unmoved.
+export { INVESTIGATION_STEP_COUNT } from "./investigation-checklist-state.js";
 
 // **The run-level sentence and the never-ran predicate** (Task 7.5.3) — part
 // of this module's API rather than its business, because the component that

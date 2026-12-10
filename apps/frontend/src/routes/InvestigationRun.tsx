@@ -1,12 +1,14 @@
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 
 import { Button } from "../components/Button/Button.js";
+import { InvestigationChecklist } from "../components/InvestigationChecklist/InvestigationChecklist.js";
 import { PageHeader } from "../components/PageHeader/PageHeader.js";
 import { Panel } from "../components/Panel/Panel.js";
-import { RegionPlaceholder } from "../components/RegionPlaceholder/RegionPlaceholder.js";
-import { useInvestigationAttachment } from "../investigations/index.js";
+import { cx } from "../cx.js";
+import { useInvestigationReplay } from "../investigations/index.js";
 import type { InvestigationAttachmentFailure } from "../investigations/index.js";
 import styles from "./InvestigationRun.module.css";
+import { securityPath } from "./paths.js";
 import routeStyles from "./routes.module.css";
 
 // **One investigation, read in depth** — `ROUTE_PATTERNS.investigation`, Task
@@ -14,17 +16,31 @@ import routeStyles from "./routes.module.css";
 //
 // ## What this draws today, and what it deliberately does not
 //
-// Two states and no more: *attaching* (covered once the wait is worth drawing)
-// and *not held* (the honest sentence for an id this service's 200-entry,
-// process-lifetime store does not have, with no retry). A third — the stream
-// opened, so the id IS held — draws a deferred field naming what fills it,
-// because **the run's own event log is Task 8.1.2's** and reading a frame here
-// would be that task's read model designed by a task that has read none.
+// Three states, all three of them real since Task 8.1.2: *attaching* (covered
+// once the wait is worth drawing), *failed* (the honest sentence for an id this
+// service's 200-entry, process-lifetime store does not have — with no retry —
+// and two retry-offering siblings for a service that is briefly away), and
+// *attached*, which is this page's whole subject: the six claims the security
+// page's own checklist draws, rebuilt from this run's own event log.
 //
-// The same reasoning keeps the layout out: Story 8.1's design work owns the
-// two-column reading shape, and `/securities`' own three deferred regions are
-// the precedent for a real page with a named absence in it rather than a
-// placeholder route apologising for itself.
+// ~~A third — the stream opened, so the id IS held — draws a deferred field
+// naming what fills it~~ — that placeholder's own stated condition was *the
+// first surface that reads this run's own event log rather than only whether
+// this service holds it*, and this file is now that surface.
+//
+// The layout is still deliberately out: Story 8.1's design work owns the
+// two-column reading shape, and the chart region beside the findings is Story
+// 8.5's. What is here is one column of claims on one panel.
+//
+// ## One checklist component, two pages, and the one prop that means nothing here
+//
+// `InvestigationChecklist` is reused rather than reimplemented — its rows, its
+// glyphs, its confidence marks, its run-outcome footer and its one live region
+// are the same ones `/securities/:symbol` draws, which is what makes Story
+// 8.1's AC 3 (*the identical six claims*) a property of the component rather
+// than of two renderings that agree today. See the call site below for the one
+// prop that is a security-page concern and what passing it `false` here does
+// and does not claim.
 //
 // ## There is no second clock and no second connection word here
 //
@@ -45,8 +61,13 @@ export function InvestigationRun() {
   const { id } = useParams<"id">();
   const investigationId = id ?? "";
 
-  const { attachment, pastCoverThreshold, retry } =
-    useInvestigationAttachment(investigationId);
+  // **The page's only subscription to this run's stream** (Task 8.1.2). The
+  // scaffolding hook Task 8.1.1 called here was absorbed into this one and
+  // deleted: two hooks each opening the same stream would be two subscriptions
+  // for one page, which is what `one-home-for-the-investigation-stream` exists
+  // to prevent one level down.
+  const { replay, pastCoverThreshold, announcement, subject, retry } =
+    useInvestigationReplay(investigationId);
 
   return (
     <div className={routeStyles.route}>
@@ -61,11 +82,12 @@ export function InvestigationRun() {
        * who had just arrived — and under a screen reader, re-announcing the
        * one element that answers *what is this page*.
        *
-       * Story 8.1's AC 9 wants the ticker here and **Task 8.1.2 adds it as a
-       * separate rendered anchor**, not as a second spelling of this string;
-       * Task 8.1.4 owns the test that proves this route's `<h1>` is distinct
-       * from every other route's. What this task owes is that the heading
-       * exists and is stable, which it is in all three states below.
+       * Story 8.1's AC 9 wants the ticker here and **Task 8.1.2 added it as a
+       * separate rendered anchor** — `Panel`'s own `meta` slot, below — rather
+       * than as a second spelling of this string; Task 8.1.4 owns the test that
+       * proves this route's `<h1>` is distinct from every other route's. What
+       * this task owes is that the heading exists and is stable, which it is in
+       * all three states below.
        */}
       <PageHeader
         title="Investigation"
@@ -93,8 +115,52 @@ export function InvestigationRun() {
        * `undefined`* are different types, which is why this is two spellings
        * of the element rather than a conditional prop value.
        */}
-      <Panel {...(attachment.state === "failed" ? {} : { title: "Findings" })}>
-        {attachment.state === "failed" ? (
+      <Panel
+        {...(replay.state === "failed" ? {} : { title: "Findings" })}
+        /*
+         * **The subject's ticker, as the one anchor this page draws** (Task
+         * 8.1.2, Story 8.1's AC 7 and the *names the subject* half of AC 9).
+         *
+         * ## Resolved at render from the decoded event, never navigated to
+         *
+         * `securityPath(subject)` off the checklist's own `symbol`, which came
+         * off this run's `INVESTIGATION_STARTED`. There is no `navigate()`
+         * anywhere on this route — `one-home-for-imperative-navigation` covers
+         * every shipped file in three trees — and the reason generalises beyond
+         * the check: a destination derived at render cannot be raced by whatever
+         * arrives next on the stream.
+         *
+         * ## In `meta` rather than beside the `<h1>` or in the body
+         *
+         * `Panel`'s `meta` is *anything that qualifies the panel rather than
+         * being its content*, which is what a subject is to a set of findings —
+         * and it is the same slot `/securities/:symbol` puts its own
+         * `Investigate` control in. Beside the heading it would read as a second
+         * spelling of the page's own title, which is exactly what Task 8.1.1's
+         * stable-`<h1>` rule refuses; inside the body it would sit above the
+         * rows as a seventh line of content.
+         *
+         * **It appears when the subject does, which grows a tab stop rather
+         * than swapping one.** Nothing in the `attaching` state is focusable at
+         * all, so no reader is standing on an element this replaces — the
+         * failure mode ADR 0039 is written against (a tab stop appearing and
+         * disappearing under a reader) needs something to disappear.
+         *
+         * `meta` is absent entirely until the subject is known, rather than
+         * present and empty: `exactOptionalPropertyTypes` is on, and `Panel`
+         * draws no `.meta` box for an absent one.
+         */
+        {...(subject === undefined
+          ? {}
+          : {
+              meta: (
+                <Link className={cx(styles.subject)} to={securityPath(subject)}>
+                  {subject}
+                </Link>
+              ),
+            })}
+      >
+        {replay.state === "failed" ? (
           /*
            * **This state survives its own retry**, which is a repair rather
            * than a detail. A press used to put the page back into `attaching`
@@ -107,23 +173,58 @@ export function InvestigationRun() {
            * nothing is removed to recover from.
            */
           <AttachmentFailed
-            failure={attachment.failure}
-            retrying={attachment.retrying}
+            failure={replay.failure}
+            retrying={replay.retrying}
             onRetry={retry}
           />
-        ) : attachment.state === "attached" ? (
+        ) : replay.state === "attached" ? (
           /*
-           * **A named absence on a real page, not a placeholder route.** The
-           * label names a CONDITION rather than a story number, which is
-           * `RegionPlaceholder`'s own rule as Task 5.7.4 widened it: an epic
-           * name or a story number goes stale the day that work ships without
-           * filling the region, and a condition cannot.
+           * **The six claims, from this run's own event log** (Task 8.1.2) —
+           * the same component `/securities/:symbol` draws, so AC 3's *the
+           * identical six claims both times* is a property of one rendering
+           * rather than of two that agree today.
+           *
+           * `announcement` is this page's single live-region writer, owned by
+           * `useInvestigationReplay` and speaking exactly one sentence class:
+           * the run's own outcome, or the connection-lost sentence. The
+           * component's own `role="status"` is where it lands — see that hook's
+           * `announcement` docblock for why nothing per-step is ever spoken
+           * here, and Story 8.4 inherits that one region rather than finding it
+           * already has two writers.
            */
-          <RegionPlaceholder filledBy="the first surface that reads this run’s own event log rather than only whether this service holds it" />
+          <InvestigationChecklist
+            checklist={replay.checklist}
+            announcement={announcement}
+            pastCoverThreshold={pastCoverThreshold}
+            /*
+             * **`false` here means *this page has read no universe and makes no
+             * claim*, which is not what the prop's name says — so it is said
+             * here instead** (Task 8.1.2).
+             *
+             * The prop is a security-page concern: `SecurityExplorer` holds
+             * `GET /securities`' answer and the symbol off its own address, and
+             * draws a sentence when the subject is one this product has stopped
+             * tracking, because `get_related_securities` refuses such a subject
+             * outright and `/`'s topology then visibly does nothing.
+             *
+             * This route is addressed by an investigation id and fetches no
+             * universe, so it cannot answer the question in either direction.
+             * `false` draws nothing, which is the correct treatment of *we do
+             * not know* under ADR 0029 — a surface may make the confident claim
+             * only once the thing that would license it has been read — and
+             * emphatically **not** an assertion that the subject is tracked.
+             *
+             * It is passed explicitly rather than the prop being made optional
+             * with a default: a required prop is what forces the next surface
+             * that draws this component to take the decision rather than
+             * inherit a silent one.
+             */
+            subjectUntracked={false}
+          />
         ) : pastCoverThreshold ? (
           /*
            * The cover, and only once the wait is worth drawing — see
-           * `use-investigation-attachment.ts`' own threshold, which is ADR
+           * `use-investigation-replay.ts`' own threshold, which is ADR
            * 0028's 160 ms. `aria-hidden` because what a listener is handed is
            * the heading and this panel's own name, which already say what page
            * this is; a block with no text in it has nothing to add.
