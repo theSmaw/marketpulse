@@ -7151,7 +7151,7 @@ no height ceiling exists on this region today and the gap's own "why it is
 not mechanisable" paragraph is unchanged; what closed is the predicate's own
 accuracy, not the design question.
 
-## `overview-market-topology-burst-absorption.spec.ts` has failed on EIGHT separate PRs — seven documentation-only, one touching unrelated backend code — with `overview-market-topology-live-mark.spec.ts` co-failing on two of the eight
+## `overview-market-topology-burst-absorption.spec.ts` has failed on NINE separate PRs — seven documentation-only, two touching unrelated application code — with `overview-market-topology-live-mark.spec.ts` co-failing on two of the nine
 
 **Added 2026-11-21, found while shipping Story 7.2's close and Story 7.3's
 Gate 1 — neither of which touched any application code.** CI `e2e` runs
@@ -7374,6 +7374,33 @@ occurrences, still short of this file's own n = 24 floor**; re-triggered
 by pushing a new commit, per this entry's own established mechanism,
 rather than `gh run rerun --failed`, which this session's permission
 settings again refused.
+
+**Amended 2026-12-10 by Task 8.1.2's own PR (#746, commit `f108d770`): a
+NINTH occurrence — the second on a PR that touches application code at
+all, and the band-filter sub-test's third occurrence.** `gh pr diff 746
+--name-only` lists `apps/frontend/src/investigations/index.ts`,
+`use-investigation-attachment.{ts,test.ts}` (deleted),
+`use-investigation-replay.{ts,test.ts}` (new),
+`apps/frontend/src/routes/InvestigationRun.{tsx,test.tsx,module.css}`,
+`docs/GAPS.md` and one planning file — the investigation replay hook and
+its route, nothing under `MarketTopology`, the market-stream socket, or
+the burst decoder. The control this entry's own protocol asks for still
+clears for the same reason PR #734's did: touching application code and
+touching the subject a failing spec exercises are different questions.
+The failing sub-test — "the same 3 bursts are absorbed with a BAND
+FILTER active" — is the same one PRs #702 and #734 failed on, its third
+occurrence against the real-population sub-test's two and the
+furnished-population sub-test's four. Verbatim: `real population (516),
+band filter active: burst 2 produced a task over 50 ms within 1 s of
+arriving: [{"type":"longtask","ms":62,"at":9514.900000000023}]` —
+**12 ms over the 50 ms ceiling**, a smaller overage than the eighth
+occurrence's 397.2 ms and inside the range the first seven span. The
+run's own `e2e` job spanned 19m33s (09:14:23–09:33:56 UTC), inside the
+contended band eight of the nine occurrences now share. **Nine
+occurrences, still short of this file's own n = 24 floor**; re-triggered
+by pushing this very amendment, per this entry's own established
+mechanism, rather than `gh run rerun --failed`, which this session's
+permission settings again refused.
 
 ## A full `e2e` run took 17.0 minutes against this workflow's own documented 69–73 s, with zero test failures
 
@@ -8811,3 +8838,52 @@ holds an investigation across a process restart_. (Note the neighbouring
 no-auth entry above names Epic 12 too and is deliberately **not** owned by it —
 that one needs an **identity** to scope a read to, which persistence alone does
 not supply; this one needs only durability, which persistence is.)
+
+## `one-home-for-the-investigation-stream` does not catch a second caller of `streamInvestigationEvents` — only a second transport
+
+**Found 2026-12-10 by Task 8.1.2's own independent review, and confirmed
+twice over** — once by the task's own implementer testing a claim its own
+task file had made, once by the reviewer re-running the identical
+experiment and reading the check's source first. Both produced the
+identical verbatim output.
+
+Task 8.1.1's own amendment to `TASK-02-the-replay-hook-and-the-six-claims.md`
+had asserted that `one-home-for-the-investigation-stream`
+(`scripts/check-invariants.mjs`) would refuse a page holding two
+subscriptions to the investigation SSE stream — a claim never tested
+before being written down. It is false. The check greps two literal
+strings, `"/events?from="` and `".getReader()"`, and insists each appears
+in exactly one shipped file — a guard against a second **transport
+implementation** re-deriving the SSE framing, never against a second
+**caller** of the already-exported `streamInvestigationEvents` function.
+Proved by construction rather than by reading alone:
+`apps/frontend/src/investigations/use-investigation.ts` is already a
+second caller of that function today (the first being
+`use-investigation-replay.ts`), and `pnpm invariants` is green on it.
+Reproduced directly: a second shipped file **calling** the function left
+`106 invariants hold.` unchanged; a second file **spelling both
+literals** (re-implementing the transport) went red, naming exactly that
+file.
+
+**So the one-subscription-per-page property `/investigations/:id` relies
+on — that `useInvestigationReplay` is this page's only caller, satisfying
+invariant 2's and the frontend's own feature-module boundary rule about
+one subscription owning the state that interprets it — is covered by
+nothing mechanical today.** The only thing standing between a future
+author adding a second hook that also calls `streamInvestigationEvents`
+on this page and a silent double subscription is a unit test on
+`use-investigation-replay.ts` itself, which proves that ONE hook's own
+discipline and nothing about a second one appearing beside it.
+
+**Re-measure:** read `scripts/check-invariants.mjs`'s
+`one-home-for-the-investigation-stream` entry, then add a second call site
+of `streamInvestigationEvents` anywhere reachable and confirm
+`pnpm invariants` stays green — it will.
+
+**Owner: the first story that adds a second hook or component reading the
+investigation event stream** — a condition rather than a story number,
+since Epic 8's own later stories (8.4's keyboard model, 8.5's chart
+linking) are the most likely to reach for this stream a second time.
+Whether the repair is a widened invariant (grepping for every call site of
+`streamInvestigationEvents` and capping it at one per page/route) or
+accepted as a convention held only by review is that story's own call.
