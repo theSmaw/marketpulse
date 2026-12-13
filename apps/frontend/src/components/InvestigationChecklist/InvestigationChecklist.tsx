@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+
 import type {
   ChecklistState,
   ChecklistStepStatus,
@@ -9,7 +11,9 @@ import {
   stepNeverRan,
 } from "../../investigations/index.js";
 import { cx } from "../../cx.js";
+import { investigationPath } from "../../routes/paths.js";
 import a11y from "../../styles/a11y.module.css";
+import { linkClassName } from "../Button/Button.js";
 import { ConfidenceMark } from "../ConfidenceMark/ConfidenceMark.js";
 import { LifecycleGlyph } from "../LifecycleGlyph/LifecycleGlyph.js";
 import type { LifecycleState } from "../LifecycleGlyph/LifecycleGlyph.js";
@@ -277,9 +281,82 @@ export function InvestigationChecklist({
           {UNTRACKED_SUBJECT_SENTENCE}
         </p>
       )}
+      {/*
+       * **The door into the investigation workspace** (Task 8.1.3, Story 8.1's
+       * AC 1) — the one entry point `/investigations/:id` has from where an
+       * investigation actually starts.
+       *
+       * ## Keyed on the id alone, never on a terminal state
+       *
+       * `investigationId !== undefined` and nothing else. The id arrives on the
+       * `POST`'s own resolution (`withInvestigationId`) or on the stream's first
+       * `INVESTIGATION_STARTED`, whichever this browser sees first, so the link
+       * appears while the run is still going — which is the point: the workspace
+       * replays from `?from=0` and continues live (AC 2), so there is nothing to
+       * wait for. It then never disappears for that run: every terminal arm,
+       * `connectionLost`, and a partly-failed run all leave the id exactly where
+       * it is, and the only thing that clears it is `resetForNewRun`/
+       * `optimisticChecklist` — a reader pressing `Investigate` again, which is
+       * a different investigation with a different address.
+       *
+       * **Absent, not disabled**, per `STORY.md`'s own wording: before the id
+       * exists there is no address to go to, and a disabled control would
+       * reserve a tab stop that answers nothing. It is the one element in this
+       * component that appears and disappears under a reader, which is exactly
+       * why it is NOT in `Panel`'s `meta` slot beside `Investigate`/`Stop` —
+       * that control is deliberately one tab stop that never mounts or unmounts
+       * (Task 7.5.2's AC 7), and the 390px fit-budget that put it there was
+       * withdrawn by the Product Owner on 2026-11-20 (this file's own header).
+       *
+       * ## A `<Link>`, and `Button`'s classes through `linkClassName`
+       *
+       * `one-home-for-imperative-navigation` admits imperative navigation only
+       * inside `SecurityExplorer` itself; the `href` is resolved at render from
+       * the id the component already holds, so there is no handler and no race
+       * — `InvestigationWorkspace`'s own precedent two files over, and
+       * `NotFound`'s recorded reason: an anchor styled as a control keeps
+       * middle-click, copy-link-address and the status bar.
+       *
+       * `secondary`/`small` rather than a bare word: this panel's only other
+       * control is a `medium` `Button` in the header, and a 28px bordered
+       * control at the foot of the body reads as the same vocabulary one step
+       * quieter. It spends no colour at all.
+       *
+       * ## Last, after both sentences
+       *
+       * The outcome sentence and the untracked sentence are both
+       * qualifications of the rows above them; a control between them would
+       * split one register with another. The way out comes after everything
+       * there is to read.
+       */}
+      {checklist?.investigationId === undefined ? null : (
+        <p className={cx(styles.open)}>
+          <Link
+            className={linkClassName("secondary", "small")}
+            to={investigationPath(checklist.investigationId)}
+            data-investigation="open"
+          >
+            {OPEN_INVESTIGATION_LABEL}
+          </Link>
+        </p>
+      )}
     </>
   );
 }
+
+/**
+ * **What the door says** (Task 8.1.3).
+ *
+ * Not `View evidence` — no evidence card exists until Story 8.2, and naming one
+ * would promise a surface the link does not open. Not `Details`, which names
+ * nothing. `Open investigation` is the noun this product already uses for the
+ * object (`Investigation Workspace`, `Current investigations`) with the verb a
+ * reader is actually performing.
+ *
+ * Exported so the label is asserted by identity rather than re-typed, which is
+ * {@link UNTRACKED_SUBJECT_SENTENCE}'s own precedent in this file.
+ */
+export const OPEN_INVESTIGATION_LABEL = "Open investigation";
 
 /**
  * **One home, read by this component and by its own test** (Task 7.4.4).

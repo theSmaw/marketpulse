@@ -199,6 +199,30 @@
 }
 
 /*
+ * **The line holding the way into the workspace** (Task 8.1.3) — geometry and
+ * nothing else. The control's own appearance is `Button`'s, borrowed through
+ * `linkClassName`, so this rule declares no type, no ink, no border and no
+ * height: anything here would be a second home for a control's drawing, and the
+ * one declaration below is the only thing `Button` cannot know — where in this
+ * panel's own rhythm the line sits.
+ *
+ * `margin: 0` and no trailing space: every element above it already carries
+ * `--space-12` beneath itself (`.checklist`, `.outcome`, `.untracked`), so the
+ * gap above this line is that rhythm rather than a number invented here, and
+ * the space below it is `Panel`'s own padding. A bottom margin would add a
+ * second one.
+ *
+ * A `<p>` rather than the anchor standing alone, so the 28px control sits on a
+ * block line of its own under whichever of those three elements precedes it —
+ * an `inline-flex` box with no block container would share a line with nothing
+ * and still take one, which reads the same today and stops doing so the moment
+ * anything is added beside it.
+ */
+.open {
+  margin: 0;
+}
+
+/*
  * **The claim — the second line of the row, and the only thing on it.**
  *
  * It spans `description` and `duration`, which is the point: the duration's
