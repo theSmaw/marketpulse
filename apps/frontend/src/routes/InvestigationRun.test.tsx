@@ -513,6 +513,74 @@ describe("InvestigationRun", () => {
     }
   });
 
+  /**
+   * **The regression test for the one defect Story 8.1's own close found, and
+   * it exists only because two individually-correct fixes combine.**
+   *
+   * Task 8.1.4 made the titled states `scrollable`, so the panel is a real
+   * keyboard stop while an attach is outstanding — AC 8, and correct. Task
+   * 8.1.2 strips the title in the `failed` state so `Findings` never sits over
+   * a sentence saying there are none, and Task 8.1.4 correctly made `scrollable`
+   * travel **with** the title rather than being passed unconditionally — also
+   * correct, because an untitled `<section tabIndex={0}>` is a nameless stop.
+   *
+   * Their combination is a reader standing on the stop at the moment it stops
+   * existing: `tabIndex` is removed from the element holding focus, the browser
+   * blurs it, and nothing catches what was dropped. Measured by this story's own
+   * Gate 2 review in Chromium — `SECTION` before the failure, `BODY` after it.
+   *
+   * The attach is held open so the reader can genuinely be standing there, which
+   * is the whole premise: a 404 that resolves before a reader can press Tab
+   * cannot reproduce this.
+   */
+  it("catches the focus the panel's own stop drops when the attach then fails", async () => {
+    let answer: ((response: Response) => void) | undefined;
+    stubFetch(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    );
+
+    const { container } = renderAt(HELD_ID);
+
+    const section = container.querySelector("section");
+    if (section === null) {
+      throw new Error("this route draws no section at all");
+    }
+    // The reader tabs into the panel while the attach is still outstanding.
+    // `focus()` rather than a synthesised key press: what is under test is what
+    // happens to focus once it is there, and the stop's own existence is Task
+    // 8.1.4's test immediately above.
+    section.focus();
+    expect(document.activeElement).toBe(section);
+    expect(section.tabIndex).toBe(0);
+
+    answer?.(notFoundResponse("req-dropped"));
+    await screen.findByText(investigationAttachmentSentence("not-held"));
+
+    // The stop is correctly gone — neither of the two fixes is reversed here.
+    expect(section.tabIndex).toBe(-1);
+    expect(section.hasAttribute("aria-labelledby")).toBe(false);
+    expect(screen.queryByText("Findings")).toBeNull();
+
+    // **What is asserted is where focus LANDED, not merely that it is not on
+    // `<body>`** — and that is forced by a real difference between the two
+    // levels rather than being thoroughness. A browser blurs an element the
+    // moment `tabindex` is removed from it, so the unrepaired state there is
+    // `BODY`; jsdom implements no such blur, so the unrepaired state here is
+    // focus still sitting on a `<section>` that is no longer a stop and no
+    // longer has a name. `not.toBe(document.body)` is therefore **green on the
+    // defect** at this level — the recovery's own condition admits both
+    // readings for exactly that reason, and the sentence is what separates
+    // repaired from broken on either.
+    expect(document.activeElement).toBe(
+      screen.getByText(investigationAttachmentSentence("not-held")),
+    );
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement).not.toBe(section);
+  });
+
   // --- No second clock, no second connection word (AC 10) ---
 
   it("says nothing about the feed in any of its states", async () => {

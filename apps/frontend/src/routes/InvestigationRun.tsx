@@ -1,3 +1,4 @@
+import { useEffect, useLayoutEffect, useRef, type Ref } from "react";
 import { Link, useParams } from "react-router";
 
 import { Button } from "../components/Button/Button.js";
@@ -77,6 +78,121 @@ export function InvestigationRun() {
   const { replay, pastCoverThreshold, announcement, subject, retry } =
     useInvestigationReplay(investigationId);
 
+  /** The panel's own box — read by the recovery below and by nothing else. */
+  const panel = useRef<HTMLElement | null>(null);
+  /**
+   * **The element that last held focus on or inside the panel**, remembered the
+   * way `Region` remembers it: by a `focusin` listener rather than by a
+   * `focusout` boolean, because a removal does not reliably fire `blur` and a
+   * flag kept by those two events is a guess about something the DOM can be
+   * asked directly.
+   *
+   * **It records the section itself, where `Region`'s deliberately records
+   * `null` for it.** That difference is the whole defect: `Region`'s own note
+   * says the section "can never be the thing that unmounts while the region is
+   * mounted", which is true there and false here — this panel's stop is not
+   * removed with the element, it is removed *from* it.
+   */
+  const held = useRef<HTMLElement | null>(null);
+  /** Where a dropped reader lands: the failure's own sentence. Set by
+   * {@link AttachmentFailed}, so it is non-null in exactly the state the
+   * recovery can fire in. */
+  const recovery = useRef<HTMLParagraphElement | null>(null);
+
+  /*
+   * **The route catches the focus its own panel drops when an outstanding
+   * attach resolves as a failure** — found by Story 8.1's own Gate 2 check,
+   * reproduced in Chromium (`SECTION` before the failure, `BODY` after it), and
+   * it exists only because two individually-correct decisions combine.
+   *
+   * ## The two decisions, neither of which is reversed here
+   *
+   * The titled states are `scrollable`, so the panel is a real keyboard stop
+   * while an attach is outstanding (Task 8.1.4, AC 8). The `failed` state drops
+   * the title so `Findings` never sits over a sentence saying there are none
+   * (Task 8.1.2), and `scrollable` travels **with** the title so that state is
+   * never a nameless `<section tabIndex={0}>` (Task 8.1.4 again). A reader
+   * standing on the stop at the moment the attach fails is standing on an
+   * element that stops being focusable under them.
+   *
+   * ## Why a `ref` and an effect here, rather than a stop for the failed state
+   *
+   * Giving the failed panel a stop is the alternative, and it is the one Task
+   * 8.1.2 already considered and settled: naming it `Findings` is the
+   * header-over-nothing defect restored, and a second, quieter name is a
+   * surface renaming itself under a reader. Nothing about this transition
+   * changes that reasoning, so it is not reopened — what is wrong is not that
+   * the stop goes away, it is that nothing catches what it was holding.
+   *
+   * This is therefore `Region`'s backstop at the one level that can see this
+   * removal. `Region` itself does not apply: this route deliberately does not
+   * use it, and more to the point its own measured fourth condition — *the
+   * component has to re-render in the commit that removes the element* — is the
+   * reason `MarketTopology` recovers its own focus rather than delegating
+   * upward. Here the component that re-renders **is** this route, so the
+   * backstop belongs on it.
+   *
+   * ## The three conditions, and the one that is a real difference from
+   * ## `Region`'s
+   *
+   * The remembered element can no longer hold the focus it had: it has gone
+   * (`Region`'s condition, kept because the `Try again` control is removable in
+   * principle) **or** it is still there and no longer in the tab order, which is
+   * this route's case — `HTMLElement.tabIndex` reads an absent `tabindex` as
+   * `-1`, the same reading Task 8.1.4's own test asserts on.
+   *
+   * And focus has genuinely been dropped. **Three readings are admitted rather
+   * than `Region`'s two**, because a browser and jsdom disagree about this
+   * exact mutation: a browser blurs an element the instant `tabindex` is
+   * removed from it, leaving `<body>`, while jsdom implements no such blur and
+   * leaves focus on a section that is now neither a stop nor named. Both are a
+   * reader stranded, and treating only the first as one would make the whole
+   * recovery untestable below a browser. Anything else — the reader tabbed on,
+   * pressed the control — is a reader who has moved themselves, and is left
+   * alone.
+   *
+   * **Focus moves; nothing is activated.** The sentence is a `<p>` taking
+   * `tabIndex={-1}`, so this adds no sequential tab stop and Task 8.1.4's
+   * nameless-stop defect is not reopened in the other direction either. It is
+   * the sentence rather than the page's `<h1>` because the sentence is the thing
+   * that just happened and the only place it is said: this route's one live
+   * region is silent in the `failed` state by design, so a reader who is not
+   * put on the sentence is never told the attach failed at all.
+   */
+  useLayoutEffect(() => {
+    const was = held.current;
+    if (was === null) return;
+    if (was.isConnected && was.tabIndex >= 0) return;
+    held.current = null;
+
+    const active: Element | null = document.activeElement;
+    if (active !== null && active !== document.body && active !== was) return;
+
+    recovery.current?.focus();
+  });
+
+  /*
+   * **One listener, unconditionally**, which is `Region`'s own note about the
+   * same pair: the obvious edit is to fold this into some other effect that
+   * already listens here, and there is no other effect here to fold it into.
+   * `focusin` bubbles, so this one listener sees the section itself and
+   * everything in it.
+   */
+  useEffect(() => {
+    const element = panel.current;
+    if (element === null) return;
+
+    const remember = (event: FocusEvent) => {
+      const target = event.target;
+      held.current = target instanceof HTMLElement ? target : null;
+    };
+
+    element.addEventListener("focusin", remember);
+    return () => {
+      element.removeEventListener("focusin", remember);
+    };
+  }, []);
+
   return (
     <div className={routeStyles.route}>
       {/*
@@ -124,6 +240,14 @@ export function InvestigationRun() {
        * of the element rather than a conditional prop value.
        */}
       <Panel
+        /*
+         * **The box itself, for the dropped-focus backstop above** — `Panel`'s
+         * own `ref`, which exists for exactly this shape of question: a
+         * behaviour belonging to the whole surface rather than to anything on
+         * it. `Region` is the only other caller and takes it for the same
+         * reason.
+         */
+        ref={panel}
         /*
          * **A named surface on a route is a keyboard stop, unconditionally**
          * (ADR 0039, and Story 8.1's AC 8 — found by Task 8.1.4 running the
@@ -205,10 +329,20 @@ export function InvestigationRun() {
          * rows as a seventh line of content.
          *
          * **It appears when the subject does, which grows a tab stop rather
-         * than swapping one.** Nothing in the `attaching` state is focusable at
-         * all, so no reader is standing on an element this replaces — the
-         * failure mode ADR 0039 is written against (a tab stop appearing and
-         * disappearing under a reader) needs something to disappear.
+         * than swapping one.** ~~Nothing in the `attaching` state is focusable
+         * at all, so no reader is standing on an element this replaces~~ —
+         * **false since Task 8.1.4**, which made the titled states `scrollable`
+         * and so made the `attaching` panel itself a real stop; corrected at
+         * Story 8.1's close, where the same staleness was the whole of a
+         * reproduced defect one state over (see the backstop above).
+         *
+         * What survives the correction is this clause's own conclusion, for a
+         * different reason: `meta` only ever **appears**, and appears in the
+         * one state (`attached`) that this anchor's own subject can be known
+         * in, so there is still nothing here for the failure mode ADR 0039 is
+         * written against to act on — that one needs something to **disappear**
+         * under a reader, which is what the `failed` state does and this does
+         * not.
          *
          * `meta` is absent entirely until the subject is known, rather than
          * present and empty: `exactOptionalPropertyTypes` is on, and `Panel`
@@ -232,14 +366,19 @@ export function InvestigationRun() {
            * it, and re-drawing the cover under a panel headed `Findings` over
            * an empty body. The hook now keeps the failure on screen and flags
            * it `retrying`, so the same element stays mounted and changes its
-           * own word: `CurrentInvestigationsFailed`'s shape, and the reason
-           * `Region`'s dropped-focus recovery is not needed here is that
-           * nothing is removed to recover from.
+           * own word: `CurrentInvestigationsFailed`'s shape, so a recovery is
+           * not what keeps this reader's place — nothing is removed to recover
+           * from. The backstop above is for the **arrival** at this state
+           * rather than for anything that happens once it is drawn, and the two
+           * do not overlap: a reader on the control is a reader on a connected
+           * element still in the tab order, which that effect's own first
+           * condition leaves alone.
            */
           <AttachmentFailed
             failure={replay.failure}
             retrying={replay.retrying}
             onRetry={retry}
+            sentenceRef={recovery}
           />
         ) : replay.state === "attached" ? (
           /*
@@ -361,14 +500,35 @@ function AttachmentFailed({
   failure,
   retrying,
   onRetry,
+  sentenceRef,
 }: {
   readonly failure: InvestigationAttachmentFailure;
   readonly retrying: boolean;
   readonly onRetry: () => void;
+  /**
+   * The sentence's own element, for the route's dropped-focus backstop — see
+   * its docblock for why the landing place is this sentence rather than the
+   * page's heading.
+   *
+   * **A ref rather than this component owning the recovery**, which is
+   * `Panel.ref`'s own recorded argument one level down: the transition that
+   * strands a reader is a fact about the route's state, and a component that
+   * moved focus on its own mount would do it on every arrival at this state
+   * including the ones nobody was standing for.
+   */
+  readonly sentenceRef: Ref<HTMLParagraphElement>;
 }) {
   return (
     <div className={styles.state}>
-      <p className={styles.sentence}>{failure.sentence}</p>
+      {/*
+       * `tabIndex={-1}` makes this a programmatic focus target and **not** a
+       * sequential stop, so the route can put a stranded reader on the sentence
+       * that explains why they were stranded without adding a stop a reader has
+       * to tab past in the ordinary case.
+       */}
+      <p className={styles.sentence} ref={sentenceRef} tabIndex={-1}>
+        {failure.sentence}
+      </p>
       {failure.retryable && (
         <p className={styles.action}>
           {/*
