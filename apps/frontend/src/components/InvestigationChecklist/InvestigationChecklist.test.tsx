@@ -6,14 +6,24 @@
 // the live region's own content. Shape-level verification (dashed vs. ring,
 // in greyscale) is this component's own stories file and the browser suite.
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { ChecklistState } from "../../investigations/index.js";
 import { CONNECTION_LOST_SENTENCE } from "../../investigations/index.js";
+import { investigationPath } from "../../routes/paths.js";
+// **A router around every render in this file since Task 8.1.3**, aliased to
+// `render` so the forty-odd call sites below are unchanged: the component now
+// draws a `<Link>` whenever `investigationId` is present, and `test-render.ts`'s
+// own rule is that a component with a router dependency rendered bare throws.
+// One import line rather than a sweep, and `renderWithContext` passes its router
+// as Testing Library's `wrapper`, so the `rerender` test below still means what
+// it says.
+import { renderWithContext as render } from "../../test-render.js";
 import {
   InvestigationChecklist,
   NOT_RUN_WORD,
+  OPEN_INVESTIGATION_LABEL,
   STEP_FAILED_SENTENCE,
   UNTRACKED_SUBJECT_SENTENCE,
 } from "./InvestigationChecklist.js";
@@ -380,8 +390,15 @@ describe("the claim and its confidence mark (Tasks 7.3.1, 7.3.2)", () => {
       />,
     );
 
+    // **Scoped to the LIST since Task 8.1.3**, which is what AC 7 was ever
+    // about: this component now draws exactly one anchor — the workspace link,
+    // outside the `<ul>` entirely — so a whole-container count would read 1 and
+    // say nothing about whether a row grew a handler. The row is still the
+    // subject; the scope is now stated rather than implied.
+    const list = container.querySelector("ul");
+    if (list === null) throw new Error("expected the checklist list");
     expect(
-      container.querySelectorAll(
+      list.querySelectorAll(
         'a, button, input, select, textarea, [tabindex], [role="button"]',
       ),
     ).toHaveLength(0);
@@ -408,7 +425,10 @@ describe("the claim and its confidence mark (Tasks 7.3.1, 7.3.2)", () => {
     // write (one that opens or focuses something) and not one that only calls
     // out; the tags above are the rest of the claim.
     const before = container.innerHTML;
-    for (const element of container.querySelectorAll("*")) {
+    // Every element in the LIST, for the reason above — the workspace anchor
+    // outside it is a real destination and clicking it is supposed to do
+    // something.
+    for (const element of list.querySelectorAll("*")) {
       fireEvent.click(element);
       fireEvent.keyDown(element, { key: "Enter" });
     }
@@ -924,7 +944,12 @@ describe("the run-level outcome sentence (Task 7.5.3)", () => {
   it("adds no focusable element and no handler — there is no `Retry?`, struck at Gate 1", () => {
     const { container, outcome } = drawOutcome(runShaped("completed", 5, 1, 0));
 
-    expect(container.querySelectorAll("button, a, [tabindex]")).toHaveLength(0);
+    // **No `<button>` anywhere, and the only anchor is Task 8.1.3's own
+    // workspace link** — the sentence itself still carries nothing focusable,
+    // which is what this test was written about. `Retry?` would be a button.
+    expect(container.querySelectorAll("button, [tabindex]")).toHaveLength(0);
+    expect(container.querySelectorAll("a")).toHaveLength(1);
+    expect(outcome?.querySelectorAll("button, a, [tabindex]")).toHaveLength(0);
     expect(outcome?.getAttribute("tabindex")).toBeNull();
   });
 
@@ -1018,5 +1043,170 @@ describe("`not run` in the duration column (Task 7.5.3)", () => {
       expect(row.querySelector("svg")).toBeNull();
       expect(row.textContent).toContain(NOT_RUN_WORD);
     }
+  });
+});
+
+// --------------------------------------------------------------------------
+// Task 8.1.3 — the door into `/investigations/:id`. Story 8.1's AC 1, and the
+// Done-when list's first three items. Item 4 (does the row wrap at any of the
+// four widths) is a VISUAL claim no test at this level can make and is this
+// task's own `pnpm probe` sweep.
+// --------------------------------------------------------------------------
+
+describe("the workspace link (Task 8.1.3)", () => {
+  const link = () => document.querySelector('[data-investigation="open"]');
+
+  const draw = (checklist: ChecklistState | undefined) =>
+    render(
+      <InvestigationChecklist
+        checklist={checklist}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+      />,
+    );
+
+  it("is absent from the DOM before any press at all", () => {
+    draw(undefined);
+
+    expect(link()).toBeNull();
+    expect(screen.queryByText(OPEN_INVESTIGATION_LABEL)).toBeNull();
+  });
+
+  it("is absent — not disabled — while the id has not arrived", () => {
+    // Done-when 1's own distinction. `QUEUED` is the optimistic first paint:
+    // six rows and no `investigationId`, because the `POST` has not resolved
+    // and no event has landed. There is no address to go to, so there is no
+    // control at all rather than a dead one reserving a tab stop.
+    draw(QUEUED);
+
+    expect(link()).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("appears on a STILL-RUNNING investigation the moment the id exists", () => {
+    // The key behaviour: it does not wait for a terminal state. The workspace
+    // replays from `?from=0` and continues live, so there is nothing to wait
+    // for — and `RUNNING` here is one step in, mid-run.
+    draw(RUNNING);
+
+    const anchor = screen.getByRole("link", {
+      name: OPEN_INVESTIGATION_LABEL,
+    });
+    expect(anchor.tagName).toBe("A");
+    expect(anchor.getAttribute("aria-disabled")).toBeNull();
+    expect(anchor.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("resolves its href through `investigationPath`, encoding included", () => {
+    // Asserted against the shipped builder rather than a typed-out string, so
+    // a change to the address shape cannot leave this test agreeing with a
+    // stale spelling. The second case is the one `investigationPath`'s own
+    // `encodeURIComponent` exists for.
+    draw(RUNNING);
+    expect(screen.getByRole("link").getAttribute("href")).toBe(
+      investigationPath("inv-1"),
+    );
+
+    const { unmount } = draw({ ...RUNNING, investigationId: "a b/c" });
+    unmount();
+
+    draw({ ...RUNNING, investigationId: "a b/c" });
+    const hrefs = screen
+      .getAllByRole("link")
+      .map((anchor) => anchor.getAttribute("href"));
+    expect(hrefs).toContain(investigationPath("a b/c"));
+    expect(investigationPath("a b/c")).toBe("/investigations/a%20b%2Fc");
+  });
+
+  it("carries exactly the label this task settled, and no second spelling", () => {
+    draw(COMPLETED);
+
+    expect(screen.getByRole("link").textContent).toBe(OPEN_INVESTIGATION_LABEL);
+    // Not `View evidence` (no evidence exists until Story 8.2) and not
+    // `Details` (which names nothing) — `STORY.md`'s own wording.
+    expect(document.body.textContent).not.toMatch(/view evidence|details/iu);
+  });
+
+  it("survives every terminal state of the run, and the connection-lost one", () => {
+    // Done-when 3. A stopped or partly-failed investigation is openable
+    // exactly as a completed one is: the terminal arms and `connectionLost`
+    // all leave `investigationId` exactly where it is, and only a NEW press
+    // (`resetForNewRun`) clears it — which is a different investigation with a
+    // different address.
+    const states: readonly ChecklistState[] = [
+      runShaped("completed", 6, 0, 0),
+      runShaped("completed", 5, 1, 0),
+      runShaped("cancelled", 3, 0, 3),
+      runShaped("failed", 4, 0, 2),
+      DROPPED,
+    ];
+
+    for (const checklist of states) {
+      const { unmount } = draw(checklist);
+      const anchor = screen.getByRole("link", {
+        name: OPEN_INVESTIGATION_LABEL,
+      });
+      expect(anchor.getAttribute("href")).toBe(investigationPath("inv-1"));
+      unmount();
+    }
+  });
+
+  it("is the LAST thing in the component, after both sentences", () => {
+    // The outcome sentence and the untracked sentence are qualifications of
+    // the rows; the way out comes after everything there is to read.
+    const { container } = render(
+      <InvestigationChecklist
+        checklist={runShaped("cancelled", 3, 0, 3)}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked
+      />,
+    );
+
+    // `[data-investigation]` rather than `p[data-investigation]`: the two
+    // sentences carry the attribute on their own `<p>`, and the link carries it
+    // on the `<a>` inside its line box.
+    const order = [
+      ...container.querySelectorAll("ul, [data-investigation]"),
+    ].map((element) => element.getAttribute("data-investigation") ?? "list");
+
+    expect(order).toStrictEqual(["list", "outcome", "untracked", "open"]);
+  });
+
+  it("is a plain anchor outside the list and outside the live region", () => {
+    draw(COMPLETED);
+
+    const anchor = screen.getByRole("link");
+    expect(anchor.closest("ul")).toBeNull();
+    expect(anchor.closest("li")).toBeNull();
+    // Never spoken as part of the run's own progress: the live region has
+    // exactly one subject and a destination is not it.
+    expect(anchor.closest('[role="status"]')).toBeNull();
+    // One anchor on this surface, not one per row.
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+  });
+
+  it("goes away again when a second press resets the id", () => {
+    const { rerender } = render(
+      <InvestigationChecklist
+        checklist={COMPLETED}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+      />,
+    );
+    expect(screen.getByRole("link")).toBeTruthy();
+
+    rerender(
+      <InvestigationChecklist
+        checklist={{ ...COMPLETED, investigationId: undefined }}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+      />,
+    );
+
+    expect(screen.queryByRole("link")).toBeNull();
   });
 });
