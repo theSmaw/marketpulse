@@ -8887,3 +8887,37 @@ linking) are the most likely to reach for this stream a second time.
 Whether the repair is a widened invariant (grepping for every call site of
 `streamInvestigationEvents` and capping it at one per page/route) or
 accepted as a convention held only by review is that story's own call.
+
+## A FIFTEENTH entry for the standing screen-reader item — a focus-recovery sentence and a replay's own live region, neither heard by a real listener
+
+**Added 2026-12-14 by Story 8.1's own Phase 3 close.** The new
+`/investigations/:id` route adds two things a screen-reader user meets
+that no person using one has ever heard: a programmatic focus target
+(`<p tabIndex={-1}>` carrying the failure sentence) that a keyboard
+reader is moved to when an outstanding attach resolves into a failure
+while they were standing on the panel that held the stop — built and
+proved at the unit level and in a real, sighted browser (`document.activeElement`
+read directly, before and after), never by a person listening to what
+actually gets announced when focus moves there; and the page's own
+single live region, inherited from `InvestigationChecklist` but fed a
+different sentence builder (`announcementFor` in
+`use-investigation-replay.ts`) than the security page's own hook
+produces, which could in principle read differently to a listener even
+though both land in the identical DOM element.
+
+**Nothing here is a defect a mechanical check could find.** The focus
+move is asserted by reading `document.activeElement`, which proves
+WHERE focus goes, never WHAT a screen reader says when it arrives
+there — the same unanswerable shape every one of the fourteen entries
+above this one already carries, arriving on a fifteenth surface rather
+than a new question.
+
+**Re-measure:** with a real screen reader running, open
+`/investigations/<a made-up id>` with the network throttled enough that
+the attach genuinely takes longer than 160 ms, tab into the panel
+during the cover, and let it resolve to the failure sentence — listen
+for whether the reader announces the sentence the focus move lands on,
+and whether it reads as a sensible recovery or as a confusing jump.
+
+**Owner: the same person with the same screen reader**, before Epic 11
+hands any of this surface to an agent.
