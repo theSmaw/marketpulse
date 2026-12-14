@@ -1,0 +1,125 @@
+# WORKSPACE.md — the investigation workspace, what it is and what nobody has seen yet
+
+This is Epic 8's subject document, written at Story 8.1's own close
+(its Phase 3 sweep) rather than deferred to the epic's — Epic 4 and Epic
+5 each shipped without one and each had to write one only when their
+own close found it missing; Epic 6 and Epic 7 broke that pattern by
+starting theirs at their own first story's close, and this epic does
+the same. It is the maintained account of this epic's own surfaces and
+**wins where a task file disagrees**.
+
+## 1. What exists today
+
+`/investigations/:id` — one investigation, read in depth, reached from
+a new "Open investigation" link on the security page's own checklist
+once a press has a real id. `/investigations` with nothing after it is
+a stated absence pointing at the security page, not a list — `/`'s own
+`Current investigations` region already lists up to five, and a second
+list here would be a second home for the same fact.
+
+The page replays the investigation's own SSE event log from the
+beginning (`GET /investigations/:id/events?from=0`), through a new
+hook, `useInvestigationReplay`, that reuses the existing checklist
+reducer (`applyInvestigationEvent`, `isTerminalRun`, `withConnectionLost`)
+rather than re-deriving it, and is this page's sole caller of
+`streamInvestigationEvents`. It draws the same six claims the security
+page's own checklist draws — literally the same component,
+`InvestigationChecklist`, reused rather than reimplemented — with a
+ticker anchor back to the subject's own security page, and one
+persistent live region speaking only the run's own outcome sentence,
+never per step.
+
+Three states exist: _attaching_ (a cover after 160ms), _failed_ (an id
+this service does not hold, or a genuine service failure — two
+different sentences, only the second offering a retry), and _attached_
+(the real six claims). There is **no two-column layout** — the whole
+page is single-column at every width, and the two-column shape with a
+reserved slot for a chart is Story 8.5's to build, at the point it has
+a real chart to put in it, not before.
+
+## 2. Three real defects found, each only visible once the pieces were combined
+
+**A link to the page you are already on.** `InvestigationChecklist`
+draws its own "Open investigation" link whenever an investigation id
+exists — correct on the security page, where the link is the whole
+point, and nonsensical on `/investigations/:id` itself, where that id
+is always the page's own. Found by running the page, not by reading
+the diff; fixed with a new optional prop, `suppressWorkspaceLink`,
+defaulting to `false` so every existing caller is unaffected.
+
+**No keyboard stop at all.** The route's own `Panel` had a `title` but
+was never `scrollable`, and `Panel`'s own `tabIndex={scrollable ? 0 :
+undefined}` means an untitled-or-unscrollable panel is not a tab stop —
+found by this story's own browser-pass task actually trying to tab
+into the page. Fixed by pairing `scrollable` with `title`.
+
+**A reader dropped to `<body>` between the two fixes above.** Tabbing
+into the panel during an outstanding attach (now correctly a stop) and
+letting it resolve to a failure (correctly strips its own stop, a
+decision made two tasks earlier for an unrelated reason) drops focus
+with nothing recovering it — two individually correct fixes, each
+shipped and reviewed in isolation, whose combination only existed once
+both were on the tree at once. Found by a final, holistic check of all
+four tasks assembled together, after every task's own narrower review
+had already passed. Fixed with a route-level recovery modelled on
+`Region`'s own backstop, landing on the failure sentence itself (the
+only place the failure is stated, since this route's live region stays
+silent in that state).
+
+**The lesson, stated plainly because it will recur**: narrow review
+catches what a narrow review can see. The fourth defect existed in the
+gap between two correct decisions, and nothing short of running the
+whole assembled feature found it. This is a reason to run that check
+at every story's own close, not evidence that the per-task reviews
+were insufficient.
+
+## 3. What is open, named with a condition rather than assumed closed
+
+- **AC 9's literal wording** ("the `<h1>` names the subject ticker") is
+  not met. The `<h1>` is the stable string "Investigation," identical
+  across every investigation; the ticker is a separate anchor beside
+  it. Two workspaces ARE visibly different pages, through the anchor
+  rather than the heading — the same shape Story 7.4's own AC 8 was
+  struck for. Ratified at this story's own Gate 2 as a reinterpretation.
+- **AC 2's live-continuation clause is unverified at the browser
+  level.** A real six-step run settles in ~30ms (Story 7.5's own
+  measured figure), faster than any browser could attach mid-run — the
+  same structural absence this epic's other near-instant surfaces
+  already carry, proved only at the unit level with a controllable
+  stream.
+- **`one-home-for-the-investigation-stream` does not actually guard
+  against a second subscriber to this page's own stream** — it catches
+  a second transport re-implementation, never a second caller of the
+  already-exported function. `docs/GAPS.md` carries this with an
+  owner: the first story that adds a second reader of this stream
+  (Story 8.4's timeline, or Story 8.5's chart, are the likely
+  candidates — both should read this before adding one).
+- **The connection-lost state's own content was never a design
+  decision.** A dropped stream after the first event paints five blank,
+  reserved rows (the same idiom the security page's own press uses)
+  as its _terminal_ picture rather than a transient one — found by the
+  story's own Phase 3 holistic check, never decided on purpose. Left
+  standing as a judgement for whoever next touches this state.
+- **The page reads under-designed at 1440px.** The intro prose sits at
+  roughly a third of the panel's own width below it, with nothing
+  capping the attached state's measure the way the failure state's own
+  `max-width: 46rem` does. Expected, given the two-column shape is
+  deliberately deferred — named so Story 8.5 inherits it as a known
+  condition rather than a surprise.
+- **No real screen reader has heard any of this.** The focus-recovery
+  sentence, the live region, the failure states — all built and tested
+  at the unit and real-browser level, none heard by a person using
+  assistive technology. `docs/GAPS.md`'s standing screen-reader section
+  gains this as its latest entry.
+
+## 4. What no machine had ever run, until this story's own close
+
+`e2e/specs/investigation-workspace.spec.ts` is the first automated
+browser test of any of this. This development machine has no local
+PostgreSQL, so every one of this story's four tasks verified its own
+work by reconstructing the real browser behaviour by hand, against a
+running pair, rather than through the gated suite — a real, named gap
+at every task's own close. The spec's first actual execution happened
+on this story's own closing PR's CI run: 9 of 9 passed, inside a full
+357-test suite run, the first time any of this has been proven by a
+machine rather than by a person reading a screenshot.
