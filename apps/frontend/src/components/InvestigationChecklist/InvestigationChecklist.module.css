@@ -71,6 +71,28 @@
    */
   border-radius: var(--radius);
   padding: var(--space-4) var(--space-8);
+  /*
+   * **The ground bleeds outside the list box, and that is what `pnpm probe`
+   * reports as `⚠ scrolls 286/290 (+4)` on `.checklist`** — settled 2026-12-14
+   * by Task 8.1.4, after Task 8.1.2 flagged the reading as unverified.
+   *
+   * The negative margin pulls each row 4px above and 8px either side of its own
+   * slot so the breathing ground reaches the panel's padding rather than
+   * stopping short of it. `scrollHeight` counts the last row's bottom bleed;
+   * `clientHeight` does not, so the two differ by exactly `--space-4` wherever
+   * this component is drawn. **Nothing is clipped and nothing scrolls**:
+   * `.checklist` declares no `overflow`, so it is not a scrollport and the
+   * difference is unreachable by any reader or any keyboard.
+   *
+   * Measured on both of this component's surfaces at four widths, which is what
+   * makes it a property of the component rather than of either page:
+   * at 1440 and at 1024 both routes read 286/290; at 768 `/securities/:symbol`
+   * reads **350/354** and `/investigations/:id` reads **286/290**, the security
+   * page being the one whose column is narrower at that width, so one claim
+   * wraps there and nowhere else; and at 390 both read 366/370. The gap is
+   * `+4` in every one of those eight readings, which is the point — it is
+   * `--space-4` and nothing else, on every surface and at every width.
+   */
   margin: calc(var(--space-4) * -1) calc(var(--space-8) * -1);
 }
 

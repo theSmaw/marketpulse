@@ -167,6 +167,31 @@ export interface InvestigationChecklistProps {
    * needs told apart from another one.*
    */
   readonly subjectUntracked: boolean;
+  /**
+   * **Is the surface drawing this component the one the workspace link would
+   * open?** (Task 8.1.4) — `true` suppresses the `Open investigation` link
+   * below and changes nothing else.
+   *
+   * It exists because Task 8.1.3's link is keyed on `investigationId !==
+   * undefined` and nothing else, which was exactly right while
+   * `/securities/:symbol` was the only surface drawing this component — and is
+   * nonsensical on the second one. `/investigations/:id` rebuilds its checklist
+   * from the very run it is addressed by, so that condition is **always** true
+   * there and the link resolved to the page already on screen: measured at
+   * `Open investigation|/investigations/0027f208-…` against the route of the
+   * same id. A link to the current page is not a destination.
+   *
+   * **Optional, defaulting to `false`, which departs from `subjectUntracked`'s
+   * own required-prop convention above — deliberately.** That prop is a
+   * question a caller must ANSWER (a surface either has read the universe or
+   * has not, and both answers draw something). This one is a question a caller
+   * can only get wrong by being the destination, and a surface cannot be the
+   * destination by accident: it is `/investigations/:id` and nothing else.
+   * Defaulting to *show the door* keeps every other caller — the forty-odd
+   * fixtures and stories, and `SecurityExplorer`'s own call site — drawing
+   * exactly what Task 8.1.3 shipped.
+   */
+  readonly suppressWorkspaceLink?: boolean;
 }
 
 export function InvestigationChecklist({
@@ -174,6 +199,7 @@ export function InvestigationChecklist({
   announcement,
   pastCoverThreshold,
   subjectUntracked,
+  suppressWorkspaceLink = false,
 }: InvestigationChecklistProps) {
   const outcome =
     checklist === undefined ? undefined : describeRunOutcome(checklist);
@@ -286,9 +312,17 @@ export function InvestigationChecklist({
        * AC 1) — the one entry point `/investigations/:id` has from where an
        * investigation actually starts.
        *
-       * ## Keyed on the id alone, never on a terminal state
+       * ## Keyed on the id alone, never on a terminal state — and on one
+       * question about the caller
        *
-       * `investigationId !== undefined` and nothing else. The id arrives on the
+       * `investigationId !== undefined` and, since Task 8.1.4, `!
+       * suppressWorkspaceLink` — see that prop's own docblock for why a second
+       * condition was needed at all: on `/investigations/:id` the first one is
+       * always true and the address it resolves to is the page already on
+       * screen. The caller answers *am I the destination*; this component
+       * cannot ask, because it is addressed by nothing.
+       *
+       * The id arrives on the
        * `POST`'s own resolution (`withInvestigationId`) or on the stream's first
        * `INVESTIGATION_STARTED`, whichever this browser sees first, so the link
        * appears while the run is still going — which is the point: the workspace
@@ -329,7 +363,8 @@ export function InvestigationChecklist({
        * split one register with another. The way out comes after everything
        * there is to read.
        */}
-      {checklist?.investigationId === undefined ? null : (
+      {checklist?.investigationId === undefined ||
+      suppressWorkspaceLink ? null : (
         <p className={cx(styles.open)}>
           <Link
             className={linkClassName("secondary", "small")}

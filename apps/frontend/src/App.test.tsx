@@ -19,7 +19,7 @@ import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./App.js";
-import { PATHS } from "./routes/paths.js";
+import { investigationPath, PATHS } from "./routes/paths.js";
 
 const NOT_FOUND_HEADING = "No such page";
 
@@ -72,6 +72,49 @@ describe("the route table", () => {
     });
 
     expect(new Set(headings).size).toBe(Object.values(PATHS).length);
+  });
+
+  /**
+   * **The parameterised investigation route's own entry in that corpus** (Task
+   * 8.1.4, Story 8.1's AC 9).
+   *
+   * A **separate** test rather than a widening of the walk above, and that is
+   * `ROUTE_PATTERNS`' own rule rather than a preference: `/investigations/:id`
+   * is a pattern, not a destination, so it is deliberately outside `PATHS` —
+   * adding it there would either fail the walk (a pattern navigated to is a
+   * page about an investigation called `:id`) or force a carve-out into a check
+   * that has already caught a real defect. So the claim is made here, against a
+   * real address, with the walk above left exactly as it is.
+   *
+   * **What it does NOT assert is that the `<h1>` names the ticker.** AC 9's own
+   * wording asks for that and the shipped heading is the stable string
+   * `Investigation` on every run, by Task 8.1.1's explicit rule — a heading that
+   * renamed itself on the stream's first frame would re-announce the one element
+   * that answers *what is this page* under a reader who had just arrived. What
+   * makes two workspaces visibly different pages is the heading plus the subject
+   * anchor beside it, and that half is asserted in `InvestigationRun.test.tsx`,
+   * where a stream can be given two different subjects.
+   */
+  it("gives the investigation workspace an h1 distinct from every declared path's", () => {
+    const declared = Object.values(PATHS).map((path) => {
+      const { unmount } = renderAt(path);
+      const heading = screen.getByRole("heading", { level: 1 }).textContent;
+      unmount();
+      return heading;
+    });
+
+    renderAt(investigationPath("ba6f9f4e-0000-4000-8000-000000000001"));
+
+    // Exactly one, and it is not the not-found screen — which is what would
+    // render if this pattern had no `<Route>` of its own.
+    const headings = screen.getAllByRole("heading", { level: 1 });
+    expect(headings).toHaveLength(1);
+    expect(headings[0]?.textContent).not.toBe(NOT_FOUND_HEADING);
+    // The new corpus entry: distinct from all five declared paths', the bare
+    // `/investigations` included — a parent and its parameterised child are two
+    // screens, and this is the only mechanism that would notice if they stopped
+    // being.
+    expect(declared).not.toContain(headings[0]?.textContent);
   });
 
   // `NotFound` is a **route**, not a fallback, so it only renders when the host
