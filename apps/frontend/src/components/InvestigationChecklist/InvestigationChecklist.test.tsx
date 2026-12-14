@@ -1066,6 +1066,43 @@ describe("the workspace link (Task 8.1.3)", () => {
       />,
     );
 
+  it("is suppressed when the caller is itself the destination — Task 8.1.4", () => {
+    // `/investigations/:id` rebuilds its checklist from the very run it is
+    // addressed by, so `investigationId !== undefined` is always true there and
+    // the link resolved to the page already on screen. The caller answers *am I
+    // the destination*; this component cannot ask.
+    render(
+      <InvestigationChecklist
+        checklist={COMPLETED}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+        suppressWorkspaceLink
+      />,
+    );
+
+    expect(link()).toBeNull();
+    expect(screen.queryByText(OPEN_INVESTIGATION_LABEL)).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
+    // And nothing else goes with it: the rows and the run's own claim are
+    // untouched, which is what makes this a suppressed link rather than a
+    // suppressed component.
+    expect(screen.getAllByRole("listitem").length).toBeGreaterThan(0);
+  });
+
+  it("draws the link when the prop is omitted, which is every other caller", () => {
+    // The default is *show the door*, so `SecurityExplorer`'s own call site and
+    // the forty-odd fixtures in this file are unchanged by Task 8.1.4. Asserted
+    // rather than assumed: a default that flipped would make the link vanish
+    // from the one surface it exists for, with nothing red.
+    draw(COMPLETED);
+
+    expect(link()).not.toBeNull();
+    expect(
+      screen.getByRole("link", { name: OPEN_INVESTIGATION_LABEL }),
+    ).toBeTruthy();
+  });
+
   it("is absent from the DOM before any press at all", () => {
     draw(undefined);
 

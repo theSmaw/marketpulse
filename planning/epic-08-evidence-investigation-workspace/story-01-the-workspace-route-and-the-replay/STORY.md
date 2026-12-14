@@ -111,6 +111,23 @@ need their own sentences drawn in `Panel`'s content slot, matching
 correlation id, a control only where retrying would actually help — which
 it never does here).
 
+**Corrected 2026-12-14, before Task 8.1.4: the two-column shell, with its
+reserved empty slot for 8.5's own chart, is deliberately NOT built in
+this story, and that is a decision rather than an oversight.** `CLAUDE.md`'s
+own standing rule is explicit — do not add infrastructure before the
+iteration that needs it — and a reserved slot holding nothing is exactly
+that: scaffolding built four tasks ahead of the one feature that fills
+it, for a shape nobody has drawn yet and this story never assigned to
+any of its own four tasks. Task 8.1.1's own shipped CSS independently
+reached the identical conclusion while building the narrower shell this
+story does need (`InvestigationRun.module.css`'s own docblock: "inventing
+it in the task that only has to tell a held id from an unheld one would
+be scaffolding ahead of the iteration that needs it, and the layout it
+invented would be wrong"). What this story ships is a single-column
+page at every width; the two-column shape — and its own reserved slot —
+is now Story 8.5's to build, at the point it actually has something to
+put in the second column.
+
 ## Out of scope
 
 - Evidence cards (Story 8.2) — findings draw as claims only, exactly as

@@ -42,6 +42,14 @@ import routeStyles from "./routes.module.css";
 // prop that is a security-page concern and what passing it `false` here does
 // and does not claim.
 //
+// **Reused rather than reimplemented is not the same as reused unaltered**, and
+// Task 8.1.4 found the one place that matters: the component's own
+// `Open investigation` link is keyed on *this checklist has an id*, which reads
+// as *there is somewhere to go* on the security page and is wrong here, where
+// the somewhere is this page. `suppressWorkspaceLink` at the call site below is
+// that difference, and it is the only one — every row, glyph, confidence mark,
+// sentence and live region is identical.
+//
 // ## There is no second clock and no second connection word here
 //
 // Story 8.1's AC 10, and it holds by construction rather than by rule: this
@@ -116,7 +124,63 @@ export function InvestigationRun() {
        * of the element rather than a conditional prop value.
        */}
       <Panel
-        {...(replay.state === "failed" ? {} : { title: "Findings" })}
+        /*
+         * **A named surface on a route is a keyboard stop, unconditionally**
+         * (ADR 0039, and Story 8.1's AC 8 — found by Task 8.1.4 running the
+         * check rather than by reading the component).
+         *
+         * `expectEveryRegionIsATabStop`'s population is `section[aria-labelledby]`
+         * — every NAMED section in the application, which `Panel` is the only
+         * producer of — and a titled `Panel` without this prop renders
+         * `tabIndex` absent, which `HTMLElement.tabIndex` reports as `-1`. So
+         * this route's one named surface was in that population and was not a
+         * stop: measured at `Findings @ tabIndex -1` against the running pair,
+         * before this prop was passed.
+         *
+         * `scrollable` is `overflow: auto` **and** `tabIndex={0}` on one
+         * element, which is the whole of what `Region` adds here — this route
+         * deliberately does not use `Region` itself, whose other two halves (an
+         * error boundary and the deferred-work tag) belong to a dashboard of
+         * independent regions rather than to one page with one subject.
+         *
+         * **The overflow half is inert and that is deliberate, not an
+         * oversight.** This panel's height is `auto` on a page with nothing
+         * below it, so there is no scrollport to scroll; ADR 0039's own rule is
+         * that every region gets the stop rather than only the ones currently
+         * overflowing, because which of them scrolls is a function of the
+         * viewport and of what a later story puts inside — and a tab stop that
+         * appears and disappears under a reader is the failure mode.
+         *
+         * **Passed with the title and never without it** — corrected at this
+         * task's own close, after a first draft passed it unconditionally on
+         * the reasoning that *a stop existing in two of three states is the
+         * thing being refused*.
+         *
+         * That reasoning was right about the two titled states and wrong about
+         * the third. `Panel` derives `aria-labelledby` from the title and has
+         * no `aria-label` of its own, so an untitled panel with `scrollable`
+         * is a `<section tabIndex={0}>` with **no accessible name at all** — a
+         * focusable stop a keyboard reader arrives at and a screen reader
+         * announces as nothing. Giving it a name instead would mean either
+         * putting `Findings` back over a sentence saying there are none (the
+         * defect the title is conditional for, above) or inventing a second,
+         * quieter name for one state, which is a surface renaming itself under
+         * a reader.
+         *
+         * So the untitled state keeps no stop, and nothing is lost by it:
+         * `expectEveryRegionIsATabStop`'s population is
+         * `section[aria-labelledby]` — a NAMED section — and an unnamed one is
+         * not in it, so AC 8 is satisfied in every state rather than evaded in
+         * one. What that state contains is a sentence, a `Try again` button
+         * that is its own tab stop, and a reference; the page's `<h1>` is what
+         * answers *what is this*, which is the same division
+         * `InvestigationRun`'s own title-dropping comment above argues for —
+         * the failure is a fact about the whole page rather than about a
+         * region of it.
+         */
+        {...(replay.state === "failed"
+          ? {}
+          : { title: "Findings", scrollable: true })}
         /*
          * **The subject's ticker, as the one anchor this page draws** (Task
          * 8.1.2, Story 8.1's AC 7 and the *names the subject* half of AC 9).
@@ -220,6 +284,30 @@ export function InvestigationRun() {
              * inherit a silent one.
              */
             subjectUntracked={false}
+            /*
+             * **This page IS the workspace link's destination, so it does not
+             * draw the link** (Task 8.1.4).
+             *
+             * Task 8.1.3's `Open investigation` link is keyed on
+             * `investigationId !== undefined`, which was unambiguous while
+             * `/securities/:symbol` was the only surface drawing this
+             * component. Here that condition is **always** true —
+             * `useInvestigationReplay` sets the id from the very run this page
+             * replays — so the link resolved to the address already in the
+             * reader's own bar: measured as
+             * `Open investigation|/investigations/0027f208-…` on the route of
+             * that same id. A link to the current page is not a destination,
+             * and `copy link address`, middle-click and the status bar all
+             * make that visible to a reader rather than only to a reviewer.
+             *
+             * Suppressed rather than the component being made to ask the
+             * question: this component is addressed by nothing and cannot
+             * know which page is drawing it. The caller knows, and
+             * `subjectUntracked` immediately above is the same shape — *the
+             * next surface that draws this component takes the decision
+             * rather than inherits a silent one*.
+             */
+            suppressWorkspaceLink
           />
         ) : pastCoverThreshold ? (
           /*

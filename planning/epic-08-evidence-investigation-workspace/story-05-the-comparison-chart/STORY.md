@@ -91,6 +91,20 @@ coverage edge, or with `ConfidenceMark`'s own dashed/dotted treatment for
 a real risk flagged at Gate 1 shaping and worth a second look once all
 three are drawn together.
 
+**Handed here by Story 8.1's own close — 2026-12-14: the workspace's
+two-column shell, not only the chart's own content, is this story's to
+build.** Story 8.1's own Design work section had assigned the layout —
+a two-column reading shape at `≥1440px` with findings as the primary
+column and "a reserved but empty slot for 8.5's chart beside it" — to
+itself, which would have meant building empty scaffolding four tasks
+ahead of the one feature that fills it. Corrected before Story 8.1's
+own close: `/investigations/:id` ships single-column at every width,
+and this story owns building the second column **at the point it has a
+real chart to put in it**, not a reserved placeholder. Read
+`apps/frontend/src/routes/InvestigationRun.module.css`'s own docblock
+before laying anything out — it independently reached the identical
+conclusion while building the narrower shell Story 8.1 did need.
+
 ## Out of scope
 
 - Multi-subject investigations — this chart compares the subject against
