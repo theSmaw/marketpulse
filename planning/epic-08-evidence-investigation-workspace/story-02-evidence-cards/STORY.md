@@ -1,6 +1,20 @@
 # Story 8.2 — Evidence Cards
 
-**Status:** Not started
+**Status:** All four tasks shipped (8.2.1–8.2.4, PRs #753–#756). 9 of 9
+acceptance criteria met — AC 2 met as a judgement rather than as
+literally worded (a string-literal `EvidenceId` brand, Product-Owner
+confirmed at Gate 1, means "never a cast" holds in spirit, not
+literally); AC 7's own three named source families corrected to the
+real five the shipped tools emit. Task 8.2.4 found the governing
+premise behind Tasks 8.2.1–8.2.3 — "this development machine has no
+local database" — was false (the Docker daemon was down, not the
+database), which let a real browser draw a second evidence kind and
+source family every earlier task record calls unreachable. One real
+gap was found only by looking at three tasks together: `EvidenceLedger`'s
+`stale` rendering has no reachable call site on any route today,
+recorded in `docs/GAPS.md` with a condition rather than an owner.
+[`WORKSPACE.md`](../WORKSPACE.md) §6 is this story's own account; §5
+carries the machine correction.
 **Epic:** [Epic 8 — Evidence & Investigation Workspace](../EPIC.md)
 **Depends on:** 8.1
 **Epic scope covered:** Evidence domain model, Evidence cards, Evidence provenance, Findings-to-evidence linking

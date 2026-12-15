@@ -161,3 +161,55 @@ records call unreachable on any machine here. A browser has now drawn
 one. Anything in this epic that reasons about which evidence shapes
 are producible should be re-taken against a store that is **up**
 rather than quoted from a task written while one was down.
+
+## 6. Story 8.2 (Evidence Cards): the workspace stops being six claims and becomes six claims each with its own evidence
+
+Every completed finding's row on `/investigations/:id` grows a chevron
+toggle (`showEvidence`, defaulting off — the security page's own
+checklist is unchanged). Pressing it discloses a new `EvidenceLedger`:
+one label/value field grid per real `Evidence` item (kind, security,
+source — through a shared `describeEvidenceSource` mapper — method, the
+observed and retrieved instants, and `rawData` verbatim in a monospace
+face, never a link), with every absent field drawn as nothing rather
+than a dash. An unevidenced finding draws one sentence in the claim's
+own register and no toggle at all; a `STEP_FAILED` row (no finding)
+grows no toggle either, since there is nothing to disclose.
+
+`EvidenceId` is a string-literal brand, like `FindingId` — a deliberate,
+Product-Owner-confirmed departure from the real-`Symbol` convention
+`AnomalyScore`/`Finding` use, because an opaque id with nothing to
+protect gets the weak brand by this repo's own stated rule. AC 2's
+"never a cast" is therefore met in spirit, not literally, and the
+story's own close says so plainly rather than rounding it up.
+
+**AC 7 named three source families; the shipped tools emit five** —
+`alpaca:iex`, `alpaca:sip`, `trailing-window`, `market-overview-pass`,
+and an interpolated `${provider}:${feed}` family. `describeEvidenceSource`
+covers the real vocabulary, found by reading the backend's own tools
+rather than taken from the acceptance criterion's own wording, with an
+unrecognised source rendering verbatim rather than guessed or dropped.
+§5 above is where this story's own corrected account of which source
+families a browser can actually reach now lives; every earlier
+reference in this story's own task files to "only `market-overview-pass`
+is reachable here" is now known false, left standing as a historical
+record of what was believed while the story was built rather than
+edited away.
+
+**One real gap was found only by looking at three tasks together,
+mirroring Story 8.1's own closing lesson.** `EvidenceLedger`'s `stale`
+rendering (a carried-forward second press's dimmed evidence) is real,
+correct code with no reachable call site on any route: the press hook
+that calls `resetForNewRun` is `/securities/:symbol`'s, where
+`showEvidence` is off, and the replay hook `/investigations/:id` reads
+has no press and no second run at all. `docs/GAPS.md` carries it with
+a condition — the first surface that draws the checklist with evidence
+on and can be pressed twice — rather than a story number.
+
+**What no machine and no person has seen**: `alpaca:iex`,
+`trailing-window` and the bare `${provider}:${feed}` families remain
+undrawn by any browser (they need a live socket, which no populated
+store alone reaches), and no real screen reader has heard the toggle's
+label, the per-item caption, or the `<dl>` structure — `docs/GAPS.md`'s
+sixteenth standing screen-reader entry. Nobody has watched any of this
+against a deployed backend; Epic 8 still has no `LIVE-REHEARSAL.md`
+row, unchanged since Story 8.1's own close.

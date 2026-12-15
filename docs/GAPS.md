@@ -8922,6 +8922,33 @@ and whether it reads as a sensible recovery or as a confusing jump.
 **Owner: the same person with the same screen reader**, before Epic 11
 hands any of this surface to an agent.
 
+## A SIXTEENTH entry for the standing screen-reader item — the evidence disclosure's toggle, caption and `<dl>` structure
+
+**Added 2026-12-15 by Story 8.2's own Phase 3 close.** `/investigations/:id`
+now has, on each finding row, a chevron toggle with a built `aria-label`
+("Show evidence for …"), and — inside the disclosed panel — a
+visually-hidden caption per evidence item and a `<dl>` of label/value
+pairs with fields that are present or genuinely absent rather than
+dashed. All three are proved structurally (`aria-expanded`, `aria-controls`,
+the caption's text content, the `<dl>`'s children) and by `expectNoAxeViolations`
+on an expanded card, which checks `definition-list`/`dlitem` structure
+and `color-contrast` — never by a person listening to what the sequence
+of toggle, caption and field list actually sounds like read aloud.
+
+**Nothing here is a defect a mechanical check could find**, the same
+shape every one of the fifteen entries above this one already carries,
+arriving on a sixteenth surface rather than a new question.
+
+**Re-measure:** with a real screen reader running, open a real
+`/investigations/:id`, tab to a finding's toggle, activate it, and
+listen to what is announced — the toggle's own label, then the
+panel's caption, then the first field pair — and judge whether that
+sequence reads as one coherent disclosure or as three unrelated
+announcements.
+
+**Owner: the same person with the same screen reader**, before Epic 11
+hands any of this surface to an agent.
+
 ## `EvidenceLedger`'s `stale` rendering has no reachable call site on any route, and only a holistic look at three tasks together shows it
 
 **Added 2026-12-15 by Task 8.2.4's own final pass**, which is the check
