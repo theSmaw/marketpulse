@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { readInvestigationEvent } from "./investigation-event.js";
 
+import type { WireInvestigationEvent } from "./investigation-event.js";
+
 // Every one of the six shapes this story emits, plus the two "never throw"
 // paths: `unreadable` for something malformed, `unsupported` for a type
 // this bundle has never heard of — `market-stream-protocol.ts`'s own
@@ -245,7 +247,14 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
     finding,
   });
 
-  it("decodes only the three fields the browser reads, off the FINDING's own stepId", () => {
+  // **This block was "decodes only the three fields the browser reads" until
+  // 2026-12-15 (Task 8.2.2), and that assertion is now wrong BY DESIGN** — the
+  // evidence it asserted was thrown away is the whole subject of Story 8.2. It
+  // is rewritten rather than deleted, because what it was really holding is
+  // still true and still worth holding: the finding's own `stepId` is the one
+  // home for *which row*, and `id`/`type` stay undeclared because nothing in
+  // this bundle reads either.
+  it("decodes an evidenced finding with every field an item can carry", () => {
     const decoded = readInvestigationEvent(
       frame({
         evidenced: true,
@@ -256,18 +265,22 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
         confidence: "SUPPORTED",
         evidence: [
           {
+            evidenceId: "finding-1:0",
             kind: "market_observation",
             source: "alpaca:iex",
+            observedAt: "2026-11-23T14:01:00.000Z",
             retrievedAt: "2026-11-23T14:01:00.500Z",
+            method: "pearsonCorrelation",
+            security: "NVDA",
             rawData: "trailing-window:NVDA",
           },
         ],
       }),
     );
 
-    // `INVESTIGATION_STARTED`'s own shipped precedent of partial decoding:
-    // the id, the type, the discriminant and the evidence are all on the
-    // wire and read by nothing in this bundle, so they are not declared.
+    // `id` and `type` are on the wire and read by nothing here, so they are
+    // still not declared — `INVESTIGATION_STARTED`'s own partial-decoding
+    // precedent, narrowed to the fields that genuinely have no reader.
     expect(decoded).toStrictEqual({
       kind: "event",
       event: {
@@ -278,9 +291,174 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
           stepId: "step-1",
           claim: "−4.20% over 5 min — 94th of 4,620",
           confidence: "SUPPORTED",
+          evidenced: true,
+          evidence: [
+            {
+              evidenceId: "finding-1:0",
+              kind: "market_observation",
+              source: "alpaca:iex",
+              observedAt: "2026-11-23T14:01:00.000Z",
+              retrievedAt: "2026-11-23T14:01:00.500Z",
+              method: "pearsonCorrelation",
+              security: "NVDA",
+              rawData: "trailing-window:NVDA",
+            },
+          ],
         },
       },
     });
+  });
+
+  it("keeps an absent observedAt, method and security ABSENT, never present-as-undefined", () => {
+    // **The real breadth item from this machine's own run** (Task 8.2.1's
+    // verbatim transcript): `market-overview-pass`, three absent optionals,
+    // and it is the only evidenced finding any machine here can produce. The
+    // assertion is `in`, never `=== undefined`: under
+    // `exactOptionalPropertyTypes` those are different types, and a surface
+    // drawing a dash for a fabricated instant is exactly what ADR 0029
+    // forbids.
+    const decoded = readInvestigationEvent(
+      frame({
+        evidenced: true,
+        id: "finding-5",
+        stepId: "step-5",
+        type: "MARKET_BREADTH",
+        claim: "334 up, 165 down, 2 flat of 501 measured on 2026-09-11",
+        confidence: "SUPPORTED",
+        evidence: [
+          {
+            evidenceId: "finding-5:0",
+            kind: "market_observation",
+            source: "market-overview-pass",
+            retrievedAt: "2026-12-15T06:39:08.174Z",
+            rawData: "market-overview-pass:breadth",
+          },
+        ],
+      }),
+    );
+
+    expect(decoded.kind).toBe("event");
+    if (decoded.kind !== "event") return;
+    const { finding } = decoded.event as Extract<
+      WireInvestigationEvent,
+      { type: "FINDING_CREATED" }
+    >;
+    expect(finding.evidenced).toBe(true);
+    if (!finding.evidenced) return;
+
+    const [item] = finding.evidence;
+    expect(item).toStrictEqual({
+      evidenceId: "finding-5:0",
+      kind: "market_observation",
+      source: "market-overview-pass",
+      retrievedAt: "2026-12-15T06:39:08.174Z",
+      rawData: "market-overview-pass:breadth",
+    });
+    expect("observedAt" in item).toBe(false);
+    expect("method" in item).toBe(false);
+    expect("security" in item).toBe(false);
+  });
+
+  it("decodes an unevidenced finding's because word, with no evidence member at all", () => {
+    const decoded = readInvestigationEvent(
+      frame({
+        evidenced: false,
+        id: "finding-1",
+        stepId: "step-1",
+        type: "PRICE_OBSERVATION",
+        claim: "Last price — nothing observed to measure",
+        confidence: "UNKNOWN",
+        because: "nothing-observed",
+      }),
+    );
+
+    expect(decoded).toStrictEqual({
+      kind: "event",
+      event: {
+        type: "FINDING_CREATED",
+        seq: 5,
+        investigationId: "inv-1",
+        finding: {
+          stepId: "step-1",
+          claim: "Last price — nothing observed to measure",
+          confidence: "UNKNOWN",
+          evidenced: false,
+          because: "nothing-observed",
+        },
+      },
+    });
+  });
+
+  it("REFUSES an empty evidence array rather than reading it as nothing gathered", () => {
+    // `readWorkspaceCommandOutcome`'s own rule, one type over: an empty tuple
+    // is a malformed frame from a server this product wrote, and *gathered
+    // nothing* is the `because` arm's sentence by name. The frame is otherwise
+    // completely well-formed, so the empty array is the only thing under test.
+    expect(
+      readInvestigationEvent(
+        frame({
+          evidenced: true,
+          stepId: "step-1",
+          claim: "−4.20% over 5 min — 94th of 4,620",
+          confidence: "SUPPORTED",
+          evidence: [],
+        }),
+      ),
+    ).toMatchObject({ kind: "unreadable" });
+  });
+
+  it("REFUSES an evidenced arm whose item has no provenance in it", () => {
+    // A malformed ITEM takes the whole arm down where an unrecognised `kind`
+    // takes only the field — the asymmetry `readFindingEvidence` states: an
+    // item with no `source`, `retrievedAt` or `rawData` is a provenance record
+    // with no provenance in it, which is the fully-formed-record-about-nothing
+    // shape ADR 0029 refuses.
+    expect(
+      readInvestigationEvent(
+        frame({
+          evidenced: true,
+          stepId: "step-1",
+          claim: "−4.20% over 5 min — 94th of 4,620",
+          evidence: [{ evidenceId: "finding-1:0", kind: "market_observation" }],
+        }),
+      ),
+    ).toMatchObject({ kind: "unreadable" });
+  });
+
+  it("DROPS an evidence kind it does not recognise and keeps the item", () => {
+    // The shipped confidence rule, one vocabulary over: an evidence row with a
+    // real source, a real instant and a real reference is worth drawing with
+    // no kind label, and discarding it would delete a figure's provenance over
+    // a word a newer backend knows and this bundle does not.
+    const decoded = readInvestigationEvent(
+      frame({
+        evidenced: true,
+        stepId: "step-1",
+        claim: "−4.20% over 5 min — 94th of 4,620",
+        confidence: "SUPPORTED",
+        evidence: [
+          {
+            evidenceId: "finding-1:0",
+            kind: "sec_filing",
+            source: "alpaca:sip",
+            retrievedAt: "2026-11-23T14:01:00.500Z",
+            rawData: "market_bars:NVDA",
+          },
+        ],
+      }),
+    );
+
+    expect(decoded.kind).toBe("event");
+    if (decoded.kind !== "event") return;
+    const { finding } = decoded.event as Extract<
+      WireInvestigationEvent,
+      { type: "FINDING_CREATED" }
+    >;
+    if (!finding.evidenced) throw new Error("expected the evidenced arm");
+    const [item] = finding.evidence;
+    expect("kind" in item).toBe(false);
+    expect(item.source).toBe("alpaca:sip");
+    expect(item.rawData).toBe("market_bars:NVDA");
   });
 
   it("DROPS a confidence level it does not recognise and keeps the claim", () => {
@@ -289,11 +467,18 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
     // producer is being honest in — and must not take the claim down with
     // it. A row with a measured figure and no confidence mark is the same
     // honest-absence shape an `inapplicable` step already draws.
+    // **The frame carries a real arm since Task 8.2.2** — it carried neither
+    // before, which decoded fine while the finding was three fields and is a
+    // malformed frame now that the discriminant is read. The subject of this
+    // test is the confidence drop, so the rest of the frame is the honest
+    // shape `toWireFinding` actually sends.
     const decoded = readInvestigationEvent(
       frame({
         stepId: "step-1",
         claim: "−4.20% over 5 min — 94th of 4,620",
         confidence: "COROBORATED",
+        evidenced: false,
+        because: "too-few-samples",
       }),
     );
 
@@ -306,12 +491,14 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
         finding: {
           stepId: "step-1",
           claim: "−4.20% over 5 min — 94th of 4,620",
+          evidenced: false,
+          because: "too-few-samples",
         },
       },
     });
   });
 
-  it("answers unreadable for a missing finding, a missing stepId or an empty claim", () => {
+  it("answers unreadable for a missing finding, a missing stepId, an empty claim or no arm at all", () => {
     expect(readInvestigationEvent(frame(undefined))).toMatchObject({
       kind: "unreadable",
     });
@@ -320,6 +507,21 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
     );
     expect(
       readInvestigationEvent(frame({ stepId: "step-1", claim: "" })),
+    ).toMatchObject({ kind: "unreadable" });
+    // **No `evidenced` discriminant at all** (Task 8.2.2) — `toWireFinding`
+    // sends one on both arms precisely so a browser need not infer the arm
+    // from which field is present, so a frame without one is malformed rather
+    // than a third "we do not know" state for every surface to branch on.
+    expect(
+      readInvestigationEvent(
+        frame({ stepId: "step-1", claim: "A claim", confidence: "SUPPORTED" }),
+      ),
+    ).toMatchObject({ kind: "unreadable" });
+    // And an unevidenced arm with no word in it.
+    expect(
+      readInvestigationEvent(
+        frame({ stepId: "step-1", claim: "A claim", evidenced: false }),
+      ),
     ).toMatchObject({ kind: "unreadable" });
   });
 });

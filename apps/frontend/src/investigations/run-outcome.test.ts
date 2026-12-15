@@ -35,6 +35,7 @@ const step = (
   durationMs: status === "completed" || status === "failed" ? 3 : undefined,
   claim: confidence === undefined ? undefined : "A claim",
   confidence,
+  evidence: undefined,
   stale: false,
 });
 

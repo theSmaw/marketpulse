@@ -6,7 +6,10 @@
 // "the one step" is the difference between that story widening an array and
 // that story rewriting this file.
 
-import type { WireInvestigationEvent } from "./investigation-event.js";
+import type {
+  WireEvidence,
+  WireInvestigationEvent,
+} from "./investigation-event.js";
 import {
   FINDING_TYPE_FOR_TOOL,
   TOOL_INAPPLICABILITIES,
@@ -35,6 +38,26 @@ import {
  * drawing nothing.
  */
 export type ChecklistStepStatus = "queued" | "running" | "completed" | "failed";
+
+/**
+ * **What licenses this row's claim** (Task 8.2.2) — the domain's own two arms,
+ * never a flat nullable array.
+ *
+ * `EvidencedFinding.evidence` is a non-empty tuple and `UnevidencedFinding` has
+ * **no evidence member at all**, so a card is a rendering of which arm arrived
+ * rather than of a count: *gathered nothing because there was nothing to
+ * gather* is the `because` arm, and *zero evidence items* is a shape this view
+ * cannot express. A reader therefore never branches on `items.length`.
+ *
+ * `items` rather than a second `evidence`, so a reader writes
+ * `step.evidence.items` and not `step.evidence.evidence`.
+ */
+export type StepEvidenceView =
+  | {
+      readonly evidenced: true;
+      readonly items: readonly [WireEvidence, ...WireEvidence[]];
+    }
+  | { readonly evidenced: false; readonly because: string };
 
 export interface ChecklistStepView {
   /** `undefined` only for the client-optimistic placeholder row painted
@@ -73,6 +96,24 @@ export interface ChecklistStepView {
    * read on its first commit rather than a prop threaded through afterwards.
    */
   readonly confidence: Confidence | undefined;
+  /**
+   * **What licenses the claim** (Task 8.2.2) — see {@link StepEvidenceView}.
+   *
+   * `undefined` **exactly where {@link claim} is**, and that coupling is the
+   * invariant this field is written around rather than a coincidence: the two
+   * are written together by `FINDING_CREATED` and cleared together by both
+   * stale-clearing sites, so no surface can ever draw a previous run's
+   * evidence under a claim that is no longer there. A third state — a claim
+   * with unknown evidence — exists only for a row whose outcome was
+   * `inapplicable`, which mints no finding at all and whose claim is built in
+   * this reducer rather than arriving on one.
+   *
+   * **Nothing draws it yet.** Task 8.2.3 ships the ledger; this task puts the
+   * value on the view so that component reads something real on its first
+   * commit rather than having a prop threaded through afterwards — Task
+   * 7.3.1's own arrangement for `confidence`, repeated deliberately.
+   */
+  readonly evidence: StepEvidenceView | undefined;
   /**
    * **A second press's own carried-forward claim, not yet replaced by this
    * run's own finding** (Task 7.3.3, AC 11). `false` everywhere except a row
@@ -154,6 +195,7 @@ const PLACEHOLDER_STEP: ChecklistStepView = {
   durationMs: undefined,
   claim: undefined,
   confidence: undefined,
+  evidence: undefined,
   stale: false,
 };
 
@@ -232,6 +274,16 @@ export function resetForNewRun(previous: ChecklistState): ChecklistState {
             ...PLACEHOLDER_STEP,
             claim: step.claim,
             confidence: step.confidence,
+            // **Carried with the claim it belongs to, EXPLICITLY** (Task
+            // 8.2.2). Evidence must never outlive its claim, and here the
+            // claim itself survives — dimmed — so the honest carry is both
+            // together: dropping the evidence would leave a stale claim whose
+            // card said it had gathered nothing, which is a different and
+            // false statement about the previous run rather than an absence.
+            // Written out rather than left to `PLACEHOLDER_STEP`'s own
+            // `undefined`, because the defect this clause exists to prevent is
+            // precisely a new field whose behaviour here was never decided.
+            evidence: step.evidence,
             stale: true,
           },
     ),
@@ -374,14 +426,28 @@ export function applyInvestigationEvent(
           // (`SUPPORTED`, say), and spreading `...step` alone would leave
           // that stale confidence sitting beside this run's own claim,
           // which has none. Caught by this task's own test before it
-          // reached a browser.
+          // reached a browser. **And `evidence` for the same reason since Task
+          // 8.2.2** — a third field whose stale copy would otherwise sit
+          // beside this run's own claim, which is the same defect this comment
+          // already records once.
           confidence: undefined,
+          evidence: undefined,
           stale: false,
         })),
       };
     }
 
-    case "FINDING_CREATED":
+    case "FINDING_CREATED": {
+      // **The claim and what licenses it are written in one place** (Task
+      // 8.2.2), from the frame's own discriminant rather than from whether a
+      // field happens to be present — `toWireFinding` sends `evidenced` on
+      // both arms for exactly this, and the decoder has already refused a
+      // frame it could not place.
+      const { finding } = event;
+      const evidence: StepEvidenceView = finding.evidenced
+        ? { evidenced: true, items: finding.evidence }
+        : { evidenced: false, because: finding.because };
+
       // **Keyed on the FINDING's own `stepId`**, which is the one home for
       // *which step produced this* — the envelope deliberately carries no
       // second copy, so there is no second field here to disagree with it.
@@ -395,13 +461,15 @@ export function applyInvestigationEvent(
       // is replaced by a real one here, not merely covered by it.
       return {
         ...state,
-        steps: updateStep(state.steps, event.finding.stepId, (step) => ({
+        steps: updateStep(state.steps, finding.stepId, (step) => ({
           ...step,
-          claim: event.finding.claim,
-          confidence: event.finding.confidence,
+          claim: finding.claim,
+          confidence: finding.confidence,
+          evidence,
           stale: false,
         })),
       };
+    }
 
     case "STEP_COMPLETED":
       // **A row still `stale` here never got THIS run's own
@@ -419,7 +487,14 @@ export function applyInvestigationEvent(
           status: "completed",
           completedAt: step.startedAt,
           durationMs: event.durationMs,
-          ...(step.stale ? { claim: undefined, confidence: undefined } : {}),
+          // **`evidence` is cleared with the claim, never after it** (Task
+          // 8.2.2) — the whole of the latent defect that task was written to
+          // close: a clause that cleared `claim` and `confidence` and said
+          // nothing about evidence would leave a previous run's provenance
+          // sitting under a row with nothing to license.
+          ...(step.stale
+            ? { claim: undefined, confidence: undefined, evidence: undefined }
+            : {}),
           stale: false,
         })),
       };
@@ -447,7 +522,14 @@ export function applyInvestigationEvent(
           status: "failed",
           completedAt: step.startedAt,
           durationMs: event.durationMs,
-          ...(step.stale ? { claim: undefined, confidence: undefined } : {}),
+          // **`evidence` is cleared with the claim, never after it** (Task
+          // 8.2.2) — the whole of the latent defect that task was written to
+          // close: a clause that cleared `claim` and `confidence` and said
+          // nothing about evidence would leave a previous run's provenance
+          // sitting under a row with nothing to license.
+          ...(step.stale
+            ? { claim: undefined, confidence: undefined, evidence: undefined }
+            : {}),
           stale: false,
         })),
       };

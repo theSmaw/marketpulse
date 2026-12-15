@@ -89,7 +89,25 @@ const findingCreated = (
   type: "FINDING_CREATED",
   seq,
   investigationId: HELD_ID,
-  finding: { stepId, claim, confidence },
+  // **The arm is part of the shape since Task 8.2.2** — see
+  // `use-investigation.test.ts`'s own note: a frame with no `evidenced`
+  // discriminant is malformed, and omitting it here made a replayed log's
+  // claims disappear.
+  finding: {
+    stepId,
+    claim,
+    confidence,
+    evidenced: true,
+    evidence: [
+      {
+        evidenceId: `${stepId}-finding:0`,
+        kind: "market_observation",
+        source: "alpaca:iex",
+        retrievedAt: "2026-12-10T14:00:00.100Z",
+        rawData: `current-market-state:${stepId}`,
+      },
+    ],
+  },
 });
 
 const stepCompleted = (seq: number, stepId: string, durationMs: number) => ({
