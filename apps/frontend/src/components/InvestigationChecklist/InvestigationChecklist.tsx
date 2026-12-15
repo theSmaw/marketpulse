@@ -1,3 +1,4 @@
+import { useId, useState } from "react";
 import { Link } from "react-router";
 
 import type {
@@ -15,6 +16,8 @@ import { investigationPath } from "../../routes/paths.js";
 import a11y from "../../styles/a11y.module.css";
 import { linkClassName } from "../Button/Button.js";
 import { ConfidenceMark } from "../ConfidenceMark/ConfidenceMark.js";
+import { EvidenceLedger } from "../EvidenceLedger/EvidenceLedger.js";
+import { Icon } from "../Icon/Icon.js";
 import { LifecycleGlyph } from "../LifecycleGlyph/LifecycleGlyph.js";
 import type { LifecycleState } from "../LifecycleGlyph/LifecycleGlyph.js";
 import { Marker } from "../Marker/Marker.js";
@@ -192,6 +195,25 @@ export interface InvestigationChecklistProps {
    * exactly what Task 8.1.3 shipped.
    */
   readonly suppressWorkspaceLink?: boolean;
+  /**
+   * **May a reader open each row's evidence?** (Task 8.2.3) — `true` grows a
+   * chevron toggle in a fourth grid column and nothing else; `false` draws
+   * exactly what Story 7.5 shipped, to the pixel.
+   *
+   * **Optional and defaulting to `false`, `suppressWorkspaceLink`'s own shape
+   * above rather than `subjectUntracked`'s.** Gate 1 settled that the evidence
+   * disclosure belongs to the workspace route alone: `/securities/:symbol`'s
+   * own panel is already 603px before any press and 781px with six rows at
+   * 390×780 (this file's own header), and a surface whose whole subject is one
+   * investigation is where there is room to read its provenance. So the
+   * default is the shipped behaviour and `InvestigationRun.tsx` is the one
+   * caller that opts in — the forty-odd fixtures, stories and
+   * `SecurityExplorer`'s own call site are unchanged by this task.
+   *
+   * It is a question a caller can only get wrong by being the wrong surface,
+   * which is that prop's own stated test for when a default is safe.
+   */
+  readonly showEvidence?: boolean;
 }
 
 export function InvestigationChecklist({
@@ -200,6 +222,7 @@ export function InvestigationChecklist({
   pastCoverThreshold,
   subjectUntracked,
   suppressWorkspaceLink = false,
+  showEvidence = false,
 }: InvestigationChecklistProps) {
   const outcome =
     checklist === undefined ? undefined : describeRunOutcome(checklist);
@@ -232,6 +255,7 @@ export function InvestigationChecklist({
               step={step}
               breathing={step.status === "running" && pastCoverThreshold}
               neverRan={stepNeverRan(checklist, step)}
+              showEvidence={showEvidence}
               droppedSentence={
                 checklist.connectionLost && index === checklist.steps.length - 1
                   ? CONNECTION_LOST_SENTENCE
@@ -409,8 +433,11 @@ function Row({
   breathing,
   neverRan,
   droppedSentence,
+  showEvidence,
 }: {
   readonly step: ChecklistStepView;
+  /** See `InvestigationChecklistProps.showEvidence`. */
+  readonly showEvidence: boolean;
   /** Past the 160 ms cover threshold — see `InvestigationChecklistProps
    * .pastCoverThreshold`. Never derived from `step` alone. */
   readonly breathing: boolean;
@@ -422,9 +449,33 @@ function Row({
   readonly neverRan: boolean;
   readonly droppedSentence: string | undefined;
 }) {
+  // **One open flag per row, held here and nowhere else** — "multiple rows may
+  // be expanded independently; no persisted selection model" (this task's own
+  // Work section). There is no selection model in this product until Story 8.4,
+  // and a shared one invented here would be the thing that story then has to
+  // unpick. The hooks sit above the dropped-row early return because they must:
+  // a conditional hook is a different component on the next render.
+  const disclosureId = useId();
+  const [open, setOpen] = useState(false);
+
+  const evidence = step.evidence;
+  // **A `STEP_FAILED` row grows no toggle at all**, and that is an absence to
+  // preserve rather than a case to add (Task 8.2.1's own amendment): a step that
+  // threw mints no finding, so it carries neither `Evidence` nor a `because`
+  // word and there is nothing whatsoever for a disclosure to disclose. The same
+  // is true of a queued row, a running row and an `inapplicable` one — all four
+  // reach here with `evidence === undefined`, which is the one condition.
+  const disclosable = showEvidence && evidence !== undefined;
+
   if (droppedSentence !== undefined) {
     return (
-      <li className={cx(styles.row)} data-step="dropped">
+      <li
+        className={cx(
+          styles.row,
+          showEvidence ? styles.rowDisclosable : undefined,
+        )}
+        data-step="dropped"
+      >
         <span
           aria-hidden="true"
           className={cx(styles.glyph, styles.glyphQueued)}
@@ -435,13 +486,18 @@ function Row({
           {droppedSentence}
         </p>
         <p className={cx(styles.duration)}>{NBSP}</p>
+        {showEvidence ? <ToggleReserve /> : null}
       </li>
     );
   }
 
   return (
     <li
-      className={cx(styles.row, breathing ? styles.running : undefined)}
+      className={cx(
+        styles.row,
+        breathing ? styles.running : undefined,
+        showEvidence ? styles.rowDisclosable : undefined,
+      )}
       // **A row's own status, readable from outside** — the same
       // `data-arrival` idiom `SecurityIdentity` already publishes for its
       // mark, and for the same reason: a row carries no role and no
@@ -483,6 +539,59 @@ function Row({
             : NBSP
           : `${String(step.durationMs)} ms`}
       </p>
+      {/*
+       * **The disclosure, in a FOURTH grid area rather than around the three
+       * that shipped** (Task 8.2.3). Wrapping `glyph | description | duration`
+       * in a button was the obvious shape and is the wrong one twice over: it
+       * would make the whole row one enormous control whose accessible name is
+       * the description, the duration and the claim run together, and it would
+       * put the three shipped areas inside a new box whose geometry nothing has
+       * measured. The fourth column is additive, and the three areas' own
+       * declarations are byte-identical — see `.rowDisclosable`.
+       *
+       * **Chevron only** (Gate 1's decision), rotated a quarter turn when open,
+       * which is `UniverseTable`'s own twelve-band disclosure recipe reused
+       * rather than a second one invented. No word beside it: the row already
+       * carries three strings and a fourth reading `Evidence` would be a label
+       * for a control whose target names itself the moment it opens.
+       *
+       * **An explicit `aria-label` built from the step's own description**,
+       * because a chevron has no accessible name at all and `Show evidence`
+       * repeated six times down a page tells a listener nothing about which one
+       * they are on. `aria-expanded` is what carries the state — the rotation is
+       * not the only encoding of it, which is what lets the rotation be this
+       * quiet — and `aria-controls` names the panel, which stays in the DOM
+       * while shut (`hidden`) so the reference never dangles.
+       *
+       * A bare `<button type="button">` rather than a `Button`: that component
+       * is a bounded control with a height, a padding and three variants, and
+       * this is a 16px glyph inside a 26px row. `UniverseTable`'s own band
+       * states the same distinction in the same words.
+       */}
+      {disclosable ? (
+        <button
+          type="button"
+          className={cx(styles.toggle)}
+          aria-expanded={open}
+          aria-controls={disclosureId}
+          aria-label={`${SHOW_EVIDENCE_LABEL} ${step.description ?? ""}`.trim()}
+          data-step-evidence="toggle"
+          onClick={() => {
+            setOpen(!open);
+          }}
+        >
+          <span
+            className={cx(
+              styles.chevron,
+              open ? styles.chevronOpen : undefined,
+            )}
+          >
+            <Icon name="chevronRight" />
+          </span>
+        </button>
+      ) : showEvidence ? (
+        <ToggleReserve />
+      ) : null}
       {/*
        * **The claim, on the row's second line** (Task 7.3.2, replacing Task
        * 7.3.1's deliberately unstyled `<p>`).
@@ -562,9 +671,69 @@ function Row({
           {step.claim}
         </p>
       )}
+      {/*
+       * **The panel the toggle controls.**
+       *
+       * It stays in the DOM while shut, hidden by the `hidden` attribute, for
+       * one reason: `aria-controls` must name an element that exists, and a
+       * reference that dangles while collapsed is a promise about *move to
+       * controlled element* that nothing can keep. `.evidence` deliberately
+       * declares **no `display`** — a class that did would beat the UA's own
+       * `[hidden] { display: none }` and leave a shut row drawing its evidence,
+       * which is the trap `hidden` has in a CSS-Modules codebase.
+       *
+       * Its **content** is mounted only while open, so six shut rows build six
+       * nothings rather than six ledgers, and a `useId` inside the ledger is
+       * not spent on a card nobody has asked for.
+       */}
+      {disclosable ? (
+        <div className={cx(styles.evidence)} id={disclosureId} hidden={!open}>
+          {open ? (
+            <EvidenceLedger
+              evidence={evidence}
+              label={step.description ?? ""}
+              stale={step.stale}
+            />
+          ) : null}
+        </div>
+      ) : null}
     </li>
   );
 }
+
+/**
+ * **Room where a toggle would be, and nothing else** — `.duration`'s own `8ch`
+ * reserve one column over, for the identical reason.
+ *
+ * Without it, a row that cannot disclose anything (a `STEP_FAILED` row, a
+ * queued row, an `inapplicable` one) draws its duration hard against the panel's
+ * right edge while its neighbours draw theirs a chevron's width in, so a column
+ * of five figures reads as misaligned. Each `<li>` is its own grid, so nothing
+ * but a reserve can line them up.
+ *
+ * `aria-hidden` and empty: it is not a control, has no name, and must not reach
+ * a listener as an unlabelled anything.
+ */
+function ToggleReserve() {
+  return <span aria-hidden="true" className={cx(styles.toggleReserve)} />;
+}
+
+/**
+ * **What the disclosure's accessible name opens with** (Task 8.2.3) — the step's
+ * own description follows it, so a listener hears `Show evidence for Compare
+ * against sector benchmark` rather than the sixth identical `Show evidence` on
+ * one page.
+ *
+ * It does not flip to `Hide evidence` when open: a name that changes under a
+ * listener already on the control is not reliably re-read by anything, which is
+ * `UniverseTable`'s own measured finding about `Collapse all`/`Expand all`.
+ * `aria-expanded` is what says which way it goes, and it is spoken at the moment
+ * the listener presses it.
+ *
+ * Exported so the label is asserted by identity rather than re-typed, which is
+ * {@link OPEN_INVESTIGATION_LABEL}'s own precedent in this file.
+ */
+export const SHOW_EVIDENCE_LABEL = "Show evidence for";
 
 /**
  * **This surface's mapping from a STEP status onto a lifecycle state, and a

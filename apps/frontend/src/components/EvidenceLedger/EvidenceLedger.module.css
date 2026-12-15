@@ -1,0 +1,181 @@
+/*
+ * **One step's evidence, disclosed under its own checklist row** (Task 8.2.3).
+ *
+ * No new geometry invented: the rhythm is `InvestigationChecklist.module.css`'s
+ * and `AbnormalMove.module.css`'s — `--space-8` between a label and its figure,
+ * `--font-size-micro` for everything that is not a headline — because this
+ * ledger opens *inside* a checklist row and a different rhythm there would read
+ * as a second component rather than as that row saying more.
+ *
+ * **Zero new colour, and the whole surface is achromatic.** The design canvas
+ * was unreachable while this was built (`DesignSync` needs a login this session
+ * did not have), so the treatment is deliberately the in-repo
+ * `UniverseTable`-disclosure vocabulary re-used rather than a new visual
+ * language invented without the canvas to reconcile against — stated here
+ * rather than presented as a choice. What distinguishes a label from its value
+ * is weight, case and hierarchy; nothing here spends a hue, so the card reads
+ * identically in greyscale.
+ */
+
+/*
+ * The stack of items. `--space-8` between two items, which is `.checklist`'s own
+ * gap between two rows — a second item is the same kind of sibling.
+ */
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin-top: var(--space-4);
+}
+
+/*
+ * One item.
+ *
+ * **A left spine rather than a box** — `VISUAL-LANGUAGE.md`'s most distinctive
+ * idiom (`--rule-strong` marks structure, and the hairline is the ordinary
+ * border), and the reason is this card sits inside a `<li>` inside a `<ul>`
+ * inside a `<Panel>`: a fourth bordered box there would be a box in a box in a
+ * box. The spine says *this hangs off the row above* with one line, and it is
+ * the one treatment that still reads at 390 where a bordered card would eat
+ * 32px of width for its own padding.
+ */
+.item {
+  border-left: var(--border-width) solid var(--rule-hairline);
+  padding-left: var(--space-8);
+}
+
+/*
+ * The kind — `OBSERVED` / `CALCULATED`, the micro label register this product
+ * already spends on `AbnormalMove`'s own band labels. It is what the item IS
+ * rather than a field of it, which is why it sits above the field grid and not
+ * inside it.
+ */
+.kind {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-micro);
+  letter-spacing: var(--letter-spacing-micro);
+  text-transform: uppercase;
+  font-weight: var(--font-weight-medium);
+  color: var(--ink-primary);
+}
+
+/*
+ * The field grid: a label column that sizes to its own longest word and a value
+ * column taking the rest.
+ *
+ * `max-content` rather than a spelled width, because the labels are a closed
+ * set of six words this component owns — a number here would be a measurement
+ * of today's vocabulary, re-taken every time a seventh field arrives.
+ */
+.fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: var(--space-8);
+  row-gap: var(--space-4);
+  margin: 0;
+}
+
+/*
+ * One label/value pair. A `<div>` inside the `<dl>` — valid in HTML5 and what
+ * makes a pair one grid item in each column rather than two independently
+ * placed children.
+ */
+.field {
+  /*
+   * **`display: contents` rather than `subgrid`**, so the `<dt>` and the
+   * `<dd>` are placed in the grid above directly. `subgrid` would express the
+   * same thing and is the tidier declaration, but it makes the alignment a
+   * property of a feature with a browser floor, where this works everywhere —
+   * and the element it removes from the box tree is a plain `<div>` with no
+   * semantics and no border, which is the one case where removing it costs
+   * nothing.
+   */
+  display: contents;
+}
+
+.label {
+  margin: 0;
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-micro);
+  letter-spacing: var(--letter-spacing-micro);
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+}
+
+.value {
+  margin: 0;
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-micro);
+  color: var(--ink-primary);
+}
+
+/*
+ * **The raw-data reference, across the whole width** — the longest value on the
+ * card and the only one a reader is expected to read back to somebody, so the
+ * label sits above it rather than beside it in a 40%-of-the-line column.
+ */
+.referenceField {
+  display: block;
+  grid-column: 1 / -1;
+  margin-top: var(--space-4);
+}
+
+/*
+ * **`--font-data` SPELLED, never composed across the module boundary.**
+ *
+ * `CurrentInvestigations.module.css`' `.command` is the same three
+ * declarations for the same reason, and the reason is mechanical:
+ * `a-compose-never-carries-an-override` refuses a `composes:` whose composing
+ * rule re-declares a property its target declares, because `composes`
+ * concatenates class names and **stylesheet order** decides the winner — this
+ * repository shipped `2026-09-11 · CLOSING PRICES` at the top of the landing
+ * page for a day on exactly that mistake.
+ *
+ * `0.92em` because the data face runs visually larger than the sans at the same
+ * size — `MarketTopology`'s own figure, reused rather than re-derived.
+ *
+ * **`overflow-wrap: anywhere` and emphatically no `text-overflow`.** A
+ * reference like `market-overview-pass:breadth` has no space in it, which is
+ * the classic cause of a 390px horizontal scroll; and an elided reference
+ * cannot be read back, which is the only thing a reference is for (AC 6). It is
+ * a `<dd>` and never an `<a>`: nothing in this product resolves one yet, and a
+ * link with nothing behind it is a defect this repository has already paid for.
+ */
+.reference {
+  margin: 0;
+  font-family: var(--font-data);
+  font-size: 0.92em;
+  color: var(--ink-primary);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * **A claim that gathered nothing** — one sentence, the claim line's own
+ * register (`.claim` in `InvestigationChecklist.module.css`), because it is a
+ * qualification of the row above rather than a figure of its own.
+ *
+ * It carries no marker and no status treatment: *not enough evidence* is
+ * invariant 5's own first-class, correct outcome, and a warning treatment here
+ * would read as a failure.
+ */
+.absence {
+  margin: var(--space-4) 0 0;
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-micro);
+  color: var(--ink-secondary);
+}
+
+/*
+ * **A second press's carried-forward evidence** — `--ink-disabled`, the same
+ * step down `.claimStale` and `ConfidenceMark`'s own `.stale` take, for the
+ * identical reason: this is provenance already superseded by the row's own next
+ * event rather than something a reader relies on right now. It is applied to
+ * the container and inherited, so no rule below has to re-state it.
+ */
+.stale,
+.stale .kind,
+.stale .value,
+.stale .reference {
+  color: var(--ink-disabled);
+}

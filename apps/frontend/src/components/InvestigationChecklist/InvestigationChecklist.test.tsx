@@ -9,8 +9,15 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { ChecklistState } from "../../investigations/index.js";
-import { CONNECTION_LOST_SENTENCE } from "../../investigations/index.js";
+import type {
+  ChecklistState,
+  ChecklistStepView,
+} from "../../investigations/index.js";
+import {
+  BREADTH_EVIDENCE,
+  CONNECTION_LOST_SENTENCE,
+  REFUSAL_EVIDENCE,
+} from "../../investigations/index.js";
 import { investigationPath } from "../../routes/paths.js";
 // **A router around every render in this file since Task 8.1.3**, aliased to
 // `render` so the forty-odd call sites below are unchanged: the component now
@@ -24,6 +31,7 @@ import {
   InvestigationChecklist,
   NOT_RUN_WORD,
   OPEN_INVESTIGATION_LABEL,
+  SHOW_EVIDENCE_LABEL,
   STEP_FAILED_SENTENCE,
   UNTRACKED_SUBJECT_SENTENCE,
 } from "./InvestigationChecklist.js";
@@ -398,6 +406,19 @@ describe("the claim and its confidence mark (Tasks 7.3.1, 7.3.2)", () => {
     // outside the `<ul>` entirely — so a whole-container count would read 1 and
     // say nothing about whether a row grew a handler. The row is still the
     // subject; the scope is now stated rather than implied.
+    //
+    // **And since Task 8.2.3 this list-level clause holds only while
+    // `showEvidence` is off, which is the default and is what every call site
+    // but `/investigations/:id` passes.** Story 8.2's evidence disclosure adds
+    // one real, deliberate focusable to a row — a chevron toggle in a fourth
+    // grid column, Gate 1's own decision — so the row's keyboard surface is
+    // **no longer** permanently empty. That is a scoped exception rather than a
+    // regression of AC 7: what that criterion was written to prevent is the
+    // CLAIM becoming pressable (a next author reaching for *click the mark to
+    // see the evidence*), and the clause below asserting exactly that is
+    // unchanged and now carries the weight. The toggle's own absence here, and
+    // its presence with `showEvidence`, are both asserted in this file's own
+    // `showEvidence` block.
     const list = container.querySelector("ul");
     if (list === null) throw new Error("expected the checklist list");
     expect(
@@ -1254,5 +1275,236 @@ describe("the workspace link (Task 8.1.3)", () => {
     );
 
     expect(screen.queryByRole("link")).toBeNull();
+  });
+});
+
+// **The evidence disclosure** (Task 8.2.3) — on only where `showEvidence` is
+// passed, which per Gate 1 is `/investigations/:id` alone.
+//
+// Every state below carries a REAL evidence view: `BREADTH_EVIDENCE` and
+// `REFUSAL_EVIDENCE` are built by running real facts through
+// `createEvidencedFinding`/`createUnevidencedFinding` → `toWireFinding` → the
+// real decoder → the real reducer, so nothing here hand-types a wire object.
+describe("the evidence disclosure (Task 8.2.3)", () => {
+  const BASE: ChecklistStepView = {
+    id: "step-1",
+    description: "Measure move",
+    status: "completed",
+    startedAt: "2026-11-16T14:00:00.000Z",
+    completedAt: "2026-11-16T14:00:00.120Z",
+    durationMs: 120,
+    claim: undefined,
+    confidence: "SUPPORTED",
+    evidence: undefined,
+    stale: false,
+  };
+
+  const EVIDENCED: ChecklistState = {
+    symbol: "NVDA",
+    investigationId: "inv-1",
+    steps: [
+      {
+        ...BASE,
+        id: "step-breadth",
+        description: "Measure market breadth",
+        claim: "334 up, 165 down, 2 flat of 501 measured on 2026-09-11",
+        evidence: BREADTH_EVIDENCE,
+      },
+      {
+        ...BASE,
+        id: "step-volume",
+        description: "Measure volume anomaly",
+        claim: "Volume rate — no stored distribution to rank against",
+        confidence: "UNKNOWN",
+        evidence: REFUSAL_EVIDENCE["no-distribution"],
+      },
+      {
+        // A `STEP_FAILED` row: a step that threw mints no finding at all, so it
+        // carries neither evidence nor a refusal word.
+        ...BASE,
+        id: "step-correlation",
+        description: "Measure correlation with the market",
+        status: "failed",
+        claim: undefined,
+        confidence: undefined,
+        evidence: undefined,
+      },
+    ],
+    runState: "completed",
+    connectionLost: false,
+  };
+
+  it("draws NOTHING new with `showEvidence` off — the security page's own call site (Done-when 2)", () => {
+    const { container } = render(
+      <InvestigationChecklist
+        checklist={EVIDENCED}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+      />,
+    );
+
+    const list = container.querySelector("ul");
+    if (list === null) throw new Error("expected the checklist list");
+    expect(list.querySelectorAll("button")).toHaveLength(0);
+    // The fourth grid column is not declared either, which is what keeps the
+    // three shipped areas byte-identical there.
+    expect(
+      container.querySelectorAll(`.${String(styles.rowDisclosable)}`),
+    ).toHaveLength(0);
+    expect(container.textContent).not.toContain("market-overview-pass");
+  });
+
+  it("grows one toggle per row that has something to disclose, and none on a failed row", () => {
+    render(
+      <InvestigationChecklist
+        checklist={EVIDENCED}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+        showEvidence
+      />,
+    );
+
+    // Two of the three rows: the evidenced one and the refused one. **Not** the
+    // failed one — it has no finding and therefore nothing to disclose, which is
+    // an absence this task preserves rather than a case it adds.
+    const toggles = screen.getAllByRole("button");
+    expect(toggles).toHaveLength(2);
+
+    const failedRow = document.querySelector('[data-step="failed"]');
+    expect(failedRow?.querySelectorAll("button")).toHaveLength(0);
+  });
+
+  it("names each toggle from its own step's description", () => {
+    render(
+      <InvestigationChecklist
+        checklist={EVIDENCED}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+        showEvidence
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: `${SHOW_EVIDENCE_LABEL} Measure market breadth`,
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: `${SHOW_EVIDENCE_LABEL} Measure volume anomaly`,
+      }),
+    ).toBeTruthy();
+  });
+
+  it("reveals that row's own evidence on a press, and only that row's", () => {
+    render(
+      <InvestigationChecklist
+        checklist={EVIDENCED}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+        showEvidence
+      />,
+    );
+
+    const breadth = screen.getByRole("button", {
+      name: `${SHOW_EVIDENCE_LABEL} Measure market breadth`,
+    });
+    expect(breadth.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(breadth);
+
+    expect(breadth.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("market-overview-pass:breadth")).toBeTruthy();
+    // The refused row beside it is untouched — no shared state, and a card is a
+    // property of the row rather than of the list.
+    expect(screen.queryByText(/recorded no evidence/)).toBeNull();
+  });
+
+  it("lets two rows be open at once, and closes each on its own press", () => {
+    render(
+      <InvestigationChecklist
+        checklist={EVIDENCED}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+        showEvidence
+      />,
+    );
+
+    const [breadth, volume] = screen.getAllByRole("button");
+    if (breadth === undefined || volume === undefined) {
+      throw new Error("expected two toggles");
+    }
+
+    fireEvent.click(breadth);
+    fireEvent.click(volume);
+
+    expect(screen.getByText("market-overview-pass:breadth")).toBeTruthy();
+    expect(screen.getByText(/recorded no evidence/)).toBeTruthy();
+
+    fireEvent.click(breadth);
+
+    expect(screen.queryByText("market-overview-pass:breadth")).toBeNull();
+    expect(screen.getByText(/recorded no evidence/)).toBeTruthy();
+  });
+
+  it("points `aria-controls` at a panel that exists while shut", () => {
+    // A reference that dangles while collapsed is a promise about *move to
+    // controlled element* nothing can keep — so the panel stays in the DOM,
+    // hidden, and this is the assertion that says so.
+    render(
+      <InvestigationChecklist
+        checklist={EVIDENCED}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+        showEvidence
+      />,
+    );
+
+    const breadth = screen.getByRole("button", {
+      name: `${SHOW_EVIDENCE_LABEL} Measure market breadth`,
+    });
+    const controlled = breadth.getAttribute("aria-controls");
+    if (controlled === null) throw new Error("expected an aria-controls");
+
+    const panel = document.getElementById(controlled);
+    expect(panel).not.toBeNull();
+    expect(panel?.hasAttribute("hidden")).toBe(true);
+
+    fireEvent.click(breadth);
+    expect(document.getElementById(controlled)?.hasAttribute("hidden")).toBe(
+      false,
+    );
+  });
+
+  it("leaves the CLAIM line with zero focusable elements, with the disclosure on", () => {
+    // AC 7's own surviving clause (see the note on the AC 7 test above): the
+    // toggle is a deliberate, scoped exception in a column of its own, and the
+    // claim itself is still a `<p>` with nothing in it a key press can reach.
+    const { container } = render(
+      <InvestigationChecklist
+        checklist={EVIDENCED}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+        showEvidence
+      />,
+    );
+
+    const claim = container.querySelector(`.${String(styles.claim)}`);
+    if (claim === null) throw new Error("expected a claim line");
+    expect(claim.tagName).toBe("P");
+    expect(claim.getAttribute("tabindex")).toBeNull();
+    expect(claim.getAttribute("role")).toBeNull();
+    expect(
+      claim.querySelectorAll(
+        "a, button, input, select, textarea, [tabindex], [role]",
+      ),
+    ).toHaveLength(0);
   });
 });

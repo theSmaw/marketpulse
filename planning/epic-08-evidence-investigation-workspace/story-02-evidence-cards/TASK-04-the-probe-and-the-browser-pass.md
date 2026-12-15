@@ -76,3 +76,22 @@ defect (the Story 8.1 precedent says to expect one), the fix lands here.
 
 <!-- Amendments from later tasks are appended here as:
 ## Amended by Task N.M.K — YYYY-MM-DD: <what changed> -->
+
+## Amended by Task 8.2.1 — 2026-12-15: probe a real run's actual shape,
+
+not an assumed six-card one.
+
+A real investigation on this developer's own machine completes with
+**five** `FINDING_CREATED` rows and **one `STEP_FAILED` row**
+(`calculate_rolling_correlation`, no database) — not six evidenced or
+unevidenced cards. Seed the probe run the same way: one real symbol,
+`POST /investigations`, read through to completion, then probe. Confirm
+by eye that the failed row draws no chevron toggle at all (nothing to
+disclose) and that its existing Story 7.5 treatment is undisturbed by
+the new fourth grid area the other rows gained. Only the `MARKET_BREADTH`
+row is evidenced on this machine — that is the one row this task can
+probe expanded for real against `/investigations/:id`; the other
+refusal rows cover AC 4's sentence-with-no-toggle case. The four other
+source families remain Storybook/fixture-only for this probe, which is
+worth a line in the story's own close rather than something this task
+needs to manufacture a database to fix.

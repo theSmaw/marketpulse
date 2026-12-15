@@ -97,6 +97,105 @@
 }
 
 /*
+ * **The evidence disclosure's own geometry — a FOURTH column and a THIRD row,
+ * applied only where `showEvidence` is on** (Task 8.2.3).
+ *
+ * `.row`'s own three areas above are **byte-identical** and that is the point:
+ * the security page's checklist resolves the same three tracks it has since
+ * Task 7.3.2, because this rule never applies there. A fourth track declared
+ * unconditionally would not have been free — grid gaps exist between tracks
+ * whether or not a track has anything in it, so an always-present toggle column
+ * would have moved every duration cell 8px left on a surface this task is not
+ * allowed to change.
+ *
+ * The toggle column is `auto`, sized by the glyph; the evidence row is the
+ * third, indented past the glyph exactly as the claim row is, so a disclosed
+ * card's left edge agrees with the claim above it by construction rather than
+ * by arithmetic.
+ */
+.rowDisclosable {
+  grid-template-columns: auto 1fr auto auto;
+  grid-template-areas:
+    "glyph description duration toggle"
+    ".     claim       claim    claim"
+    ".     evidence    evidence evidence";
+}
+
+/*
+ * **A chevron and nothing else** (Gate 1's decision) — `UniverseTable`'s own
+ * band disclosure, re-used rather than re-drawn, which is also what this task
+ * chose deliberately over inventing a treatment while the design canvas was
+ * unreachable.
+ *
+ * It declares no ground, no border and no height: the focus ring is the token
+ * layer's one global `:focus-visible` rule (a component declaring its own is
+ * answering a question already answered), and the control's own box is the
+ * glyph's. `line-height: 0` keeps the 1em icon from adding a descender's worth
+ * of height to a 26px row — the row's height is `.description`'s line box and
+ * must stay that way.
+ */
+.toggle {
+  grid-area: toggle;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--space-16);
+  padding: 0;
+  border: none;
+  background: none;
+  line-height: 0;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.toggle:hover {
+  color: var(--ink-primary);
+}
+
+/*
+ * The rotation — `UniverseTable.module.css`' `.groupChevron` pair exactly,
+ * including its own argument: the transform is **not** the only encoding of the
+ * state (`aria-expanded` carries it for a listener and the card itself carries
+ * it for everybody), which is what lets it be this quiet.
+ *
+ * `--motion-duration-quick` and no keyframes: this is a state PERSISTING rather
+ * than a fact arriving, which is the motion vocabulary's own distinction, and a
+ * transform transition is what that file already spends on a disclosure.
+ */
+.chevron {
+  display: inline-flex;
+  transition: transform var(--motion-duration-quick) var(--motion-ease-standard);
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+/*
+ * Room where a toggle would be — see `ToggleReserve`'s own docblock for why a
+ * row that can disclose nothing still holds the column. The same `min-width`
+ * as `.toggle`, so the two are interchangeable by construction.
+ */
+.toggleReserve {
+  grid-area: toggle;
+  min-width: var(--space-16);
+}
+
+/*
+ * The disclosed card's slot.
+ *
+ * **It declares no `display`, deliberately** — the element carries the `hidden`
+ * attribute while shut, and any `display` here would beat the user agent's own
+ * `[hidden] { display: none }` and leave a collapsed row drawing its evidence.
+ * That is the one real trap `hidden` has in a CSS-Modules codebase and it is
+ * worth the comment: nothing in `pnpm verify` can see it, and the symptom is a
+ * card that will not close.
+ */
+.evidence {
+  grid-area: evidence;
+}
+
+/*
  * **The surface moves, not the opacity** — `ChartPending.module.css`'s own
  * correction, carried over rather than relearned: fading would fade whatever
  * sits beneath this row too, and a block that is always fully opaque is the
