@@ -8921,3 +8921,47 @@ and whether it reads as a sensible recovery or as a confusing jump.
 
 **Owner: the same person with the same screen reader**, before Epic 11
 hands any of this surface to an agent.
+
+## `EvidenceLedger`'s `stale` rendering has no reachable call site on any route, and only a holistic look at three tasks together shows it
+
+**Added 2026-12-15 by Task 8.2.4's own final pass**, which is the check
+Story 8.1's close proved is load-bearing: each of Story 8.2's three prior
+tasks is individually correct and the gap is in the space between them.
+
+`EvidenceLedger` takes a `stale` prop and `EvidenceLedger.module.css`
+declares a `.stale` rule for it — a carried-forward second press's
+provenance, dimmed to `--ink-disabled` beside the claim it belongs to,
+exactly as `.claimStale` and `ConfidenceMark`'s own `stale` do. The
+reducer really does carry `ChecklistStepView.evidence` through
+`resetForNewRun` (Task 8.2.2), so the state it draws is real and the
+code is right. **It is nevertheless unreachable today**, and the reason
+is a pair of facts neither task could see alone:
+
+- `resetForNewRun` is called from `use-investigation.ts` — the **press**
+  hook, whose only caller is `/securities/:symbol`, where `showEvidence`
+  is `false` and no ledger is drawn at all.
+- `/investigations/:id` is the only surface with `showEvidence` on, and
+  it reads `use-investigation-replay.ts`, which has **no press, no
+  second run and no `resetForNewRun`** — its own header says so.
+
+So the one surface that can draw a stale ledger never has a stale one,
+and the one surface that has stale state never draws a ledger. The path
+is exercised by a unit test and a Storybook story and has been rendered
+by no route, on any machine. **This is not a defect**: it is the
+shipped, correct treatment of a state that becomes reachable the moment
+either half moves, and building it now rather than later is the cheaper
+side of the trade — the alternative is a dimmed claim sitting above
+provenance drawn at full strength.
+
+**Re-measure:** `grep -n "resetForNewRun" apps/frontend/src/investigations/*.ts`
+and `grep -rn "showEvidence" apps/frontend/src/routes/`. If one call site
+appears in a file the other's surface reads, the path is reachable and
+this entry is discharged — open that route, press twice, and confirm the
+disclosed card dims with the claim above it rather than staying bright.
+
+**Owner: the first surface that draws `InvestigationChecklist` with
+`showEvidence` on AND can be pressed a second time** — Story 8.3's band
+move and Story 8.5's chart both touch this component, and either could
+be it; so could a later decision to turn the disclosure on for the
+security page, which Story 8.2's own Gate 1 refused on a measurement
+(`603px` before any press at 390×780) rather than on principle.

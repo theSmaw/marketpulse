@@ -115,11 +115,49 @@ were insufficient.
 ## 4. What no machine had ever run, until this story's own close
 
 `e2e/specs/investigation-workspace.spec.ts` is the first automated
-browser test of any of this. This development machine has no local
-PostgreSQL, so every one of this story's four tasks verified its own
+browser test of any of this. ~~This development machine has no local
+PostgreSQL~~ — **false, and corrected 2026-12-15 by Task 8.2.4**: see
+§5. The rest of the paragraph is the dated record of Story 8.1 and
+stands. Every one of this story's four tasks verified its own
 work by reconstructing the real browser behaviour by hand, against a
 running pair, rather than through the gated suite — a real, named gap
 at every task's own close. The spec's first actual execution happened
 on this story's own closing PR's CI run: 9 of 9 passed, inside a full
 357-test suite run, the first time any of this has been proven by a
 machine rather than by a person reading a screenshot.
+
+## 5. This machine CAN run the browser suite, and four task files said otherwise for a week
+
+**Corrected 2026-12-15 by Task 8.2.4**, which went to run `pnpm e2e`
+rather than reading that it could not.
+
+Story 8.1's four task files, §4 above and Task 8.2.3's own record all
+state that this development machine has **no local PostgreSQL**. It
+has one: a migrated database holding 516 securities and roughly 48
+million bars. What was down was the **Docker daemon**, and
+`pnpm ready` reports that as `✗ database 127.0.0.1:5432 ECONNREFUSED
+— not running; `pnpm db` starts it` — a line that reads, at a glance,
+exactly like _this machine has no database_. `open -a Docker`,
+`pnpm db`, `pnpm migrate` (`Nothing pending`) and `pnpm universe`
+(`516 unchanged`) took under three minutes.
+
+Two things follow, and both matter more than the correction itself.
+
+**The full suite runs here.** Task 8.2.4 ran it: **365 passed**, one
+known pre-existing flake red under a load average of 20.46 and clean
+on a settled re-run. Story 8.1's _CI is the first actual execution_
+caveat is a fact about that story rather than about this machine, and
+no later story in this epic needs to inherit it.
+
+**And a populated store produces a run no other store can.** On CI
+(zero bars) every tool refuses and exactly one finding — breadth — is
+evidenced. With no database at all, the sixth step throws and there
+are five findings and a `STEP_FAILED` row. **With the real store there
+are six findings and TWO evidenced**, the second being
+`calculate_rolling_correlation` with `kind: calculated_metric`,
+`source: alpaca:sip`, a `method` and a `security` — a second evidence
+kind and a second source family, both of which Story 8.2's own task
+records call unreachable on any machine here. A browser has now drawn
+one. Anything in this epic that reasons about which evidence shapes
+are producible should be re-taken against a store that is **up**
+rather than quoted from a task written while one was down.
