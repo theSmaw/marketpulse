@@ -1,6 +1,19 @@
 # Story 8.1 — The Workspace Route & the Replay
 
-**Status:** Not started
+**Status:** **Complete — 2026-12-14, accepted by the Product Owner at
+Gate 2.** All four tasks shipped (8.1.1–8.1.4, PRs #745–#749), plus a
+close-time fix (#750) and the Phase 3 sweep (#751). 9 of 10 acceptance
+criteria met; AC 9 met as a judgement rather than as literally worded
+(the same shape Story 7.4's own AC 8 was struck for), and AC 2's
+live-continuation half is met only at the unit level — a real six-step
+run settles faster than any browser can attach mid-run. Four real
+defects were found and fixed by running the page rather than reading
+the diff, the last of them (a reader dropped to `<body>` where two
+separately-correct fixes combined) found only by a final, holistic
+check of all four tasks assembled together, after every task's own
+narrower review had already passed clean.
+[`WORKSPACE.md`](../WORKSPACE.md) is Epic 8's own subject document,
+written at this story's close.
 **Epic:** [Epic 8 — Evidence & Investigation Workspace](../EPIC.md)
 **Depends on:** nothing
 **Epic scope covered:** Investigation workspace (route, read model, failed/partial investigation states)
