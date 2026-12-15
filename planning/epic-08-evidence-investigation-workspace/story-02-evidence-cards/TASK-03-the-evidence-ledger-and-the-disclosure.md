@@ -153,8 +153,8 @@ evidenced arm: the `kind` as a micro label (`OBSERVED`/`CALCULATED`, a total
 then `Security`, `Source` (through `describeEvidenceSource`), `Method`,
 `Observed`, `Retrieved`, and `Reference` last and full width. **An absent field
 draws nothing at all** — no cell, no dash — and the test asserts the absence of
-`—` and `–` anywhere in the card, because *a dash where a figure would go
-asserts a zero* is a defect this product has already paid for once in the
+`—` and `–` anywhere in the card, because _a dash where a figure would go
+asserts a zero_ is a defect this product has already paid for once in the
 composite ledger.
 
 Three smaller decisions worth knowing before changing it:
@@ -198,9 +198,9 @@ step recorded no evidence.` An unrecognised word renders the slug verbatim,
 `describeEvidenceSource`'s own fallback and its own argument.
 
 **It deliberately does not reuse `TOOL_REFUSAL_CLAIMS`.** The claim drawn on the
-line directly above says *what question went unanswered* (`Volume rate — no
-stored distribution to rank against`); this says *therefore nothing was
-gathered* (`No stored distribution was read, so this step recorded no
+line directly above says _what question went unanswered_ (`Volume rate — no
+stored distribution to rank against`); this says _therefore nothing was
+gathered_ (`No stored distribution was read, so this step recorded no
 evidence.`). One fact with two homes on one row is exactly the defect
 `STEP_FAILED_SENTENCE` already paid for by composing itself from the row's own
 description — so there is a test, over **every** word in the vocabulary,
@@ -227,7 +227,7 @@ this task is not allowed to change. `.row`'s own three areas are byte-identical.
   attribute**, so `aria-controls` never dangles — and `.evidence` declares **no
   `display`**, because a class that did would beat the UA's own
   `[hidden] { display: none }` and leave a shut row drawing its card. Its
-  *content* is mounted only while open.
+  _content_ is mounted only while open.
 - **A `STEP_FAILED` row grows no toggle at all** (Task 8.2.1's amendment, an
   absence to preserve): it mints no finding, so `step.evidence` is `undefined` —
   the same single condition that covers a queued row, a running row and an
@@ -264,7 +264,7 @@ import from outside; its products are exported through the module's index.
 `observedAt`, `method` or `security`), and the refusal words `nothing-observed`,
 `no-distribution` and `no-subject-move` with their own claims. `FULL_EVIDENCE`
 is the one fixture that is **not** a recording and says so in its own docblock:
-it is the real *shape* `calculate_return_percentile` writes, and no machine in
+it is the real _shape_ `calculate_return_percentile` writes, and no machine in
 this repository can produce it without stored bars.
 
 The **ids** are the single reconstruction: the recorded run predates Task
@@ -279,14 +279,14 @@ A real `POST /investigations {"symbol":"NVDA"}` against the running backend
 expanded by a throwaway Playwright press:
 
 - Five chevrons, one per row with a finding; **none** on `Compare against the
-  broad market`, the `STEP_FAILED` row.
+broad market`, the `STEP_FAILED` row.
 - `Calculate market breadth` opens to `OBSERVED`, `SOURCE  The market-wide pass
-  over every tracked security`, `RETRIEVED  2026-12-15 03:11:47 EST`,
+over every tracked security`, `RETRIEVED  2026-12-15 03:11:47 EST`,
   `REFERENCE` / `market-overview-pass:breadth` in the data face, on a hairline
   left spine. No `SECURITY`, no `METHOD`, no `OBSERVED` instant — the three real
   absences, drawn as absences.
 - `Measure volume anomaly` opens to one sentence: `No stored distribution was
-  read, so this step recorded no evidence.`
+read, so this step recorded no evidence.`
 - `pnpm probe` reports `grid 13 206 49 16` on every `.rowDisclosable` at 390 —
   the fourth track is the toggle at 16px — and `.checklist`'s known
   `⚠ scrolls 409/413 (+4)`, which is Task 8.1.4's documented `--space-4` bleed
@@ -300,13 +300,13 @@ rather than presented as a choice; the module's own header carries it too.
 
 ### Story 7.3's AC 7 test, narrowed rather than deleted
 
-`InvestigationChecklist.test.tsx`'s *adds ZERO focusable elements and ZERO click
-handlers to a row* keeps its list-level clause — true, and still asserted, with
+`InvestigationChecklist.test.tsx`'s _adds ZERO focusable elements and ZERO click
+handlers to a row_ keeps its list-level clause — true, and still asserted, with
 `showEvidence` off, which is every call site but one — and now carries a note
 saying the clause holds **because** the default is off. The clause that now
 carries the weight is the **claim-cell** one: a `<p>` with no `tabindex`, no
 `role` and nothing focusable inside it, which is what AC 7 was written to
-prevent (a next author reaching for *click the mark to see the evidence*). A new
+prevent (a next author reaching for _click the mark to see the evidence_). A new
 sibling test asserts the same claim-cell emptiness with `showEvidence` **on**.
 The toggle is a deliberate, scoped exception taken at this story's own Gate 1,
 not a regression — written here rather than only in a commit message.
@@ -352,7 +352,7 @@ is a judgement rather than an omission: nothing this task shipped is a claim a
 grep could hold that the type system does not already hold better — the kind
 label and the refusal phrase are both total records over closed unions (a
 compile error), the two arms are a discriminated union (a compile error), and
-the one thing a check *could* hold — *the toggle is the only focusable in a row*
+the one thing a check _could_ hold — _the toggle is the only focusable in a row_
 — is asserted structurally in a component test that runs on every `pnpm verify`.
 
 ## For a stakeholder
