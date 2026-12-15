@@ -30,6 +30,31 @@ const OBSERVATION: EvidenceFacts = {
   rawData: "current-market-state:NVDA",
 };
 
+/** Three items on one finding — the shape the id derivation is read off. */
+const mintThree = (stamp: FindingStamp) =>
+  createEvidencedFinding(
+    {
+      type: "PRICE_MOVE",
+      claim: "−4.20% over 5 min — 94th of 4,620",
+      confidence: "SUPPORTED",
+      evidence: [
+        OBSERVATION,
+        {
+          kind: "calculated_metric",
+          source: "alpaca:sip",
+          method: "returnPercentileOf",
+          rawData: "return_baselines:NVDA",
+        },
+        {
+          kind: "market_observation",
+          source: "market-overview-pass",
+          rawData: "market-overview-pass:breadth",
+        },
+      ],
+    },
+    stamp,
+  );
+
 describe("the finding vocabulary", () => {
   it("names six claim kinds, one per step, with no duplicates", () => {
     expect(FINDING_TYPES).toHaveLength(6);
@@ -158,6 +183,42 @@ describe("createEvidencedFinding", () => {
       );
 
     expect(typeof mintWithNothing).toBe("function");
+  });
+
+  it("mints one evidenceId per item, derived from the finding and the position", () => {
+    const finding = mintThree(STAMP);
+
+    expect(finding.evidence.map((item) => item.evidenceId)).toStrictEqual([
+      "finding-1:0",
+      "finding-1:1",
+      "finding-1:2",
+    ]);
+  });
+
+  it("mints the SAME ids for the same inputs on a second call — replay-stable", () => {
+    // The reason the id is derived rather than generated: a page that reloads
+    // and replays `?from=0` re-decodes the same frames, so a reader's selected
+    // item has to survive a second mint of the same answer. `randomUUID` or a
+    // clock would hand back different ids here, and nothing on screen would
+    // say why the selection vanished.
+    expect(
+      mintThree(STAMP).evidence.map((item) => item.evidenceId),
+    ).toStrictEqual(mintThree(STAMP).evidence.map((item) => item.evidenceId));
+  });
+
+  it("mints ids distinct across items AND across findings", () => {
+    // Two clauses that catch two different authors. Within one finding the
+    // index separates them — and the head is destructured out before `rest` is
+    // walked, so an off-by-one there would mint item 1 as `:0` twice with
+    // nothing visibly wrong. Across findings the `findingId` separates them,
+    // which is what lets a surface holding several findings key on this field
+    // alone.
+    const ids = [
+      ...mintThree(STAMP).evidence,
+      ...mintThree({ ...STAMP, findingId: toFindingId("finding-2") }).evidence,
+    ].map((item) => item.evidenceId);
+
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it("does NOT typecheck an unbranded, structurally complete finding", () => {
@@ -308,6 +369,7 @@ describe("toWireFinding", () => {
       confidence: "SUPPORTED",
       evidence: [
         {
+          evidenceId: "finding-1:0",
           kind: "market_observation",
           source: "alpaca:iex",
           observedAt: "2026-11-23T14:00:00.000Z",
