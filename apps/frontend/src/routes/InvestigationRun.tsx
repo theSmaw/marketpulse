@@ -447,6 +447,26 @@ export function InvestigationRun() {
              * rather than inherits a silent one*.
              */
             suppressWorkspaceLink
+            /*
+             * **This is the one surface where a claim's evidence opens** (Task
+             * 8.2.3, Story 8.2's ACs 3–7).
+             *
+             * Settled at this story's own Gate 1: the disclosure belongs to the
+             * workspace route alone. `/securities/:symbol` draws the same
+             * component inside `Abnormal-move indicators`, where the panel is
+             * already 603px before any press and 781px with six rows at
+             * 390×780 — a measurement that put it outside the fit-budget the
+             * Product Owner then withdrew — and six expandable cards there
+             * would grow a region whose subject is the security, not the run.
+             * This page's whole subject is one investigation, so the provenance
+             * of each claim is what a reader came for.
+             *
+             * Passed as a bare flag rather than `showEvidence={true}`, matching
+             * `suppressWorkspaceLink` directly above: both are this caller
+             * answering *which surface am I*, and the security page answers the
+             * same two questions by omitting both.
+             */
+            showEvidence
           />
         ) : pastCoverThreshold ? (
           /*

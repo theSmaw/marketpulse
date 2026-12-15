@@ -11,6 +11,31 @@
 // comes with the state that interprets it, which is `useInvestigation`'s
 // whole job. `investigation-event.ts`'s decoder and its wire types stay
 // private too: a consumer wants a checklist, never a raw frame.
+//
+// **Amended 2026-12-15 by Task 8.2.3, and the amendment is narrow on purpose.**
+// The decoder and every event type stay private exactly as above — what leaves
+// this module now is one wire type, `WireEvidence`, because it is the shape of
+// `ChecklistStepView.evidence`'s own items and `EvidenceLedger` is the first
+// surface that draws them. A consumer still wants a checklist; it now also
+// wants a name for one row of the thing hanging off it, and declaring a second
+// copy of that shape under `src/components/` would be two homes for one wire
+// contract. The rule the header states is unchanged for everything else: no
+// frame, no envelope and no decoder crosses this line.
+
+export type { WireEvidence } from "./investigation-event.js";
+export type { StepEvidenceView } from "./investigation-checklist-state.js";
+
+// **Real evidence views, built by running real facts through the real chain**
+// (Task 8.2.3) — `src/fixtures/bar-series.ts`' convention, and inside this
+// module rather than in `src/fixtures/` because two stages of that chain (the
+// decoder, the reducer) are this module's own business. See
+// `evidence-fixtures.ts`' header for the recorded run they come from and for
+// the one thing in them that is a reconstruction rather than a recording.
+export {
+  BREADTH_EVIDENCE,
+  FULL_EVIDENCE,
+  REFUSAL_EVIDENCE,
+} from "./evidence-fixtures.js";
 
 export {
   useInvestigation,

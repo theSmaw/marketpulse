@@ -816,6 +816,17 @@ export type {
 // `market-provenance.ts`' feed words rather than the finding vocabulary, and
 // because that file already carries four vocabularies and two mint sites.
 export { describeEvidenceSource } from "./evidence-source.js";
+// The one home for *what a reader is told when a claim gathered nothing* (Task
+// 8.2.3) — `describeEvidenceSource`'s sibling, and a SECOND grammar for the
+// refusal word rather than a second home for it: the claim says what question
+// went unanswered, this says therefore nothing was gathered. See that module's
+// header for why reusing `TOOL_REFUSAL_CLAIMS` would be one fact with two homes
+// on one row.
+export {
+  EVIDENCE_ABSENCE_READS,
+  NO_EVIDENCE_RECORDED,
+  describeEvidenceAbsence,
+} from "./evidence-absence.js";
 // The claim's own short grammar (Task 7.3.1) — the half of the claim
 // vocabulary that FAILED Gate 1's per-string test, because the breadth
 // region's own footer is a multi-clause sentence and a claim is one line under
