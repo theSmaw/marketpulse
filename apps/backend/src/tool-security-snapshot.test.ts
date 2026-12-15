@@ -199,6 +199,10 @@ describe("toSecuritySnapshotFinding", () => {
 
     expect(finding.evidence).toStrictEqual([
       {
+        // Derived from the stamp's own finding id and this item's position
+        // (Task 8.2.1) — no clock and no `randomUUID`, so the same answer
+        // replayed mints the same id.
+        evidenceId: `${STAMP.findingId}:0`,
         kind: "market_observation",
         // Invariant 6: the feed is NAMED, off the observation's own source.
         source: "fixture:iex",

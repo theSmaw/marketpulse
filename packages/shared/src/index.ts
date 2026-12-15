@@ -802,6 +802,7 @@ export type {
   Confidence,
   Evidence,
   EvidenceFacts,
+  EvidenceId,
   EvidenceKind,
   EvidencedFinding,
   Finding,
@@ -810,6 +811,11 @@ export type {
   FindingType,
   UnevidencedFinding,
 } from "./finding.js";
+// The one home for *what a reader is told an evidence item came from* (Task
+// 8.2.1, Story 8.2's AC 7). Separate from `finding.ts` because it reads
+// `market-provenance.ts`' feed words rather than the finding vocabulary, and
+// because that file already carries four vocabularies and two mint sites.
+export { describeEvidenceSource } from "./evidence-source.js";
 // The claim's own short grammar (Task 7.3.1) — the half of the claim
 // vocabulary that FAILED Gate 1's per-string test, because the breadth
 // region's own footer is a multi-clause sentence and a claim is one line under

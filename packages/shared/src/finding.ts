@@ -238,6 +238,13 @@ export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
  * the thing we hold is a window rather than an instant.
  */
 export interface Evidence {
+  /**
+   * **Stable identity for this one item** — minted by {@link withStamp} from
+   * the finding's own id and the item's position, never supplied by a tool.
+   *
+   * See {@link EvidenceId} for why it is derived rather than generated.
+   */
+  readonly evidenceId: EvidenceId;
   readonly kind: EvidenceKind;
   /**
    * **Where it came from** — invariant 6's field, and the feed is named rather
@@ -292,10 +299,42 @@ export interface Evidence {
  * `Omit`, which is what keeps *absent* and *present as `undefined`* different
  * types on the way in as well as out.
  */
-export type EvidenceFacts = Omit<Evidence, "retrievedAt">;
+export type EvidenceFacts = Omit<Evidence, "retrievedAt" | "evidenceId">;
 
 /** Opaque, server-minted — `InvestigationId`/`StepId`'s own shape. */
 export type FindingId = string & { readonly __brand: "FindingId" };
+
+/**
+ * **An evidence item's identity** (Task 8.2.1) — a **string-literal brand**,
+ * `FindingId`/`StepId`/`InvestigationId`'s own shape and deliberately **not**
+ * the real-`Symbol` branded-object convention {@link Finding} itself uses.
+ *
+ * `CLAUDE.md`'s own stated distinction, applied rather than re-derived: the
+ * four real-`Symbol` rules exist to stop a **constructed value** — a figure
+ * with an explanation beside it — reaching a reader unchecked. This is an
+ * **opaque identifier with no explanation to protect**: it is never computed
+ * from a market figure, never compared against anything it must agree with,
+ * and is only ever round-tripped through a wire frame and read back as a key.
+ * So it is forgeable by assertion, exactly as `InvestigationId` is, and that is
+ * accepted in the same words. **No new `pnpm invariants` entry is owed**, for
+ * the same reason `FindingId` owes none: there is no mint site a check could
+ * anchor on that the brand does not already close.
+ *
+ * ## Derived from the finding, never generated
+ *
+ * `` `${findingId}:${index}` `` — no clock, no `randomUUID`, nothing this
+ * package is forbidden from reading. Two consequences that are the reason for
+ * the shape rather than side effects of it:
+ *
+ * - **Replay-stable.** A page that reloads and replays `?from=0` re-decodes the
+ *   same `FINDING_CREATED` frames; the ids on them are a property of the frame
+ *   rather than of the decode, so a reader's selected or pinned item survives.
+ *   A generated id would change on every re-emission of the same answer.
+ * - **Unique by construction within a finding**, because the index is the
+ *   item's position in a tuple the compiler already guarantees is ordered — and
+ *   unique across findings, because `findingId` is.
+ */
+export type EvidenceId = string & { readonly __brand: "EvidenceId" };
 
 /** The one place a {@link FindingId} is minted from a bare string. */
 export const toFindingId = (value: string): FindingId => value as FindingId;
@@ -310,6 +349,14 @@ export const toFindingId = (value: string): FindingId => value as FindingId;
  * `EVIDENCE_ADDED` is not emitted and the items travel inline on their
  * finding. A field with no reader is ADR 0029's own subject, and Epic 8 adds
  * one beside the pinning that needs it.
+ *
+ * **Amended 2026-12-15 by Task 8.2.1, and the prediction held in its own
+ * terms.** There is still no *generator* — {@link EvidenceId} is **derived**
+ * from this stamp's own `findingId` and the item's index, so this interface
+ * gains no fourth field and nothing here reads a clock or a random source. The
+ * reader that licenses it is Story 8.2's evidence ledger: a card addresses one
+ * item rather than the finding that carries it, and Stories 8.4 and 8.5 build a
+ * focus model and a chart link on the same handle.
  *
  * **`retrievedAt` is the orchestrator's own injected clock** — the one line in
  * this product that legitimately reads the real one
@@ -472,9 +519,13 @@ export function createEvidencedFinding(
     type: facts.type,
     claim: facts.claim,
     confidence: facts.confidence,
+    // The index is the item's own position in the tuple, head first — which is
+    // why `rest`'s callback adds one rather than using its own index: the
+    // destructuring above took the head out, and an off-by-one here would mint
+    // two items with the same id and nothing on screen would say so.
     evidence: [
-      withStamp(head, stamp.retrievedAt),
-      ...rest.map((item) => withStamp(item, stamp.retrievedAt)),
+      withStamp(head, stamp, 0),
+      ...rest.map((item, index) => withStamp(item, stamp, index + 1)),
     ],
     // **The mint.** `brand` is in scope only in this module, so this is a
     // checked object construction rather than a type assertion — every field
@@ -515,16 +566,27 @@ export function createUnevidencedFinding(
   };
 }
 
-/** One item with the orchestrator's instant written onto it. Two branches
- * rather than a spread of a possibly-`undefined` value, because
- * `exactOptionalPropertyTypes` makes *absent* and *present as `undefined`*
- * different types and the whole point of `observedAt?` is the first one. */
-function withStamp(facts: EvidenceFacts, retrievedAt: Date): Evidence {
+/** One item with the orchestrator's instant and its own derived id written onto
+ * it. Two branches rather than a spread of a possibly-`undefined` value,
+ * because `exactOptionalPropertyTypes` makes *absent* and *present as
+ * `undefined`* different types and the whole point of `observedAt?` is the
+ * first one.
+ *
+ * It takes the whole {@link FindingStamp} rather than only `retrievedAt`
+ * (Task 8.2.1) because the id is derived from `findingId`; `index` is the
+ * item's position and the caller owns it, since only the caller can see the
+ * tuple. */
+function withStamp(
+  facts: EvidenceFacts,
+  stamp: FindingStamp,
+  index: number,
+): Evidence {
   return {
+    evidenceId: `${stamp.findingId}:${String(index)}` as EvidenceId,
     kind: facts.kind,
     source: facts.source,
     ...(facts.observedAt === undefined ? {} : { observedAt: facts.observedAt }),
-    retrievedAt,
+    retrievedAt: stamp.retrievedAt,
     ...(facts.method === undefined ? {} : { method: facts.method }),
     ...(facts.security === undefined ? {} : { security: facts.security }),
     rawData: facts.rawData,
@@ -541,6 +603,7 @@ function withStamp(facts: EvidenceFacts, retrievedAt: Date): Evidence {
  */
 function evidenceToWire(item: Evidence): Readonly<Record<string, JsonValue>> {
   return {
+    evidenceId: item.evidenceId,
     kind: item.kind,
     source: item.source,
     ...(item.observedAt === undefined
