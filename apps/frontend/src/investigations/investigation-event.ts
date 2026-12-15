@@ -16,9 +16,9 @@
 // therefore answers one of three kinds and nothing it is given can make it
 // throw.
 
-import { CONFIDENCE_LEVELS } from "@marketpulse/shared";
+import { CONFIDENCE_LEVELS, EVIDENCE_KINDS } from "@marketpulse/shared";
 
-import type { Confidence } from "@marketpulse/shared";
+import type { Confidence, EvidenceKind } from "@marketpulse/shared";
 
 /** The event types this bundle can decode. The remaining `PRODUCT_SPEC.md`
  * §33 names have no payload shape here — a frame carrying one of those
@@ -131,17 +131,30 @@ export type WireInvestigationEvent =
       readonly outcome: WireToolOutcome;
     })
   /**
-   * One step's claim (Task 7.3.1) — **declaring only the fields the browser
-   * reads**, which is `INVESTIGATION_STARTED`'s own shipped precedent of
-   * partial decoding two members up.
-   *
-   * The backend's `Finding` carries an id, a type, a discriminant and either
-   * its evidence inline or the refusal word it answered with. The checklist
-   * needs three fields: which row (`stepId`, off the **finding** — the
-   * envelope deliberately carries no second copy), what to draw (`claim`),
-   * and how well evidenced it is (`confidence`). Declaring the rest would be
+   * One step's claim (Task 7.3.1) — ~~**declaring only the fields the browser
+   * reads**~~, **widened 2026-12-15 by Task 8.2.2, which is the widening the
+   * sentence above predicted in as many words**: *"Declaring the rest would be
    * a wire shape this bundle has no reader for, which Epic 8's evidence panel
-   * widens when it has one.
+   * widens when it has one."* It has one.
+   *
+   * The checklist still needs the same three fields — which row (`stepId`, off
+   * the **finding**, since the envelope deliberately carries no second copy),
+   * what to draw (`claim`), and how well evidenced it is (`confidence`) — and
+   * now also **what licenses the claim**, which arrives inline on this same
+   * frame rather than on an `EVIDENCE_ADDED` that may never be sent (Story
+   * 7.3's own Gate 1 decision, and the reason `finding.ts` states its
+   * guarantee as a backend guarantee).
+   *
+   * **The two arms differ in SHAPE, never in a nullable field** — the domain's
+   * own rule, carried across the wire. An evidenced finding carries a
+   * **non-empty tuple**; an unevidenced one carries the refusal word and has no
+   * `evidence` member at all. So a surface reads the discriminant rather than
+   * `.length`, and *gathered nothing because there was nothing to gather* can
+   * never be drawn as *zero evidence items*.
+   *
+   * `id` and `type` stay undeclared: nothing in this bundle reads either, and
+   * the partial-decoding precedent two members up is unchanged for the fields
+   * that genuinely have no reader.
    *
    * `confidence` is optional **here and not on the wire**: the backend always
    * sends one, and a level this bundle does not recognise is dropped rather
@@ -149,11 +162,7 @@ export type WireInvestigationEvent =
    */
   | (WireEventBase & {
       readonly type: "FINDING_CREATED";
-      readonly finding: {
-        readonly stepId: string;
-        readonly claim: string;
-        readonly confidence?: Confidence;
-      };
+      readonly finding: WireFinding;
     })
   | (WireEventBase & {
       readonly type: "STEP_COMPLETED";
@@ -252,6 +261,64 @@ export type WireInvestigationEvent =
       readonly completedStepCount: number;
       readonly failedStepCount: number;
       readonly notRunStepCount: number;
+    });
+
+/**
+ * **One evidence item, exactly as `evidenceToWire` sends it** (Task 8.2.2) —
+ * declared here rather than imported, which is this module's own header rule:
+ * a `retrievedAt` is a `string` on the wire and a `Date` in the domain, so a
+ * shared `Evidence` would be a type about the wrong thing.
+ *
+ * **Every optional is genuinely ABSENT rather than `null` or `""`.** The
+ * backend's own mapper omits the key (ADR 0029 at the field level — a `null`
+ * `observedAt` is a fully-formed answer to a question nobody could answer), so
+ * the decoder below omits it too and a reader asks `"observedAt" in item`. A
+ * surface that drew a dash for an absent instant would be fabricating the one
+ * thing invariant 5 exists to keep honest.
+ *
+ * `kind` is optional **here and not on the wire**, for exactly the reason
+ * `confidence` is on the finding: it is re-narrowed against the shared
+ * `EVIDENCE_KINDS` and a word a newer backend knows and this bundle does not is
+ * **dropped from the item, never a reason to drop the item**. An evidence row
+ * with a real source, a real instant and a real reference is worth drawing
+ * without a kind label; discarding it would delete a figure's provenance over a
+ * vocabulary mismatch.
+ */
+export interface WireEvidence {
+  readonly evidenceId: string;
+  readonly kind?: EvidenceKind;
+  readonly source: string;
+  readonly observedAt?: string;
+  readonly retrievedAt: string;
+  readonly method?: string;
+  readonly security?: string;
+  readonly rawData: string;
+}
+
+/** What both arms of a finding carry. */
+interface WireFindingFacts {
+  readonly stepId: string;
+  readonly claim: string;
+  readonly confidence?: Confidence;
+}
+
+/**
+ * **A claim and what licenses it** — the domain's own two arms, as JSON.
+ *
+ * `evidence` is `readonly [WireEvidence, ...WireEvidence[]]` and the
+ * non-emptiness is enforced **on the read** ({@link readFindingEvidence}),
+ * which is `readWorkspaceCommandOutcome`'s own shipped precedent one type over:
+ * an empty array on the wire is a malformed frame, not *no evidence gathered*,
+ * and that meaning is reserved for the `because` arm by name.
+ */
+export type WireFinding =
+  | (WireFindingFacts & {
+      readonly evidenced: true;
+      readonly evidence: readonly [WireEvidence, ...WireEvidence[]];
+    })
+  | (WireFindingFacts & {
+      readonly evidenced: false;
+      readonly because: string;
     });
 
 /** A command, as it travels. See the event member above for the duplication
@@ -480,17 +547,50 @@ export function readInvestigationEvent(
       // is the same honest-absence shape an `inapplicable` step already
       // draws, whereas a dropped event is a row that silently says nothing.
       const known = isConfidence(confidence);
+      const facts = {
+        stepId,
+        claim,
+        ...(known ? { confidence } : {}),
+      };
+
+      // **The arm is not optional** (Task 8.2.2). `toWireFinding` sends
+      // `evidenced` on both arms precisely so a browser decoding part of the
+      // shape can tell them apart without inferring it from which field is
+      // present — so a frame this cannot place in one arm is a malformed frame
+      // from a server this product wrote, which is `unreadable` rather than a
+      // third, invented "we do not know whether this claim has evidence" state
+      // for every surface downstream to branch on.
+      const evidenced = finding.evidenced;
+      if (evidenced === false) {
+        const because = finding.because;
+        if (!isNonEmptyString(because)) {
+          return { kind: "unreadable", reason: "malformed FINDING_CREATED" };
+        }
+        return {
+          kind: "event",
+          event: {
+            type,
+            seq,
+            investigationId,
+            finding: { ...facts, evidenced: false, because },
+          },
+        };
+      }
+      if (evidenced !== true) {
+        return { kind: "unreadable", reason: "malformed FINDING_CREATED" };
+      }
+
+      const evidence = readFindingEvidence(finding.evidence);
+      if (evidence === undefined) {
+        return { kind: "unreadable", reason: "malformed FINDING_CREATED" };
+      }
       return {
         kind: "event",
         event: {
           type,
           seq,
           investigationId,
-          finding: {
-            stepId,
-            claim,
-            ...(known ? { confidence } : {}),
-          },
+          finding: { ...facts, evidenced: true, evidence },
         },
       };
     }
@@ -666,6 +766,97 @@ function readWorkspaceCommandOutcome(
       relations,
       subject,
     },
+  };
+}
+
+/**
+ * **One of the two kinds this bundle knows**, read off the SHARED vocabulary
+ * for `isConfidence`'s own stated reason: an evidence **kind** is a closed
+ * domain vocabulary meaning the same thing on both sides of the wire, so a
+ * local fourth copy would be a list to keep in step with nothing checking that
+ * it is.
+ */
+function isEvidenceKind(value: unknown): value is EvidenceKind {
+  return (
+    typeof value === "string" &&
+    (EVIDENCE_KINDS as readonly string[]).includes(value)
+  );
+}
+
+/**
+ * **A finding's evidence, read as a non-empty tuple or not at all** (Task
+ * 8.2.2).
+ *
+ * `readWorkspaceCommandOutcome`'s rule, one type over, and for the same
+ * product reason rather than a tidy one: the backend holds the non-emptiness in
+ * a tuple the compiler enforces, and this is the browser's own half of that
+ * guarantee. An `evidence: []` reaching a reader would render as *this claim
+ * gathered no evidence* — a fully-formed claim about nothing (ADR 0029) — and
+ * that sentence is the `because` arm's by name.
+ *
+ * **A malformed ITEM takes the whole arm down, where an unrecognised `kind`
+ * takes only the field.** The asymmetry is deliberate and is the same one the
+ * shipped confidence rule makes: a missing `source`, `retrievedAt` or `rawData`
+ * is a provenance record with no provenance in it, which is precisely the
+ * fully-formed-record-about-nothing shape; a kind this bundle has not learnt
+ * yet is one label missing from a row whose figures are all real. Dropping the
+ * item instead would also be the one route to an empty tuple that the length
+ * check above could not see.
+ */
+function readFindingEvidence(
+  raw: unknown,
+): readonly [WireEvidence, ...WireEvidence[]] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+
+  const items: WireEvidence[] = [];
+  for (const candidate of raw) {
+    const item = readEvidenceItem(candidate);
+    if (item === undefined) return undefined;
+    items.push(item);
+  }
+
+  const [head, ...rest] = items;
+  // `items.length === raw.length >= 1`, so `head` exists — the destructuring is
+  // what turns that fact into the tuple type, since `length` tells the compiler
+  // nothing.
+  return head === undefined ? undefined : [head, ...rest];
+}
+
+/** One item. Every optional is **omitted** rather than set to `undefined`,
+ * which under `exactOptionalPropertyTypes` are different types and is the whole
+ * reason {@link WireEvidence}'s optionals are declared the way they are. */
+function readEvidenceItem(raw: unknown): WireEvidence | undefined {
+  if (!isRecord(raw)) return undefined;
+
+  const {
+    evidenceId,
+    kind,
+    source,
+    observedAt,
+    retrievedAt,
+    method,
+    security,
+    rawData,
+  } = raw;
+
+  if (
+    !isNonEmptyString(evidenceId) ||
+    !isNonEmptyString(source) ||
+    !isNonEmptyString(retrievedAt) ||
+    !isNonEmptyString(rawData)
+  ) {
+    return undefined;
+  }
+
+  return {
+    evidenceId,
+    ...(isEvidenceKind(kind) ? { kind } : {}),
+    source,
+    ...(isNonEmptyString(observedAt) ? { observedAt } : {}),
+    retrievedAt,
+    ...(isNonEmptyString(method) ? { method } : {}),
+    ...(isNonEmptyString(security) ? { security } : {}),
+    rawData,
   };
 }
 

@@ -104,11 +104,30 @@ const stepCompleted = (durationMs: number) => ({
   durationMs,
 });
 
+/** **Carries a real arm since Task 8.2.2** — `toWireFinding` sends `evidenced`
+ * on both arms, and a frame without one is malformed rather than a third
+ * state, so a furnished frame that omitted it decoded as `unreadable` and this
+ * hook's claims silently vanished. Evidenced, with the one item shape
+ * `evidenceToWire` really sends. */
 const findingCreated = (stepId: string, claim: string, confidence: string) => ({
   type: "FINDING_CREATED",
   seq: 2,
   investigationId: "inv-1",
-  finding: { stepId, claim, confidence },
+  finding: {
+    stepId,
+    claim,
+    confidence,
+    evidenced: true,
+    evidence: [
+      {
+        evidenceId: `${stepId}-finding:0`,
+        kind: "market_observation",
+        source: "alpaca:iex",
+        retrievedAt: "2026-11-16T14:00:00.100Z",
+        rawData: `current-market-state:${stepId}`,
+      },
+    ],
+  },
 });
 
 /**

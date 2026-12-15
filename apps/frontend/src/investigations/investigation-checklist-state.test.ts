@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import type { WireInvestigationEvent } from "./investigation-event.js";
+import type {
+  WireEvidence,
+  WireInvestigationEvent,
+} from "./investigation-event.js";
 import {
   applyInvestigationEvent,
   CHECKLIST_RUN_STATES,
@@ -24,6 +27,20 @@ const BASE: WireInvestigationEvent & { type: "INVESTIGATION_STARTED" } = {
   },
 };
 
+/** **One evidence item, exactly as `evidenceToWire` sends one** (Task 8.2.2).
+ * Furnished rather than recorded because this reducer's own subject is what it
+ * does WITH an arm, never how one decodes — `investigation-event.test.ts` holds
+ * the decode against a real frame's fields. */
+const EVIDENCE: readonly [WireEvidence, ...WireEvidence[]] = [
+  {
+    evidenceId: "finding-1:0",
+    kind: "market_observation",
+    source: "alpaca:iex",
+    retrievedAt: "2026-11-23T14:01:00.500Z",
+    rawData: "current-market-state:NVDA",
+  },
+];
+
 describe("optimisticChecklist", () => {
   it("is one queued, idless placeholder row per tool in the pipeline — the client-optimistic paint", () => {
     const state = optimisticChecklist("NVDA");
@@ -39,6 +56,7 @@ describe("optimisticChecklist", () => {
         durationMs: undefined,
         claim: undefined,
         confidence: undefined,
+        evidence: undefined,
         stale: false,
       });
     }
@@ -80,6 +98,7 @@ describe("applyInvestigationEvent", () => {
       durationMs: undefined,
       claim: undefined,
       confidence: undefined,
+      evidence: undefined,
       stale: false,
     });
   });
@@ -204,6 +223,7 @@ describe("applyInvestigationEvent", () => {
       durationMs: 12,
       claim: undefined,
       confidence: undefined,
+      evidence: undefined,
       stale: false,
     });
   });
@@ -291,6 +311,8 @@ describe("applyInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
       seq: 2,
       investigationId: "inv-1",
       finding: {
+        evidenced: true,
+        evidence: EVIDENCE,
         stepId: "step-1",
         claim: "−4.20% over 5 min — 94th of 4,620",
         confidence: "SUPPORTED",
@@ -314,6 +336,8 @@ describe("applyInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
       seq: 2,
       investigationId: "inv-1",
       finding: {
+        evidenced: true,
+        evidence: EVIDENCE,
         stepId: "step-1",
         claim: "0 up, 0 down, 0 flat of 0 measured in the last 5 min",
         confidence: "POSSIBLE",
@@ -340,7 +364,12 @@ describe("applyInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
       type: "FINDING_CREATED",
       seq: 2,
       investigationId: "inv-1",
-      finding: { stepId: "step-1", claim: "−4.20% over 5 min — 94th of 4,620" },
+      finding: {
+        evidenced: true,
+        evidence: EVIDENCE,
+        stepId: "step-1",
+        claim: "−4.20% over 5 min — 94th of 4,620",
+      },
     });
 
     expect(state.steps[0]?.claim).toBe("−4.20% over 5 min — 94th of 4,620");
@@ -368,6 +397,178 @@ describe("applyInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
   });
 });
 
+describe("the row's own evidence (Task 8.2.2)", () => {
+  const started = (stepId = "step-1") =>
+    applyInvestigationEvent(optimisticChecklist("NVDA"), {
+      type: "STEP_STARTED",
+      seq: 1,
+      investigationId: "inv-1",
+      stepId,
+      description: "Count the market's breadth",
+      tool: "get_market_breadth",
+      startedAt: "2026-12-15T06:39:08.000Z",
+    });
+
+  it("writes the EVIDENCED arm onto the row the finding names", () => {
+    const state = applyInvestigationEvent(started(), {
+      type: "FINDING_CREATED",
+      seq: 2,
+      investigationId: "inv-1",
+      finding: {
+        stepId: "step-1",
+        claim: "334 up, 165 down, 2 flat of 501 measured on 2026-09-11",
+        confidence: "SUPPORTED",
+        evidenced: true,
+        evidence: EVIDENCE,
+      },
+    });
+
+    expect(state.steps[0]?.evidence).toStrictEqual({
+      evidenced: true,
+      items: EVIDENCE,
+    });
+    // And no other row grew one.
+    expect(state.steps[1]?.evidence).toBeUndefined();
+  });
+
+  it("writes the UNEVIDENCED arm's word, never an empty list", () => {
+    // The shape the whole rule rests on: *gathered nothing because there was
+    // nothing to gather* is a word, not a count of zero, so a reader branches
+    // on the arm and `items.length` is unreachable here by construction.
+    const state = applyInvestigationEvent(started(), {
+      type: "FINDING_CREATED",
+      seq: 2,
+      investigationId: "inv-1",
+      finding: {
+        stepId: "step-1",
+        claim: "Last price — nothing observed to measure",
+        confidence: "UNKNOWN",
+        evidenced: false,
+        because: "nothing-observed",
+      },
+    });
+
+    expect(state.steps[0]?.evidence).toStrictEqual({
+      evidenced: false,
+      because: "nothing-observed",
+    });
+  });
+
+  /** A second press whose first run produced an evidenced finding, with this
+   * run's own `STEP_STARTED` landing — the exact state both stale-clearing
+   * sites are reached from. */
+  function secondPressMidRun() {
+    let state = applyInvestigationEvent(started(), {
+      type: "FINDING_CREATED",
+      seq: 2,
+      investigationId: "inv-1",
+      finding: {
+        stepId: "step-1",
+        claim: "334 up, 165 down, 2 flat of 501 measured on 2026-09-11",
+        confidence: "SUPPORTED",
+        evidenced: true,
+        evidence: EVIDENCE,
+      },
+    });
+    state = applyInvestigationEvent(state, {
+      type: "STEP_COMPLETED",
+      seq: 3,
+      investigationId: "inv-1",
+      stepId: "step-1",
+      status: "completed",
+      durationMs: 2,
+    });
+    state = applyInvestigationEvent(state, {
+      type: "INVESTIGATION_COMPLETED",
+      seq: 4,
+      investigationId: "inv-1",
+      status: "completed",
+      completedAt: "2026-12-15T06:39:08.002Z",
+      stepCount: 6,
+    });
+
+    const second = resetForNewRun(state);
+    // The carry itself, asserted here rather than assumed by the two tests
+    // below: the claim and its evidence travel together, marked stale.
+    expect(second.steps[0]?.stale).toBe(true);
+    expect(second.steps[0]?.evidence).toStrictEqual({
+      evidenced: true,
+      items: EVIDENCE,
+    });
+
+    return applyInvestigationEvent(second, {
+      type: "STEP_STARTED",
+      seq: 1,
+      investigationId: "inv-2",
+      stepId: "step-1",
+      description: "Count the market's breadth",
+      tool: "get_market_breadth",
+      startedAt: "2026-12-15T07:00:00.000Z",
+    });
+  }
+
+  it("STEP_COMPLETED drops a carried-forward run's evidence WITH its claim", () => {
+    // The latent defect this task existed to close: the stale clause cleared
+    // `claim` and `confidence` and would have said nothing about `evidence`,
+    // leaving a previous run's provenance under a row with nothing to
+    // license. A row still `stale` here never got THIS run's own
+    // `FINDING_CREATED`.
+    const state = applyInvestigationEvent(secondPressMidRun(), {
+      type: "STEP_COMPLETED",
+      seq: 2,
+      investigationId: "inv-2",
+      stepId: "step-1",
+      status: "completed",
+      durationMs: 3,
+    });
+
+    expect(state.steps[0]?.claim).toBeUndefined();
+    expect(state.steps[0]?.confidence).toBeUndefined();
+    expect(state.steps[0]?.evidence).toBeUndefined();
+    expect(state.steps[0]?.stale).toBe(false);
+  });
+
+  it("STEP_FAILED drops a carried-forward run's evidence WITH its claim", () => {
+    // The second site, and the one a narrower change would have missed: a
+    // step that threw measured nothing, so a previous run's evidence sitting
+    // in this row is provenance for an answer this run never got to make.
+    const state = applyInvestigationEvent(secondPressMidRun(), {
+      type: "STEP_FAILED",
+      seq: 2,
+      investigationId: "inv-2",
+      stepId: "step-1",
+      durationMs: 0,
+      reason: "tool-threw",
+    });
+
+    expect(state.steps[0]?.status).toBe("failed");
+    expect(state.steps[0]?.claim).toBeUndefined();
+    expect(state.steps[0]?.confidence).toBeUndefined();
+    expect(state.steps[0]?.evidence).toBeUndefined();
+    expect(state.steps[0]?.stale).toBe(false);
+  });
+
+  it("an INAPPLICABLE outcome replaces a stale row's evidence as well as its confidence", () => {
+    // The third site, found by the same reasoning rather than named by the
+    // task: `TOOL_CALL_COMPLETED` writes THIS run's own inapplicability
+    // sentence onto the row, and a spread alone would have left the previous
+    // run's evidence sitting beside a claim that gathered none.
+    const state = applyInvestigationEvent(secondPressMidRun(), {
+      type: "TOOL_CALL_COMPLETED",
+      seq: 2,
+      investigationId: "inv-2",
+      stepId: "step-1",
+      tool: "compare_securities",
+      durationMs: 1,
+      outcome: { kind: "inapplicable", because: "is-benchmark" },
+    });
+
+    expect(state.steps[0]?.claim).toBeDefined();
+    expect(state.steps[0]?.confidence).toBeUndefined();
+    expect(state.steps[0]?.evidence).toBeUndefined();
+  });
+});
+
 describe("resetForNewRun (Task 7.3.3, AC 11)", () => {
   /** A terminal checklist with one real finding on the first row and
    * nothing on the rest — a one-step run, same shape the other describe
@@ -390,6 +591,8 @@ describe("resetForNewRun (Task 7.3.3, AC 11)", () => {
       seq: 3,
       investigationId: "inv-1",
       finding: {
+        evidenced: true,
+        evidence: EVIDENCE,
         stepId: "step-1",
         claim: "Traded at 184.52 on 12,480 shares in the latest bar",
         confidence: "SUPPORTED",
@@ -425,6 +628,12 @@ describe("resetForNewRun (Task 7.3.3, AC 11)", () => {
       durationMs: undefined,
       claim: "Traded at 184.52 on 12,480 shares in the latest bar",
       confidence: "SUPPORTED",
+      // **The evidence travels WITH the claim it licenses** (Task 8.2.2).
+      // Dropping it here would leave a dimmed claim whose card said it had
+      // gathered nothing — a false statement about the previous run rather
+      // than an absence — and the rule this field is written around is that
+      // evidence never outlives its claim, not that it is always dropped.
+      evidence: { evidenced: true, items: EVIDENCE },
       stale: true,
     });
   });
@@ -441,6 +650,7 @@ describe("resetForNewRun (Task 7.3.3, AC 11)", () => {
       durationMs: undefined,
       claim: undefined,
       confidence: undefined,
+      evidence: undefined,
       stale: false,
     });
   });
@@ -471,6 +681,7 @@ describe("resetForNewRun (Task 7.3.3, AC 11)", () => {
       status: "running",
       claim: "Traded at 184.52 on 12,480 shares in the latest bar",
       confidence: "SUPPORTED",
+      evidence: { evidenced: true, items: EVIDENCE },
       stale: true,
     });
   });
@@ -491,6 +702,8 @@ describe("resetForNewRun (Task 7.3.3, AC 11)", () => {
       seq: 2,
       investigationId: "inv-2",
       finding: {
+        evidenced: true,
+        evidence: EVIDENCE,
         stepId: "step-1",
         claim: "Traded at 185.10 on 9,200 shares in the latest bar",
         confidence: "SUPPORTED",
@@ -499,6 +712,7 @@ describe("resetForNewRun (Task 7.3.3, AC 11)", () => {
 
     expect(state.steps[0]).toMatchObject({
       claim: "Traded at 185.10 on 9,200 shares in the latest bar",
+      evidence: { evidenced: true, items: EVIDENCE },
       stale: false,
     });
   });
@@ -642,6 +856,7 @@ describe("TOOL_CALL_COMPLETED's inapplicable sentence (Task 7.3.5, closing AC 3'
           durationMs: undefined,
           claim: "Sector comparison — −3.10 pts against XLK over 5 min",
           confidence: "SUPPORTED",
+          evidence: undefined,
           stale: true,
         },
       ],
@@ -660,6 +875,7 @@ describe("TOOL_CALL_COMPLETED's inapplicable sentence (Task 7.3.5, closing AC 3'
     });
     expect(state.steps[0]).toMatchObject({
       status: "running",
+      evidence: undefined,
       stale: true,
       claim: "Sector comparison — −3.10 pts against XLK over 5 min",
     });
@@ -677,6 +893,7 @@ describe("TOOL_CALL_COMPLETED's inapplicable sentence (Task 7.3.5, closing AC 3'
     expect(state.steps[0]).toMatchObject({
       claim: "Sector comparison — it is the sector benchmark itself",
       confidence: undefined,
+      evidence: undefined,
       stale: false,
     });
   });
@@ -733,6 +950,7 @@ describe("applyInvestigationEvent — STEP_FAILED", () => {
       // confidence mark — the same treatment `inapplicable` gets.
       claim: undefined,
       confidence: undefined,
+      evidence: undefined,
       stale: false,
     });
     expect(state.steps[0]?.status).toBe("running");
@@ -785,6 +1003,7 @@ describe("applyInvestigationEvent — STEP_FAILED", () => {
           durationMs: undefined,
           claim: "Sector comparison — −3.10 pts against XLK over 5 min",
           confidence: "SUPPORTED",
+          evidence: undefined,
           stale: true,
         },
       ],
@@ -814,6 +1033,7 @@ describe("applyInvestigationEvent — STEP_FAILED", () => {
       status: "failed",
       claim: undefined,
       confidence: undefined,
+      evidence: undefined,
       stale: false,
     });
   });
@@ -868,6 +1088,8 @@ describe("applyInvestigationEvent — INVESTIGATION_CANCELLED (Task 7.5.2)", () 
       seq: 4,
       investigationId: "inv-1",
       finding: {
+        evidenced: true,
+        evidence: EVIDENCE,
         stepId: "step-1",
         claim: "Traded at 184.52 on 12,480 shares in the latest bar",
         confidence: "SUPPORTED",
