@@ -7,10 +7,13 @@ import {
 import { describe, expect, it } from "vitest";
 
 import {
+  BAND_WORD_ABSENCES,
   NO_SCORE,
+  RESERVED_BAND_WORD,
   SCORE_DISCLAIMER,
   SCORE_LABEL,
   SCORE_SCALE,
+  anomalyBandWord,
   anomalyScoreBand,
 } from "./anomaly-score.js";
 
@@ -440,5 +443,137 @@ describe("anomalyScoreBand", () => {
       expect(band.score).toBeUndefined();
       expect(band.rows).toStrictEqual([]);
     });
+  });
+});
+
+// ---------------------------------------------------------------- the word
+//
+// **The narrow read the investigation workspace's header draws** (Task 8.3.1).
+// Every outcome below is still produced by the shipped scorer rather than
+// typed, for the reason at the top of this file — and the landmark arm matters
+// twice over, because the clause it keys on is minted by `scoreAnomaly` from
+// `excessMoveReference`'s own branch on `Security.kind` and by nothing else.
+
+const INAPPLICABLE = (because: "no-sector" | "is-benchmark"): FactorAnswer => ({
+  state: "inapplicable",
+  because,
+});
+
+describe("anomalyBandWord", () => {
+  it("draws the band word where the subject has a score", () => {
+    const word = anomalyBandWord("NVDA", held(scored(ranked(95), ranked(66))));
+
+    expect(word.band).toBe("elevated");
+    expect(word.absent).toBeUndefined();
+  });
+
+  it("draws `No factor could be scored` where nothing could be", () => {
+    // Every gated run's permanent state: zero bars, no provider, no composite
+    // generation, so all three factors are absent.
+    const word = anomalyBandWord("NVDA", held(scored(refused(), refused())));
+
+    expect(word.band).toBeUndefined();
+    expect(word.absent).toBe(NO_SCORE);
+  });
+
+  describe("a landmark, which is a different fact from a missing baseline", () => {
+    it("says it is the benchmark for a sector ETF", () => {
+      // `excessMoveReference` answers `is-benchmark` for `sector_etf` and for
+      // nothing else, so this clause IS the eleven sector SPDRs — read off the
+      // frame rather than off a ticker list the frontend would have to keep.
+      const word = anomalyBandWord(
+        "XLK",
+        held(scored(refused(), INAPPLICABLE("is-benchmark")), "XLK"),
+      );
+
+      expect(word.band).toBeUndefined();
+      expect(word.absent).toBe("Not scored · it is the benchmark");
+    });
+
+    it("says there is no sector to compare for a market proxy", () => {
+      const word = anomalyBandWord(
+        "SPY",
+        held(scored(refused(), INAPPLICABLE("no-sector")), "SPY"),
+      );
+
+      expect(word.absent).toBe("Not scored · no sector to compare");
+    });
+
+    it("reuses the ledger's own reason verbatim rather than a second wording", () => {
+      // One home for the composite's words: the string after the separator is
+      // the one the security page's own factor row draws, so the two surfaces
+      // cannot come to disagree about why a benchmark has no relative move.
+      const ledger = anomalyScoreBand(
+        "XLK",
+        held(scored(refused(), INAPPLICABLE("is-benchmark")), "XLK"),
+        undefined,
+      );
+      const word = anomalyBandWord(
+        "XLK",
+        held(scored(refused(), INAPPLICABLE("is-benchmark")), "XLK"),
+      );
+
+      const excess = ledger.rows[1];
+      expect(excess?.factor).toBe("Relative move");
+      expect(excess?.reason).toBeDefined();
+      expect(word.absent).toContain(excess?.reason ?? "");
+    });
+
+    it("draws the band where a landmark's own price factor ranked", () => {
+      // The sentence is for the state where there is no score, not for every
+      // landmark: a sector ETF whose own 5-minute return ranked is scored out
+      // of 60, and the band it has is the band it has.
+      const word = anomalyBandWord(
+        "XLK",
+        held(scored(ranked(99), INAPPLICABLE("is-benchmark")), "XLK"),
+      );
+
+      expect(word.band).toBeDefined();
+      expect(word.absent).toBeUndefined();
+    });
+  });
+
+  describe("what it refuses to draw", () => {
+    it("draws nothing before the subject has resolved", () => {
+      // The workspace knows its subject only once `INVESTIGATION_STARTED` has
+      // arrived. Until then there is no security for a band to be about, and
+      // an `undefined` symbol can match no frame.
+      const word = anomalyBandWord(
+        undefined,
+        held(scored(ranked(95), ranked(66))),
+      );
+
+      expect(word).toStrictEqual(RESERVED_BAND_WORD);
+    });
+
+    it("draws nothing before the first frame", () => {
+      expect(anomalyBandWord("NVDA", undefined)).toStrictEqual(
+        RESERVED_BAND_WORD,
+      );
+    });
+
+    it("draws nothing for another security, which is the navigation window", () => {
+      expect(
+        anomalyBandWord("AMD", held(scored(ranked(95), ranked(66)))),
+      ).toStrictEqual(RESERVED_BAND_WORD);
+    });
+
+    it("draws nothing where the gateway sent no score at all", () => {
+      // ADR 0029's defer rule, and NOT the same state as `scored: false`: we
+      // were not told there is an absence, so a sentence explaining one would
+      // be a claim of its own.
+      expect(anomalyBandWord("NVDA", held(null))).toStrictEqual(
+        RESERVED_BAND_WORD,
+      );
+    });
+  });
+
+  it("publishes every absence it can draw, so a header reserves real room", () => {
+    // The component holds the room and this module spells the words. A header
+    // that hard-coded its own widest string would stop fitting the first time
+    // a reason was added to `INAPPLICABLE_REASONS`.
+    expect(BAND_WORD_ABSENCES).toContain(NO_SCORE);
+    expect(BAND_WORD_ABSENCES).toContain("Not scored · it is the benchmark");
+    expect(BAND_WORD_ABSENCES).toContain("Not scored · no sector to compare");
   });
 });

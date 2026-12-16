@@ -294,6 +294,25 @@ export const RESERVED_SCORE: AnomalyScoreBand = {
   disclaimer: undefined,
 };
 
+/**
+ * **The prefix the header's absent arms share, and the reason it is not
+ * {@link NO_SCORE}** (Task 8.3.1).
+ *
+ * `No factor could be scored` is a sentence about **us** — we looked and had
+ * nothing to look with — and it is honest for a security that would be scored
+ * if the baselines were there. A landmark is a different fact: a sector SPDR
+ * **is** the fund its own sector is measured against and a market proxy has no
+ * sector at all, so no backfill, no nightly pass and no waiting will ever
+ * produce a relative move for one. A reader told *no factor could be scored*
+ * about `XLK` reasonably waits for tonight.
+ *
+ * So the landmark arm states the fact and then the reason, and the reason is
+ * {@link INAPPLICABLE_REASONS}' own word **verbatim** — the same string the
+ * security page's ledger already draws in that factor's own row, rather than a
+ * second wording for one fact.
+ */
+const NOT_SCORED = "Not scored";
+
 /** Why one factor has no figure, in at most 24 characters. */
 const reasonFor = (clause: WireAbsentClause): string => {
   switch (clause.state) {
@@ -475,5 +494,132 @@ export function anomalyScoreBand(
     rows,
     context,
     disclaimer: SCORE_DISCLAIMER,
+  };
+}
+
+// ---------------------------------------------------------------- the word
+//
+// **The narrow read: a band word for a header, and nothing else** (Task 8.3.1).
+//
+// `/investigations/:id` states the subject's current band as a plain word
+// beside its ticker. It needs one of four answers and none of the other nine
+// fields {@link anomalyScoreBand} mints — no ledger, no summary, no scale, no
+// disclaimer, no breadth clause — so calling that builder here would compute a
+// four-row ledger and three sentences per frame to read one word off the end of
+// them, and would put a second surface in the blast radius of every change to
+// any of it.
+//
+// It is a **sibling in this module** rather than a new file for the reason
+// named in the module header: the composite's words have one home, and the
+// absent arms below are the one place a second home would be invisible — the
+// landmark reason and `NO_SCORE` are the strings the security page's own ledger
+// already draws, read from the same two constants.
+
+/**
+ * **What a header draws for the subject's band.**
+ *
+ * `AnomalyScoreBand`'s own shape, narrowed to the two fields a word needs:
+ * **exactly one** of {@link band} and {@link absent} is defined in every state
+ * a reader meets, and **both** are `undefined` in the one state they do not —
+ * before this gateway has said anything about this security at all.
+ */
+export interface AnomalyBandWord {
+  /** The band word, where the subject has a score. */
+  readonly band: AnomalyBand | undefined;
+  /** The sentence standing where the word would be — never a dash, never `0`. */
+  readonly absent: string | undefined;
+}
+
+/** The word's room with nothing in it — the paint before the first frame. */
+export const RESERVED_BAND_WORD: AnomalyBandWord = {
+  band: undefined,
+  absent: undefined,
+};
+
+/**
+ * **Every absent sentence this read can draw, widest last** — the reservation's
+ * own input, so the room a header holds is read from the strings rather than
+ * counted by hand and left to drift.
+ *
+ * It is exported because the **component** reserves the room and the
+ * **module** spells the words: a header that hard-coded its widest string
+ * would be a second copy of this vocabulary, and the first new reason added to
+ * {@link INAPPLICABLE_REASONS} would silently stop fitting.
+ */
+export const BAND_WORD_ABSENCES: readonly string[] = [
+  NO_SCORE,
+  ...Object.values(INAPPLICABLE_REASONS).map(
+    (reason) => `${NOT_SCORED} · ${reason}`,
+  ),
+];
+
+/**
+ * **Whether this security is one the question does not arise for**, read off
+ * the frame rather than off a list of tickers.
+ *
+ * `excessMoveReference` branches on `Security.kind` and on nothing else: an
+ * `index_etf` answers `no-sector` and a `sector_etf` answers `is-benchmark`,
+ * while **every** equity answers `applies: true`. So an `inapplicable` clause
+ * in the explanation *is* the landmark set — the fifteen funds — exactly, and
+ * it travels to the browser on the frame the score already rides.
+ *
+ * A hard-coded ticker list in the frontend would be a second, drifting copy of
+ * the curated universe's own landmark set; this is the same fact, published by
+ * the one producer that holds it.
+ *
+ * Written as a loop rather than `.find`, because the clause's `because` is
+ * reachable only once `state` has narrowed and a predicate returning
+ * `WireAbsentClause | undefined` narrows nothing.
+ */
+const landmarkReason = (
+  clauses: readonly WireAbsentClause[],
+): string | undefined => {
+  for (const clause of clauses)
+    if (clause.state === "inapplicable")
+      return INAPPLICABLE_REASONS[clause.because];
+  return undefined;
+};
+
+/**
+ * **The subject's band as one word, for a header.**
+ *
+ * The symbol is compared rather than trusted, for {@link anomalyScoreBand}'s
+ * reason exactly: the gateway answers the focus a browser last declared, and a
+ * band under the wrong name is a verdict about the wrong security.
+ *
+ * Four answers, in the order the guards take them:
+ *
+ * 1. **Nothing yet** — no frame, a frame about another security, or a `null`
+ *    score, which is *this gateway said nothing about a score at all*. The
+ *    header draws its reserved room and no ink, which is ADR 0029's defer rule:
+ *    a sentence explaining an absence we were not told about is a claim of its
+ *    own.
+ * 2. **A band**, where the score is real. Note a landmark can reach this arm —
+ *    a sector ETF whose own price factor ranked is scored out of 60 — and that
+ *    is correct: the band it has is the band it has, and the sentence below is
+ *    for the state where there is none.
+ * 3. **A landmark with no score**, which says why rather than implying a wait.
+ * 4. **{@link NO_SCORE}**, verbatim — every gated run's permanent state.
+ *
+ * @param symbol The security the header is about, or `undefined` before the
+ *   subject has resolved, which can match no frame and so draws nothing.
+ * @param held What the feed is holding, or `undefined` before the first frame.
+ */
+export function anomalyBandWord(
+  symbol: string | undefined,
+  held: SymbolReturnView | undefined,
+): AnomalyBandWord {
+  if (symbol === undefined) return RESERVED_BAND_WORD;
+  if (held?.symbol !== symbol) return RESERVED_BAND_WORD;
+
+  const { score } = held;
+  if (score === null) return RESERVED_BAND_WORD;
+
+  if (score.scored) return { band: score.band, absent: undefined };
+
+  const landmark = landmarkReason(score.absent);
+  return {
+    band: undefined,
+    absent: landmark === undefined ? NO_SCORE : `${NOT_SCORED} · ${landmark}`,
   };
 }

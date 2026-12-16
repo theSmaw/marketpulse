@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type Ref } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { Link, useParams } from "react-router";
 
 import { Button } from "../components/Button/Button.js";
@@ -8,6 +8,8 @@ import { Panel } from "../components/Panel/Panel.js";
 import { cx } from "../cx.js";
 import { useInvestigationReplay } from "../investigations/index.js";
 import type { InvestigationAttachmentFailure } from "../investigations/index.js";
+import { BAND_WORD_ABSENCES, anomalyBandWord } from "../market/index.js";
+import type { AnomalyBandWord, LiveFeedView } from "../market/index.js";
 import styles from "./InvestigationRun.module.css";
 import { securityPath } from "./paths.js";
 import routeStyles from "./routes.module.css";
@@ -59,7 +61,54 @@ import routeStyles from "./routes.module.css";
 // which is a fact about this service's store rather than about the feed —
 // `one-home-for-the-feed-words` and `one-caller-of-the-market-clock` both cover
 // this route by name and neither has anything to find.
-export function InvestigationRun() {
+//
+// ## And since Task 8.3.1 it reads the live feed, for exactly one word
+//
+// The header states the subject's current anomaly band. That makes this the
+// second route in the product to declare a live subscription, and it does it
+// through `SecurityExplorer`'s own three props rather than a second
+// `useLiveFeed()` — see {@link InvestigationRunProps.liveFeed}. The one real
+// difference from that route is that this one does not know its own subject at
+// mount, which is what the guards on both effects are for.
+export interface InvestigationRunProps {
+  /**
+   * What the live feed is currently holding.
+   *
+   * **A prop from `App` rather than a second `useLiveFeed()` call**, which
+   * would open a second socket — `SecurityExplorer`'s own recorded reason,
+   * inherited rather than re-argued, including the part about why this is not a
+   * context: `FRONTEND-STATE.md` §1 reserves one for *the first piece of state
+   * two features must agree about that neither owns*, and this route's element
+   * is constructed in `App` exactly as that one's already is.
+   */
+  readonly liveFeed: LiveFeedView;
+
+  /**
+   * Declare which securities this screen needs live observations for.
+   *
+   * **Exactly one**, which is the whole difference from `SecurityExplorer`'s
+   * list of 516: that screen renders the tracked universe below its panel and
+   * this one renders one investigation about one security.
+   */
+  readonly onLiveSymbols?: (symbols: readonly string[]) => void;
+
+  /**
+   * Declare **which one of them this screen is about** — the focus the
+   * gateway answers `symbolReturn` for, and so the only route to a score.
+   *
+   * A second callback rather than a widening of the one above, for
+   * `SecurityExplorerProps.onLiveFocus`' stated reason: `App` passes two
+   * `useState` setters, both stable for the life of the application, so the
+   * effects run when the *values* change.
+   */
+  readonly onLiveFocus?: (symbol: string | undefined) => void;
+}
+
+export function InvestigationRun({
+  liveFeed,
+  onLiveSymbols,
+  onLiveFocus,
+}: InvestigationRunProps) {
   // Read straight from the address rather than through a module like
   // `use-security-symbol.ts`. That module exists because the symbol has five
   // would-be readers, a default, and a *did the address name it* question; an
@@ -77,6 +126,92 @@ export function InvestigationRun() {
   // to prevent one level down.
   const { replay, pastCoverThreshold, announcement, subject, retry } =
     useInvestigationReplay(investigationId);
+
+  /*
+   * **Declared only once the subject is known, and withdrawn on unmount** —
+   * `SecurityExplorer`'s two effects, with one guard each that route does not
+   * need.
+   *
+   * That route reads its symbol off the address, so it has one at mount and
+   * every render. This one learns its subject from `INVESTIGATION_STARTED`,
+   * which means `subject` is `undefined` for the first render and for the whole
+   * `attaching` and `failed` states — and firing `onLiveSymbols?.([])` or
+   * `onLiveFocus?.(undefined)` there would be this route saying *clear what you
+   * are holding* when what it means is *this hook has nothing to say yet*.
+   * `onWorkspaceCommand`'s own guard on the security page is the same
+   * distinction, drawn for the same reason.
+   *
+   * There is no live collision to protect against today — one route is mounted
+   * at a time — so what the guard buys is the semantics rather than a repair,
+   * which is the honest reason to write it: the first route that renders beside
+   * another one inherits a correct declaration rather than a lucky one.
+   *
+   * **Two effects rather than one**, for `SecurityExplorer`'s recorded reason:
+   * the two declarations have different dependencies, one being an array this
+   * route rebuilds from a string and the other being the string.
+   */
+  useEffect(() => {
+    if (subject === undefined) return;
+    onLiveSymbols?.([subject]);
+    return () => {
+      onLiveSymbols?.([]);
+    };
+  }, [subject, onLiveSymbols]);
+
+  useEffect(() => {
+    if (subject === undefined) return;
+    onLiveFocus?.(subject);
+    return () => {
+      onLiveFocus?.(undefined);
+    };
+  }, [subject, onLiveFocus]);
+
+  /**
+   * **The subject's band, as one word** (Task 8.3.1) — the narrow read, never
+   * `anomalyScoreBand`, which would mint a four-row ledger and three sentences
+   * to have one field read off the end of them.
+   *
+   * The symbol is passed and compared rather than trusted: the gateway answers
+   * the focus a browser last declared, so the frame on screen during the
+   * subscribe round trip after this route mounts is whatever the previous
+   * screen asked for.
+   */
+  const word = anomalyBandWord(subject, liveFeed.symbolReturn);
+
+  /**
+   * **The last word this header actually drew, so a later empty frame does not
+   * blank one.**
+   *
+   * A band is a **state that persists** rather than a fact that arrives
+   * (Story 3.4's own vocabulary), and the states {@link anomalyBandWord}
+   * answers `RESERVED_BAND_WORD` for are all *we have not been told*, never
+   * *it is no longer unusual* — a `null` score is a browser holding a bundle
+   * across a deploy. Erasing a drawn word on one of those would be this surface
+   * making a claim out of our own silence.
+   *
+   * **State adjusted during render, not a ref and not an effect** — and the
+   * two rejected shapes were each tried first.
+   *
+   * A `useRef` written in render is what this looks like and `react-hooks/refs`
+   * refuses it outright (`Cannot update ref during render`), correctly: a value
+   * read during render is not what a ref is for. An **effect** would land after
+   * the paint, so the blanked frame would be drawn and then repaired, visibly,
+   * under a reader — which is the defect rather than the fix.
+   *
+   * What is left is React's own documented *adjusting state when props change*:
+   * a setter called during this component's own render, which re-renders before
+   * the browser paints anything. The comparison is on the two **fields** rather
+   * than on the object, because `anomalyBandWord` returns a fresh record every
+   * render and an identity test would never settle.
+   *
+   * `bar-series-view.ts`' `stale` idiom is the same decision one layer down:
+   * the last real answer stays on screen until a newer real one replaces it.
+   */
+  const drawn = word.band !== undefined || word.absent !== undefined;
+  const [lastWord, setLastWord] = useState<AnomalyBandWord>(word);
+  if (drawn && (lastWord.band !== word.band || lastWord.absent !== word.absent))
+    setLastWord(word);
+  const shown = drawn ? word : lastWord;
 
   /** The panel's own box — read by the recovery below and by nothing else. */
   const panel = useRef<HTMLElement | null>(null);
@@ -352,9 +487,38 @@ export function InvestigationRun() {
           ? {}
           : {
               meta: (
-                <Link className={cx(styles.subject)} to={securityPath(subject)}>
-                  {subject}
-                </Link>
+                <>
+                  <Link
+                    className={cx(styles.subject)}
+                    to={securityPath(subject)}
+                  >
+                    {subject}
+                  </Link>
+                  {/*
+                   * **The band, as a word, after the ticker** (Task 8.3.1,
+                   * Story 8.3's AC 1) — a sibling in the same slot rather than
+                   * a second `meta`, because what qualifies this panel is *the
+                   * subject, and how unusual it is today*.
+                   *
+                   * **Never a chip**, which is this story's whole decision: the
+                   * band says how unusual the **security** is today and a
+                   * finding's confidence mark says how well evidenced **one
+                   * claim** is, so the two are put at the levels of the page
+                   * that match rather than drawn side by side. It spends none
+                   * of the amber ramp — `market.css` resolves
+                   * `--anomaly-high`, `--feed-stale`, `--service-degraded` and
+                   * `--provenance-synthetic` all to one hue, and
+                   * `amber-appears-once-in-the-rail` keeps that ramp to its two
+                   * existing readers.
+                   *
+                   * **No live region, no role, no `tabIndex`, no handler.**
+                   * Plain text: this route's one live region is
+                   * `useInvestigationReplay`'s and stays single-writer, and a
+                   * state that persists is something a reader goes and reads
+                   * rather than something announced at them.
+                   */}
+                  <BandWord word={shown} />
+                </>
               ),
             })}
       >
@@ -496,6 +660,65 @@ export function InvestigationRun() {
         undefined}
       </Panel>
     </div>
+  );
+}
+
+/**
+ * **The micro label over the word. Uppercased by the stylesheet, not here.**
+ *
+ * `SCORE_LABEL`'s own idiom one surface over: the string in the DOM is sentence
+ * case and the drawing is uppercase, so a listener is read `Anomaly` rather
+ * than a shouted word.
+ *
+ * Exported for this route's own test, which needs to find the band in a header
+ * whose other content is a ticker — asserting on the rendered label rather than
+ * on a class name a CSS-module stub decides the value of.
+ */
+export const BAND_LABEL = "Anomaly";
+
+/**
+ * **The subject's band as a word, with its room reserved for the widest thing
+ * it can ever say** (Task 8.3.1).
+ *
+ * ## The room is MEASURED rather than counted
+ *
+ * Every absent sentence is rendered, hidden, in the same grid cell as the real
+ * one, so the box is as wide as the widest string **in the real face at the
+ * real size** rather than as wide as somebody's `ch` estimate of it. A
+ * `min-width` in `ch` is the obvious alternative and it is wrong in both
+ * directions: `ch` is the width of a zero in a proportional face, so a sentence
+ * of lowercase letters over-reserves, and the error is not a constant anybody
+ * can correct for.
+ *
+ * It matters because this slot's content arrives **after** the ticker beside
+ * it: the subject is known on `INVESTIGATION_STARTED` and the score arrives on
+ * the next `return` frame the gateway sends for the focus this route has just
+ * declared, which is a separate round trip. Without the reservation the ticker
+ * steps left the moment it lands.
+ *
+ * The twins are `aria-hidden`, so a listener is handed one word rather than a
+ * list of every word this header could have said.
+ *
+ * ## It draws nothing where there is nothing
+ *
+ * Before the first frame both fields are `undefined` and what is drawn is the
+ * label and empty room — ADR 0029's defer rule: a sentence explaining an
+ * absence we were not told about is a claim of its own, and `0` or a dash in
+ * this slot would be a verdict.
+ */
+function BandWord({ word }: { readonly word: AnomalyBandWord }) {
+  return (
+    <p className={styles.band}>
+      <span className={styles.bandLabel}>{BAND_LABEL}</span>
+      <span className={styles.bandValue}>
+        {BAND_WORD_ABSENCES.map((absence) => (
+          <span aria-hidden="true" className={styles.bandReserve} key={absence}>
+            {absence}
+          </span>
+        ))}
+        <span className={styles.bandDrawn}>{word.band ?? word.absent}</span>
+      </span>
+    </p>
   );
 }
 

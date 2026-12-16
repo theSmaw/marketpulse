@@ -380,12 +380,25 @@ export type { VolumeIndicator } from "./volume-ratio.js";
 // spelled from the explanation the frame carries. Nothing here adds: the score
 // is the sum of the published contributions and `readAnomalyScore` has already
 // refused any frame where it is not.
+//
+// **And its narrow sibling** (Task 8.3.1) — one word for a header, which the
+// investigation workspace draws beside its subject's ticker. A sibling in the
+// same module rather than a second file: the landmark sentence and `NO_SCORE`
+// are the strings the security page's own ledger draws, and a second home for
+// either would be invisible until the two disagreed.
 export {
+  BAND_WORD_ABSENCES,
   NO_SCORE,
+  RESERVED_BAND_WORD,
   RESERVED_SCORE,
   SCORE_DISCLAIMER,
   SCORE_LABEL,
   SCORE_SCALE,
+  anomalyBandWord,
   anomalyScoreBand,
 } from "./anomaly-score.js";
-export type { AnomalyScoreBand, ScoreLedgerRow } from "./anomaly-score.js";
+export type {
+  AnomalyBandWord,
+  AnomalyScoreBand,
+  ScoreLedgerRow,
+} from "./anomaly-score.js";
