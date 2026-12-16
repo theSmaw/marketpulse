@@ -90,7 +90,7 @@ implying a wait.
 ### The landmark question, settled rather than assumed
 
 The task's own open question was whether a landmark subject's score can be
-told apart from *we have never heard from this symbol* on the wire the
+told apart from _we have never heard from this symbol_ on the wire the
 frontend reads **today**. It can, and the answer did not need a new field,
 a new frame or a ticker list. Read in this order:
 
@@ -101,7 +101,7 @@ a new frame or a ticker list. Read in this order:
   equity answers `applies: true`.
 - `apps/backend/src/market-composite.ts`' `excessFactorAnswer` carries
   that straight across as `{ state: "inapplicable", because }` — "carried
-  across as its own arm, because a reader told *unavailable* reasonably
+  across as its own arm, because a reader told _unavailable_ reasonably
   waits", in its own words.
 - `scoreAnomaly` puts it in the outcome's `absent` list, and
   `toWireAnomalyScore` ships it as a `WireAbsentClause` with
@@ -140,12 +140,12 @@ Two consequences worth knowing before building on this:
 `market/index.ts`. It returns `AnomalyBandWord`, which is that builder's
 shape narrowed to the two fields a word needs, with four answers:
 
-| State | Answer |
-| --- | --- |
-| No subject yet, no frame, a frame about another security, or `score: null` | `RESERVED_BAND_WORD` — the room, no ink (ADR 0029's defer rule) |
-| `scored: true` | the band word |
-| `scored: false` **and** an `inapplicable` clause | `Not scored · it is the benchmark` / `Not scored · no sector to compare` |
-| `scored: false` otherwise | `NO_SCORE`, verbatim |
+| State                                                                      | Answer                                                                   |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| No subject yet, no frame, a frame about another security, or `score: null` | `RESERVED_BAND_WORD` — the room, no ink (ADR 0029's defer rule)          |
+| `scored: true`                                                             | the band word                                                            |
+| `scored: false` **and** an `inapplicable` clause                           | `Not scored · it is the benchmark` / `Not scored · no sector to compare` |
+| `scored: false` otherwise                                                  | `NO_SCORE`, verbatim                                                     |
 
 The landmark sentence's reason half is `INAPPLICABLE_REASONS`' own string
 **verbatim** — the same one the security page's factor row already draws —
@@ -178,8 +178,8 @@ one real difference from `SecurityExplorer`, which has its symbol off the
 address at mount: this route learns its subject from
 `INVESTIGATION_STARTED`, so without the guard the `attaching` and `failed`
 states would each fire `onLiveSymbols?.([])` / `onLiveFocus?.(undefined)` —
-*clear what you are holding* where the honest statement is *this hook has
-nothing to say yet*. Nothing collides today (one route is mounted at a
+_clear what you are holding_ where the honest statement is _this hook has
+nothing to say yet_. Nothing collides today (one route is mounted at a
 time); what the guard buys is the semantics, which is the honest reason to
 write it. Two tests prove both halves: nothing written on either direction
 while the subject is unknown, and `[["NVDA"]] → [["NVDA"], []]` /
@@ -211,9 +211,9 @@ at `--font-size-dense`/`--font-weight-medium`, the ticker's own register.
   `Not scored · no sector to compare` (33 characters), not `extreme` (7)
   and not `NO_SCORE` (25) — **Task 8.3.2 owns whether that box fits beside
   the ticker at 390 and what gives way if it does not.**
-- **A drawn word is never blanked.** `score: null` is *this gateway said
-  nothing* — a browser holding a bundle across a deploy — never *it is no
-  longer unusual*, so erasing a drawn word on our own silence would be a
+- **A drawn word is never blanked.** `score: null` is _this gateway said
+  nothing_ — a browser holding a bundle across a deploy — never _it is no
+  longer unusual_, so erasing a drawn word on our own silence would be a
   claim. Held by state adjusted during render, compared on the two fields
   rather than on the object. Both other shapes were tried first and are
   recorded at the call site: a `useRef` written in render is refused
@@ -307,7 +307,7 @@ instead of competing in one row.
 
 Where we have never been able to score a security, the header says so
 rather than showing a default. And where the subject is one of the fifteen
-benchmark funds — a sector SPDR or a market proxy — it says *why* there is
+benchmark funds — a sector SPDR or a market proxy — it says _why_ there is
 no score, because no amount of waiting will ever produce one for a fund
 that **is** the thing its own sector is measured against. That distinction
 is read from the data the product already publishes, not from a list of
