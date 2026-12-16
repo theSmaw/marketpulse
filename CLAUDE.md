@@ -1021,6 +1021,62 @@ the failure states — all proved at the unit and real-browser level,
 none by a person using assistive technology. `docs/GAPS.md`'s standing
 screen-reader section carries this as its latest entry.
 
+**Story 8.2 (Evidence Cards) closed 2026-12-16 — every completed
+finding on `/investigations/:id` now discloses the real evidence
+behind its claim.** The backend has always sent `Evidence`; the
+decoder had always thrown it away. A chevron toggle on each row
+(`showEvidence`, off by default — the security page's own checklist is
+unchanged) reveals a new `EvidenceLedger`: one label/value field grid
+per real item (kind, security, source, method, when it was observed
+and when it was read, and the raw reference, verbatim, never a link),
+with every field the item does not carry drawn as nothing rather than
+a dash. An unevidenced finding draws one sentence in the claim's own
+register and no toggle; a failed step draws no toggle either, since it
+has nothing to disclose. `Evidence` gained a minted `evidenceId` — a
+string-literal brand, like `FindingId`, a deliberate, Product-Owner-
+confirmed departure from the real-`Symbol` convention `Finding` itself
+uses, because an opaque id with nothing to protect gets the weaker
+brand by this file's own stated rule; AC 2's "never a cast" is
+therefore met in spirit rather than literally. `source` reaches a
+reader through one shared mapper covering the real **five** families
+the shipped tools emit — `alpaca:iex`, `alpaca:sip`, `trailing-window`,
+`market-overview-pass`, and an interpolated `${provider}:${feed}` —
+corrected from the three the acceptance criterion itself named.
+
+**The most consequential finding was about the machine, not the
+feature.** Every one of this story's own task records inherited Story
+8.1's belief that the development machine building it has no local
+database — false. `pnpm ready` reports a stopped Docker daemon as
+`✗ database … ECONNREFUSED — not running`, which reads, at a glance,
+exactly like _no database exists_; starting it revealed a migrated
+store of 516 securities and ~48 million bars that had been there all
+along. The correction ran in the useful direction: `pnpm e2e` ran
+**whole** on this machine for the first time anywhere in Epic 8 (365
+passed), and a real investigation produced **two** evidenced findings
+rather than one — `calculate_rolling_correlation` answering with a
+real `alpaca:sip` figure that every document in this story had called
+unreachable on any machine here. `CLAUDE.md`'s own Story 5.5 lesson
+arriving again: a taxonomy cannot be ranked from a machine whose own
+reach was mis-measured from one failing readiness line.
+
+**One real gap was found only by looking at three tasks together**,
+the same discipline Story 8.1's own close proved load-bearing:
+`EvidenceLedger`'s `stale` rendering (a carried-forward second press's
+dimmed evidence) is correct code with no reachable call site on any
+route — the press hook that would trigger it belongs to the security
+page, where the disclosure is off, and the replay hook the workspace
+route uses has no press and no second run at all. `docs/GAPS.md`
+carries it with a condition rather than a story number.
+[`WORKSPACE.md`](planning/epic-08-evidence-investigation-workspace/WORKSPACE.md)
+§6 is this story's own account; §5 carries the machine correction.
+
+**What no machine and no person has ever seen**: three of the five
+source families remain undrawn by any browser (they need a live
+socket, which no populated store alone reaches), and no real screen
+reader has heard the toggle's label, the per-item caption, or the
+`<dl>` structure — `docs/GAPS.md`'s sixteenth standing screen-reader
+entry, corrected from fifteen in the same change.
+
 ### What a user can see today
 
 Five routes, a **one-row masthead** carrying the navigation and the market

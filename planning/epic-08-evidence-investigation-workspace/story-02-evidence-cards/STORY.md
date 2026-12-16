@@ -1,6 +1,8 @@
 # Story 8.2 — Evidence Cards
 
-**Status:** All four tasks shipped (8.2.1–8.2.4, PRs #753–#756). 9 of 9
+**Status:** **Complete — 2026-12-16, accepted by the Product Owner at
+Gate 2.** All four tasks shipped (8.2.1–8.2.4, PRs #753–#756), plus the
+Phase 3 sweep (#757). 9 of 9
 acceptance criteria met — AC 2 met as a judgement rather than as
 literally worded (a string-literal `EvidenceId` brand, Product-Owner
 confirmed at Gate 1, means "never a cast" holds in spirit, not
