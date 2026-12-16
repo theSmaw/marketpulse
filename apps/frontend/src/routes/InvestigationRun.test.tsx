@@ -2,7 +2,11 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { REQUEST_ID_HEADER } from "@marketpulse/shared";
+import {
+  REQUEST_ID_HEADER,
+  scoreAnomaly,
+  toWireAnomalyScore,
+} from "@marketpulse/shared";
 
 import { OPEN_INVESTIGATION_LABEL } from "../components/InvestigationChecklist/InvestigationChecklist.js";
 import { stubFetch } from "../fixtures/stub-fetch.js";
@@ -11,8 +15,12 @@ import {
   INVESTIGATION_STEP_COUNT,
   investigationAttachmentSentence,
 } from "../investigations/index.js";
-import { InvestigationRun } from "./InvestigationRun.js";
+import { BAND_WORD_ABSENCES, NO_SCORE } from "../market/index.js";
+import { BAND_LABEL, InvestigationRun } from "./InvestigationRun.js";
 import { investigationPath, ROUTE_PATTERNS, securityPath } from "./paths.js";
+
+import type { FactorAnswer, WireAnomalyOutcome } from "@marketpulse/shared";
+import type { LiveFeedView, SymbolReturnView } from "../market/index.js";
 
 // `/investigations/:id` — the two states Task 8.1.1 builds, plus the third
 // (*the stream opened*) that proves the 404's sentence is not reachable from a
@@ -31,13 +39,34 @@ afterEach(() => {
 
 const HELD_ID = "ba6f9f4e-0000-4000-8000-000000000001";
 
-function renderAt(id: string) {
+/**
+ * **A feed holding nothing** — every gated run's permanent state, and this
+ * route's state in all but the tests that say otherwise (Task 8.3.1).
+ *
+ * `App` owns the one socket and this route takes what it is holding as a prop,
+ * so a test furnishes the view rather than opening anything: `pnpm test`'s
+ * no-socket contract is why the props exist in this shape at all.
+ */
+const QUIET_FEED: LiveFeedView = {
+  status: "live",
+  feed: "iex",
+  backendReachable: true,
+  observedAt: undefined,
+  unreadable: 0,
+  observations: new Map(),
+  fromSnapshot: new Set<string>(),
+  resumes: 0,
+  overview: undefined,
+  symbolReturn: undefined,
+};
+
+function renderAt(id: string, liveFeed: LiveFeedView = QUIET_FEED) {
   return render(
     <MemoryRouter initialEntries={[investigationPath(id)]}>
       <Routes>
         <Route
           path={ROUTE_PATTERNS.investigation}
-          element={<InvestigationRun />}
+          element={<InvestigationRun liveFeed={liveFeed} />}
         />
       </Routes>
     </MemoryRouter>,
@@ -95,6 +124,79 @@ function notFoundResponse(requestId: string): Response {
     },
   );
 }
+
+/**
+ * **Every score below is minted by the SHIPPED SCORER** rather than typed —
+ * `anomaly-score.test.ts`' own rule, inherited: a hand-written band beside a
+ * hand-written contribution closes in the fixture and proves nothing about the
+ * product.
+ */
+const ranked = (rank: number): FactorAnswer => ({
+  state: "ranked",
+  rank,
+  aboveSample: false,
+  sampleCount: 4620,
+});
+
+const refused: FactorAnswer = {
+  state: "refused",
+  refusal: "no-subject-move",
+  sampleCount: 0,
+  minimumSampleCount: 2500,
+};
+
+const outcome = (price: FactorAnswer, excess: FactorAnswer) =>
+  toWireAnomalyScore(
+    scoreAnomaly({ price, excess, volume: { state: "no-distribution" } }),
+  );
+
+/** A real score, in the band two ranked factors of this size produce. */
+const ELEVATED = outcome(ranked(95), ranked(66));
+/** Every gated run's permanent state: nothing to rank anything against. */
+const UNSCORED = outcome(refused, refused);
+/** A sector SPDR: the relative move is a question that does not arise. */
+const BENCHMARK = outcome(refused, {
+  state: "inapplicable",
+  because: "is-benchmark",
+});
+
+/** One security's `return` frame, as the gateway sends it for a focus. */
+const returnFor = (
+  symbol: string,
+  score: WireAnomalyOutcome | null,
+): SymbolReturnView => ({
+  symbol,
+  figure: {
+    measured: true,
+    percent: 0.42,
+    from: { at: "2026-12-16T18:01:00.000Z", price: 119, feed: "iex" },
+    to: { at: "2026-12-16T18:06:00.000Z", price: 119.5, feed: "iex" },
+    observed: 3,
+    spanMinutes: 5,
+    percentile: null,
+  },
+  volume: null,
+  score,
+});
+
+const feedHolding = (symbolReturn: SymbolReturnView): LiveFeedView => ({
+  ...QUIET_FEED,
+  symbolReturn,
+});
+
+/**
+ * **The word actually on screen**, told from the hidden reservation twins by
+ * the one thing that distinguishes them: the twins are `aria-hidden` and the
+ * drawn one is not. In document order the matches are the label, the value box
+ * and then the drawn word, so the last is the word.
+ */
+const drawnBand = (): string => {
+  const band = screen.getByText(BAND_LABEL).parentElement;
+  const spans = [
+    ...(band?.querySelectorAll("span:not([aria-hidden='true'])") ?? []),
+  ];
+  return spans[spans.length - 1]?.textContent ?? "";
+};
 
 describe("InvestigationRun", () => {
   it("asks for this id's own event log, replayed from the beginning", async () => {
@@ -605,5 +707,202 @@ describe("InvestigationRun", () => {
       unmount();
       vi.unstubAllGlobals();
     }
+  });
+  // --- The subject's anomaly band, as a word in the header (Task 8.3.1) ---
+
+  describe("the subject's anomaly band", () => {
+    it("draws no band at all before the subject is known", async () => {
+      // The subject arrives on `INVESTIGATION_STARTED`. Until it does there is
+      // no security for a band to be about, and the whole `meta` slot — ticker
+      // and band together — is absent rather than present and empty.
+      const stub = stubFetch(() => new Promise<Response>(() => undefined));
+      renderAt(HELD_ID);
+
+      await waitFor(() => {
+        expect(stub.calls).toHaveLength(1);
+      });
+
+      expect(screen.queryByText(BAND_LABEL)).toBeNull();
+      expect(screen.queryByText(NO_SCORE)).toBeNull();
+    });
+
+    it("draws the band word once the feed holds a score for the subject", async () => {
+      stubFetch(() => Promise.resolve(sseResponse("NVDA")));
+      renderAt(HELD_ID, feedHolding(returnFor("NVDA", ELEVATED)));
+
+      await screen.findByText(BAND_LABEL);
+      // The drawn word rather than one of the hidden reservation twins — see
+      // `drawnBand`, which tells them apart by the one thing that distinguishes
+      // them in the DOM.
+      await waitFor(() => {
+        expect(drawnBand()).toBe("elevated");
+      });
+    });
+
+    it("says so plainly where nothing could be scored (AC 2)", async () => {
+      // CI's and every fresh store's permanent state: zero bars, no provider,
+      // no composite generation. `queryAllByText` because the reservation
+      // renders this sentence hidden as well as drawn.
+      stubFetch(() => Promise.resolve(sseResponse("NVDA")));
+      renderAt(HELD_ID, feedHolding(returnFor("NVDA", UNSCORED)));
+
+      await screen.findByText(BAND_LABEL);
+      await waitFor(() => {
+        expect(drawnBand()).toBe(NO_SCORE);
+      });
+    });
+
+    it("says a landmark is a benchmark rather than implying a wait", async () => {
+      // `excessMoveReference` answers `is-benchmark` for a `sector_etf` and for
+      // nothing else, so the clause this reads IS the landmark set — no ticker
+      // list in the frontend, and no second copy of the curated universe's own
+      // membership.
+      stubFetch(() => Promise.resolve(sseResponse("XLK")));
+      renderAt(HELD_ID, feedHolding(returnFor("XLK", BENCHMARK)));
+
+      await screen.findByText(BAND_LABEL);
+      await waitFor(() => {
+        expect(drawnBand()).toBe("Not scored \u00b7 it is the benchmark");
+      });
+    });
+
+    it("draws no band for a frame about another security", async () => {
+      // The gateway answers the focus a browser last declared, so the frame on
+      // screen during this route's own subscribe round trip is whatever the
+      // previous screen asked for. A band under the wrong name is a verdict
+      // about the wrong security.
+      stubFetch(() => Promise.resolve(sseResponse("NVDA")));
+      renderAt(HELD_ID, feedHolding(returnFor("AMD", ELEVATED)));
+
+      await screen.findByText(BAND_LABEL);
+      expect(drawnBand()).toBe("");
+    });
+
+    it("keeps the last word it drew when a later frame carries no score", async () => {
+      // A band is a state that persists, and `score: null` is *this gateway
+      // said nothing* — a browser holding a bundle across a deploy — never *it
+      // is no longer unusual*. Erasing a drawn word on our own silence would be
+      // a claim.
+      stubFetch(() => Promise.resolve(sseResponse("NVDA")));
+      const { rerender } = renderAt(
+        HELD_ID,
+        feedHolding(returnFor("NVDA", ELEVATED)),
+      );
+
+      await screen.findByText(BAND_LABEL);
+      await waitFor(() => {
+        expect(drawnBand()).toBe("elevated");
+      });
+
+      rerender(
+        <MemoryRouter initialEntries={[investigationPath(HELD_ID)]}>
+          <Routes>
+            <Route
+              path={ROUTE_PATTERNS.investigation}
+              element={
+                <InvestigationRun
+                  liveFeed={feedHolding(returnFor("NVDA", null))}
+                />
+              }
+            />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+      expect(drawnBand()).toBe("elevated");
+    });
+
+    it("reserves the room for every sentence it could draw", async () => {
+      // The ticker arrives on `INVESTIGATION_STARTED` and the score on the next
+      // `return` frame for the focus this route has just declared — a separate
+      // round trip — so without the reservation the ticker steps left the
+      // moment the word lands. The twins are `aria-hidden`, so a listener is
+      // handed one word rather than a list of every word this header could
+      // have said.
+      stubFetch(() => Promise.resolve(sseResponse("NVDA")));
+      const { container } = renderAt(HELD_ID);
+
+      await screen.findByText(BAND_LABEL);
+
+      const reserved = [...container.querySelectorAll("[aria-hidden='true']")]
+        .map((element) => element.textContent)
+        .filter((text) => text !== "");
+
+      for (const absence of BAND_WORD_ABSENCES)
+        expect(reserved).toContain(absence);
+    });
+
+    it("declares its subject to the feed only once it has one", async () => {
+      // The guard: `onLiveSymbols?.([])` while the subject is unknown would be
+      // this route saying *clear what you are holding* when what it means is
+      // *this hook has nothing to say yet*.
+      const symbols: (readonly string[])[] = [];
+      const focuses: (string | undefined)[] = [];
+
+      const stub = stubFetch(() => new Promise<Response>(() => undefined));
+      const { unmount } = render(
+        <MemoryRouter initialEntries={[investigationPath(HELD_ID)]}>
+          <Routes>
+            <Route
+              path={ROUTE_PATTERNS.investigation}
+              element={
+                <InvestigationRun
+                  liveFeed={QUIET_FEED}
+                  onLiveSymbols={(next) => symbols.push(next)}
+                  onLiveFocus={(next) => focuses.push(next)}
+                />
+              }
+            />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+      await waitFor(() => {
+        expect(stub.calls).toHaveLength(1);
+      });
+
+      expect(symbols).toStrictEqual([]);
+      expect(focuses).toStrictEqual([]);
+
+      unmount();
+
+      // And nothing on the way out either, which is the half a cleanup written
+      // without the guard would have got wrong.
+      expect(symbols).toStrictEqual([]);
+      expect(focuses).toStrictEqual([]);
+    });
+
+    it("declares the subject and withdraws it on unmount", async () => {
+      const symbols: (readonly string[])[] = [];
+      const focuses: (string | undefined)[] = [];
+
+      stubFetch(() => Promise.resolve(sseResponse("NVDA")));
+      const { unmount } = render(
+        <MemoryRouter initialEntries={[investigationPath(HELD_ID)]}>
+          <Routes>
+            <Route
+              path={ROUTE_PATTERNS.investigation}
+              element={
+                <InvestigationRun
+                  liveFeed={QUIET_FEED}
+                  onLiveSymbols={(next) => symbols.push(next)}
+                  onLiveFocus={(next) => focuses.push(next)}
+                />
+              }
+            />
+          </Routes>
+        </MemoryRouter>,
+      );
+
+      await waitFor(() => {
+        expect(focuses).toStrictEqual(["NVDA"]);
+      });
+      expect(symbols).toStrictEqual([["NVDA"]]);
+
+      unmount();
+
+      expect(symbols).toStrictEqual([["NVDA"], []]);
+      expect(focuses).toStrictEqual(["NVDA", undefined]);
+    });
   });
 });

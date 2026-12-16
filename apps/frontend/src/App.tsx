@@ -420,13 +420,29 @@ export function App() {
                   where a run starts, and this is the run. A layout route
                   would be an indirection around nothing in both cases.
 
-                  It takes no props at all. Every other route here is threaded
-                  a feed, a clock or the workspace-command holder; this one
-                  reads an investigation's own event log, which is a fact
-                  about this service's store rather than about the market. */}
+                  ~~It takes no props at all. Every other route here is
+                  threaded a feed, a clock or the workspace-command holder;
+                  this one reads an investigation's own event log, which is a
+                  fact about this service's store rather than about the
+                  market.~~ — **false since Task 8.3.1**, and the correction is
+                  the point rather than a detail: the workspace header now
+                  states the subject security's own anomaly band, which is a
+                  fact about the market and not about this store, so the route
+                  takes the same three live-feed props `SecurityExplorer`
+                  below does. The one socket is still `App`'s, and the two
+                  setters are still the only writers of `liveSymbols` and
+                  `liveFocus`. The route's own effects are guarded on its
+                  subject being known, so a mount with nothing to say writes
+                  neither. */}
               <Route
                 path={ROUTE_PATTERNS.investigation}
-                element={<InvestigationRun />}
+                element={
+                  <InvestigationRun
+                    liveFeed={liveFeed}
+                    onLiveSymbols={setLiveSymbols}
+                    onLiveFocus={setLiveFocus}
+                  />
+                }
               />
               {/* `marketFeed` is threaded in rather than fetched again: the
                   rule above is that a hook which makes a network request is

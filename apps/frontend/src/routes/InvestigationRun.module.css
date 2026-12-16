@@ -150,3 +150,84 @@
   font-family: var(--font-data);
   font-size: 0.92em;
 }
+
+/*
+ * --- The subject's anomaly band, as a word, beside the ticker ---
+ *
+ * Task 8.3.1, Story 8.3's AC 1. **A word, never a chip**: no fill, no border,
+ * no radius, no `min-width` of its own — the three things every `AnomalyBadge`
+ * state draws and the whole of what distinguishes a property of the day stated
+ * in a header from a lozenge attached to a row.
+ *
+ * **Not one declaration in this block reads the amber ramp.** `market.css`
+ * resolves `--anomaly-high`, `--anomaly-extreme`, `--feed-stale`,
+ * `--service-degraded` and `--provenance-synthetic` all to `--palette-amber`,
+ * so a hue here would put this header and the chrome's degraded words in one
+ * colour on one screen — and `extreme` would read as a fault rather than as a
+ * measurement. The band word is `--ink-primary` in every band, and what
+ * separates the four is the word itself.
+ */
+.band {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-8);
+  margin: 0;
+}
+
+/*
+ * The micro label, `Panel`'s own `.eyebrow` idiom one slot over — uppercase and
+ * `--ink-secondary`, so the label recedes and the value does not.
+ *
+ * `composes` carries no override: `microLabel` declares the size, the line
+ * height, the tracking and the transform and declares no colour, so nothing
+ * here re-declares anything it sets (`a-compose-never-carries-an-override`).
+ */
+.bandLabel {
+  composes: microLabel from "../styles/type.module.css";
+  color: var(--ink-secondary);
+}
+
+/*
+ * **The reservation.** One grid cell holding every string this slot can draw,
+ * all but one of them hidden, so the box is the width of the widest sentence in
+ * the real face at the real size. See `BandWord`'s own docblock for why this is
+ * not a `min-width` in `ch`.
+ *
+ * `white-space: nowrap` because the reservation is a width and a sentence that
+ * wraps inside it reserves a height instead — and because the slot sits on the
+ * panel title's own line, where two lines would move the rule beneath it.
+ */
+.bandValue {
+  display: grid;
+  white-space: nowrap;
+}
+
+.bandValue > * {
+  grid-area: 1 / 1;
+}
+
+/*
+ * `visibility: hidden` rather than `opacity: 0`: both take the room, and only
+ * this one is also out of the accessibility tree in every browser. The twins
+ * carry `aria-hidden` at the call site as well, which is the half that is a
+ * contract rather than a side effect.
+ */
+.bandReserve {
+  visibility: hidden;
+}
+
+/*
+ * The word itself, in the ticker's own register beside it — `--font-size-dense`
+ * — at `--font-weight-medium`, which `tokens.css` names as the weight for a
+ * value that has to stand out of a dense row without a second channel of
+ * emphasis. It is `--font-sans` and deliberately not `--font-data`: a band is a
+ * word a reader reads, not an identifier they carry out of the screen, which is
+ * the whole of `.subject`'s own argument for the data face used in reverse.
+ */
+.bandDrawn {
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-dense);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-dense);
+}
