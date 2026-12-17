@@ -7151,7 +7151,7 @@ no height ceiling exists on this region today and the gap's own "why it is
 not mechanisable" paragraph is unchanged; what closed is the predicate's own
 accuracy, not the design question.
 
-## `overview-market-topology-burst-absorption.spec.ts` has failed on NINE separate PRs — seven documentation-only, two touching unrelated application code — with `overview-market-topology-live-mark.spec.ts` co-failing on two of the nine
+## `overview-market-topology-burst-absorption.spec.ts` has failed on TEN separate PRs — eight documentation-only, two touching unrelated application code — with `overview-market-topology-live-mark.spec.ts` co-failing on two of the ten
 
 **Added 2026-11-21, found while shipping Story 7.2's close and Story 7.3's
 Gate 1 — neither of which touched any application code.** CI `e2e` runs
@@ -7401,6 +7401,40 @@ occurrences, still short of this file's own n = 24 floor**; re-triggered
 by pushing this very amendment, per this entry's own established
 mechanism, rather than `gh run rerun --failed`, which this session's
 permission settings again refused.
+
+**A TENTH occurrence, 2026-12-17, PR #761 (run `49997373871`), Task
+8.3.3 — documentation plus one e2e spec that SKIPS on CI.** The control
+is unusually clean here: that PR's only non-Markdown file is
+`e2e/specs/investigation-band-greyscale.spec.ts`, which `test.skip`s
+whenever `GET /market-data` answers `{"feed": null}` — CI's permanent
+state — and it duly appears in the run's own `21 skipped`, so it executed
+no browser work at all. Nothing in the PR touches `apps/`, `packages/` or
+`scripts/`. The failing sub-test is
+`overview-market-topology-burst-absorption.spec.ts:256:1 › a furnished,
+narrower population (the pre-6.7.1 ~30) absorbs the same 3 bursts, for
+comparison` — **the furnished arm's fifth occurrence**, the one PRs #698
+and #707 also failed on. Verbatim: `furnished arm (30 symbols): burst 1
+produced a task over 50 ms within 1 s of arriving: [{"type":"long-
+animation-frame","ms":52.300000000046566,"at":7033.5}]` — **2.3 ms over
+the ceiling**, a **first** burst index this time (#698's was 3, #707's
+2), on the `long-animation-frame` channel. The job ran 14m41s against
+`verify`'s 6m40s and `database`'s 1m16s in the same run, inside the
+contended band nine of the ten occurrences share, and
+`overview-market-topology-live-mark.spec.ts` did **not** co-fail — still
+two of ten. `365 passed, 21 skipped, 1 failed (13.5m)`.
+
+Worth noting beside it, because it is the opposite result: the same PR's
+own **local** full suite, at a load average of 22.82, failed
+`live-mark:70` and `investigation-workspace.spec.ts:307` and **passed**
+`burst-absorption` — so the local and CI runs of one unchanged tree
+failed three different specs between them and no spec twice, which is
+what a pool of load-shaped flakes looks like rather than any one
+regression. `investigation-workspace.spec.ts:307` then **passed on CI**
+in this very run (`✓ 25`), which is recorded in its own entry below.
+
+**Ten occurrences**, still short of the n = 24 floor; re-triggered by
+pushing this amendment, the established mechanism, because
+`gh run rerun --failed` was refused again.
 
 ## A full `e2e` run took 17.0 minutes against this workflow's own documented 69–73 s, with zero test failures
 
@@ -9122,6 +9156,20 @@ spec nor anything it exercises, which is what lifts this from one task's
 observation to a characterised flake — and the clean re-run at an almost
 identical load average is also the sharpest evidence for the paragraph
 above, that load is **not** the variable here.
+
+**And it PASSED on CI in the same run that the local failure came from**,
+which is the third data point and the one that pins the mechanism down.
+PR #761's CI `e2e` job logged
+`✓ 25 [chromium] › e2e/specs/investigation-workspace.spec.ts:307:1 › a
+stream that stops mid-run says nothing more is arriving, not that the run
+failed (1.1s)` — on a job that ran **14m41s** and was contended enough to
+fail `overview-market-topology-burst-absorption.spec.ts` in the same pass.
+So of three executions of one unchanged tree: red locally under load, green
+locally alone, **green on CI under worse load**. Load does not order them.
+What does is where the orchestrator had got to when the stream was cut,
+which decides whether a dropped row is still mounted to carry the sentence
+a second time — a race against the run's **own progress**, which is exactly
+what this entry claims and what separates it from the other three.
 
 **Owner: the developer who next touches that assertion** — which is also the
 condition, since nothing else in this product will make it fire more or less
