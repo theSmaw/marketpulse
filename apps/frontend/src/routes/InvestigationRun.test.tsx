@@ -8,7 +8,10 @@ import {
   toWireAnomalyScore,
 } from "@marketpulse/shared";
 
+import badgeStyles from "../components/AnomalyBadge/AnomalyBadge.module.css";
+import confidenceStyles from "../components/ConfidenceMark/ConfidenceMark.module.css";
 import { OPEN_INVESTIGATION_LABEL } from "../components/InvestigationChecklist/InvestigationChecklist.js";
+import panelStyles from "../components/Panel/Panel.module.css";
 import { stubFetch } from "../fixtures/stub-fetch.js";
 import {
   CONNECTION_LOST_SENTENCE,
@@ -17,6 +20,7 @@ import {
 } from "../investigations/index.js";
 import { BAND_WORD_ABSENCES, NO_SCORE } from "../market/index.js";
 import { BAND_LABEL, InvestigationRun } from "./InvestigationRun.js";
+import runStyles from "./InvestigationRun.module.css";
 import { investigationPath, ROUTE_PATTERNS, securityPath } from "./paths.js";
 
 import type { FactorAnswer, WireAnomalyOutcome } from "@marketpulse/shared";
@@ -80,7 +84,21 @@ function renderAt(id: string, liveFeed: LiveFeedView = QUIET_FEED) {
  * **The subject is a parameter since Task 8.1.4**, which needs two runs with
  * two different subjects in one test; every existing caller takes the default
  * and is unchanged. */
-function sseResponse(symbol = "NVDA", runId = "inv-1"): Response {
+function sseResponse(
+  symbol = "NVDA",
+  runId = "inv-1",
+  /**
+   * **Emit a real `FINDING_CREATED` too, so at least one row carries a
+   * confidence mark** — Task 8.3.2's positive control, and `false` by default
+   * so every existing caller is unchanged.
+   *
+   * The `stepId` matches whatever the first seeded placeholder is:
+   * `updateStep` takes `step.id === stepId || step.id === undefined`, so a
+   * finding arriving before any `STEP_STARTED` lands on the first row, which
+   * is the real ordering the backend produces.
+   */
+  withFinding = false,
+): Response {
   const encoder = new TextEncoder();
   const body = new ReadableStream({
     start(controller) {
@@ -98,6 +116,25 @@ function sseResponse(symbol = "NVDA", runId = "inv-1"): Response {
           })}\n\n`,
         ),
       );
+      if (withFinding)
+        controller.enqueue(
+          encoder.encode(
+            `id: 2\nevent: FINDING_CREATED\ndata: ${JSON.stringify({
+              type: "FINDING_CREATED",
+              seq: 2,
+              investigationId: runId,
+              finding: {
+                evidenced: false,
+                id: "finding-1",
+                stepId: "step-1",
+                type: "PRICE_OBSERVATION",
+                claim: "Last price — nothing observed to measure",
+                confidence: "UNKNOWN",
+                because: "nothing-observed",
+              },
+            })}\n\n`,
+          ),
+        );
       controller.close();
     },
   });
@@ -903,6 +940,113 @@ describe("InvestigationRun", () => {
 
       expect(symbols).toStrictEqual([["NVDA"], []]);
       expect(focuses).toStrictEqual(["NVDA", undefined]);
+    });
+  });
+
+  // --- AC 3: the two marks are at two levels of the page (Task 8.3.2) ---
+
+  describe("the band and the confidence mark never share a row", () => {
+    /**
+     * **Asserted on the two components' OWN class names**, read out of their
+     * own modules rather than matched by a hash pattern — this package's
+     * Vitest config merges the build config precisely so a rendered component
+     * carries Vite's real scoped names, and an import here goes stale in the
+     * one way that matters: it fails to resolve if the class is renamed or
+     * deleted, where a regex over `_mark_` would silently stop matching and
+     * the test would keep passing.
+     *
+     * The two queries are **containment**, not identity, which is the claim
+     * AC 3 actually makes: not *these two elements are not siblings* but
+     * *neither subtree holds the other's mark anywhere inside it*. A later
+     * story that moves the band one element deeper, or draws a second
+     * confidence mark in a footer, is still covered.
+     */
+    /**
+     * **A class name read out of a module, with the absent case LOUD.**
+     *
+     * `noUncheckedIndexedAccess` types every entry of a CSS-module record as
+     * `string | undefined`, and the obvious `?? ""` would turn a renamed class
+     * into the selector `.`, which throws — or, worse here, into a query that
+     * silently matches nothing and leaves `toHaveLength(0)` passing for the
+     * wrong reason. Throwing by name is what makes a rename a failure that
+     * says what moved.
+     */
+    const selector = (name: string | undefined, called: string): string => {
+      if (name === undefined)
+        throw new Error(`no class named ${called} in its module`);
+      return `.${name}`;
+    };
+
+    const PANEL_HEADER = selector(panelStyles.header, "Panel.header");
+    const PANEL_BODY = selector(panelStyles.body, "Panel.body");
+    const BAND = selector(runStyles.band, "InvestigationRun.band");
+    const MARK = selector(confidenceStyles.mark, "ConfidenceMark.mark");
+    const BADGE = selector(badgeStyles.badge, "AnomalyBadge.badge");
+
+    const subtrees = (container: HTMLElement) => ({
+      header: container.querySelector(PANEL_HEADER),
+      body: container.querySelector(PANEL_BODY),
+    });
+
+    it("keeps every confidence mark out of the header and the band out of every row", async () => {
+      stubFetch(() => Promise.resolve(sseResponse("NVDA", "inv-1", true)));
+      const { container } = renderAt(
+        HELD_ID,
+        feedHolding(returnFor("NVDA", ELEVATED)),
+      );
+
+      await screen.findByText(BAND_LABEL);
+      await waitFor(() => {
+        expect(drawnBand()).toBe("elevated");
+      });
+
+      const { header, body } = subtrees(container);
+      expect(header).not.toBeNull();
+      expect(body).not.toBeNull();
+
+      // **The positive controls first.** Without them this test is green on a
+      // page that draws neither mark at all, which is exactly the state an
+      // earlier draft of it was accidentally in: the stream fixture emitted
+      // only `INVESTIGATION_STARTED`, every row was a queued placeholder, and
+      // *no confidence mark in the header* was true because there was no
+      // confidence mark anywhere.
+      expect(header?.querySelectorAll(BAND)).toHaveLength(1);
+      expect(body?.querySelectorAll(MARK).length).toBeGreaterThan(0);
+
+      // The header holds the band and no claim's confidence.
+      expect(header?.querySelectorAll(MARK)).toHaveLength(0);
+      // And no row holds a band — neither this route's own word nor the
+      // lozenge `/securities/:symbol` draws, which is the component this
+      // story's whole decision is about not putting here.
+      expect(body?.querySelectorAll(BAND)).toHaveLength(0);
+      expect(body?.querySelectorAll(BADGE)).toHaveLength(0);
+
+      // Nowhere on the route at all, which is the stronger half: a chip
+      // outside both subtrees would satisfy the two queries above and still
+      // put a filled band on this page.
+      expect(container.querySelectorAll(BADGE)).toHaveLength(0);
+    });
+
+    it("holds in the no-score state every gated machine is permanently in", async () => {
+      // The sentence is longer than any band word and is the state CI renders
+      // for ever, so it is the one a regression would most plausibly move
+      // somewhere roomier — onto the row, beside the confidence mark.
+      stubFetch(() => Promise.resolve(sseResponse("NVDA", "inv-1", true)));
+      const { container } = renderAt(
+        HELD_ID,
+        feedHolding(returnFor("NVDA", UNSCORED)),
+      );
+
+      await screen.findByText(BAND_LABEL);
+      await waitFor(() => {
+        expect(drawnBand()).toBe(NO_SCORE);
+      });
+
+      const { header, body } = subtrees(container);
+      expect(header?.querySelectorAll(BAND)).toHaveLength(1);
+      expect(header?.querySelectorAll(MARK)).toHaveLength(0);
+      expect(body?.querySelectorAll(BAND)).toHaveLength(0);
+      expect(container.querySelectorAll(BADGE)).toHaveLength(0);
     });
   });
 });

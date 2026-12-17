@@ -35,6 +35,16 @@
  * not declared here.
  */
 .subject {
+  /*
+   * **It stays on the band's FIRST line** (Task 8.3.2). `Panel`'s `meta` is
+   * `align-items: center`, which is right while every item in it is one line
+   * high and wrong the moment one is not: at 390 the band's sentence takes two
+   * lines and a centred ticker dropped half a line below the `ANOMALY` label
+   * beside it, reading as two rows that had come apart rather than as one.
+   * Inert at the three widths where the sentence is one line, where
+   * `flex-start` and `center` resolve to the same place.
+   */
+  align-self: flex-start;
   color: var(--ink-primary);
   font-family: var(--font-data);
   font-size: var(--font-size-dense);
@@ -193,13 +203,70 @@
  * the real face at the real size. See `BandWord`'s own docblock for why this is
  * not a `min-width` in `ch`.
  *
- * `white-space: nowrap` because the reservation is a width and a sentence that
- * wraps inside it reserves a height instead — and because the slot sits on the
- * panel title's own line, where two lines would move the rule beneath it.
+ * ## It reserves a WIDTH where there is room and a HEIGHT where there is not
+ *
+ * ~~`white-space: nowrap` because the reservation is a width and a sentence
+ * that wraps inside it reserves a height instead~~ — **measured and reversed at
+ * 390 by Task 8.3.2**, which is the width that clause was never run at.
+ *
+ * `Panel`'s header is a flex row that cannot wrap, so an overflowing pair is
+ * resolved by shrinking, and `.headings` carries `min-width: 0` so it is the
+ * one that gives. With `nowrap` here this slot's min-content width is the whole
+ * 201 px sentence, which at 390×780 left the panel's own title resolved to
+ * **0 × 22** with the word `Findings` painting straight through the ticker and
+ * the sentence's last word cut by the viewport — a title crushed to zero is not
+ * a narrow layout, it is two strings in one place.
+ *
+ * Allowing the wrap makes this slot's *min-content* a word rather than a
+ * sentence, so `.meta` can shrink and the title survives. **Its preferred width
+ * is still `max-content`**, which is why this costs nothing at the three widths
+ * where it already fitted: a flex item is only shrunk when the line overflows,
+ * so 1440, 1024 and 768 resolve to the same 201 px box they did before — probed
+ * either side of the change, unchanged to the pixel. At 390 the box narrows and
+ * the sentence takes a second line, and the reservation follows it: the hidden
+ * twins wrap too, in the same grid cell, so the room held is the tallest
+ * sentence this slot can draw rather than a width it can no longer have. The
+ * panel's rule moves down by that one line and nothing else on the page does —
+ * there is nothing below this panel.
+ *
+ * `overflow-wrap` is deliberately NOT set: every token here is an ordinary
+ * word, and a break inside one would be a worse answer than a second line.
  */
 .bandValue {
   display: grid;
-  white-space: nowrap;
+}
+
+/*
+ * **The one width where the sentence and the panel's own title cannot both
+ * have what they want, and the budget is measured rather than chosen.**
+ *
+ * Allowing the wrap above is what stops the title being crushed to nothing; it
+ * is not by itself enough to leave it whole. `Panel`'s header shrinks its two
+ * items in proportion to their preferred widths, so at 390 — 308 px of inner
+ * room — a `meta` preferring 299 px still took 54 px of the shrink and handed
+ * the remaining 10 px to the title, which resolved to **48 px against the
+ * 58 px `Findings` actually needs**: not clipped, since nothing here hides its
+ * overflow, but painting into the 16 px gap and arriving ~6 px from the ticker.
+ *
+ * The budget that leaves the title untouched is arithmetic on that row:
+ * 308 − 58 (the title) − 16 (the gap) = 234 for `meta`, less the ticker, two
+ * gaps and the label (33 + 8 + 56 + 8) = **129 px for the sentence**. `8rem` is
+ * that figure rounded down, so no shrink reaches the title at all and the
+ * sentence takes the lines it needs underneath.
+ *
+ * **A cap, never a reservation** — `BandWord`'s own docblock refuses `ch` for
+ * the room this slot holds, and that still stands: this is a bound on how wide
+ * the slot may get, which is a layout budget, where the reservation is a claim
+ * about a particular string in a particular face.
+ *
+ * `30rem` rather than the `37rem` three other files use: this binds only below
+ * the narrowest width this product tests, and the three wider ones resolve to
+ * the same 201 px box they did before the wrap was allowed.
+ */
+@media (width < 30rem) {
+  .bandValue {
+    max-width: 8rem;
+  }
 }
 
 .bandValue > * {
