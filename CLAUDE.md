@@ -1090,6 +1090,67 @@ reader has heard the toggle's label, the per-item caption, or the
 `<dl>` structure — `docs/GAPS.md`'s sixteenth standing screen-reader
 entry, corrected from fifteen in the same change.
 
+**Story 8.3 (The Band Moves to the Header) closed 2026-12-17 —
+Story 7.3's AC 5b is discharged for real, by dissolving the collision
+it asked about rather than drawing it.** `/investigations/:id`'s
+subject header now states the security's current anomaly band as a
+plain word beside the ticker — never a chip, never any part of the
+amber ramp — reading off the same per-focus live-stream path
+`AbnormalMove` already uses on the security page, chosen at Gate 1
+over the overview's ranked-cohort bands specifically because the
+cohort-scoped source would say "no score" for a security that was
+genuinely scored but excluded from the largest cohort, which AC 2's
+own precise wording doesn't license. A landmark security (a sector
+SPDR or a market proxy) gets its own sentence rather than the generic
+no-score one — reusing the factor ledger's own `is-benchmark`/
+`no-sector` words, detected from the frame the score already rides
+with no hard-coded ticker list. Each finding row keeps its own
+`ConfidenceMark`, unchanged, and the two never share a row.
+
+**A real layout defect was found and fixed by probing rather than
+assuming the reservation fit.** The header's reserved box is sized to
+the widest real absence string, which turned out to be the
+33-character landmark sentence rather than `extreme`; at 390 it did
+not fit, collapsing `Panel`'s own title to zero width with `Findings`
+painted straight through the ticker. Fixed with three CSS
+declarations scoped to the one route; a wider fix at `Panel`'s own
+level was tried, measured and reverted because it moved `/`'s `Sector
+performance` region at 1024px, a surface this story does not own.
+
+**AC 4's greyscale photograph was taken for real, not waived, which
+needed a real session and found a real instrument defect along the
+way.** The band reads off the live socket with no store-backed fill,
+so out of session there is no band on any machine at all, including
+the deployment — proving it needed a locally-fixtured session, a real
+composite score through the real pipeline (`75 / 75`, band `extreme`),
+and eight screenshots at all four widths, four colour and four
+`grayscale(1)`. The verdict, by looking: the band word and a finding's
+`ConfidenceMark` read as two distinguishable facts at every width, and
+the sharpest version of that answer is that the colour and greyscale
+captures are indistinguishable from each other inside this panel,
+because the panel was already achromatic. The existing greyscale test
+tag's cleanup mechanism — shared with two pre-existing specs — turned
+out to delete the design tokens and the market palette on every
+capture after the first in a sequence, because it scanned every
+`<style>` tag for literal text that also appears in those stylesheets'
+own comments; fixed by removing the tag through its own handle, with
+the two older specs routed for a re-photograph rather than repaired
+here.
+
+**Two new standing entries, neither this story's own feature.** A
+fourth characterised browser flake
+(`investigation-workspace.spec.ts`'s `CONNECTION_LOST` strict-mode
+violation, found by Task 8.3.2 and reproduced again within the hour by
+Task 8.3.3's own full-suite run), and the greyscale-cleanup defect
+above. [`WORKSPACE.md`](planning/epic-08-evidence-investigation-workspace/WORKSPACE.md)
+§7 is this story's own account.
+
+**What no machine and no person has ever seen**: `elevated`/`high`
+bands drawn in a browser against anything other than a locally
+fixtured session — the deployment has never shown one either, for the
+same structural reason. No real screen reader has heard the `ANOMALY`
+label or the band word.
+
 ### What a user can see today
 
 Five routes, a **one-row masthead** carrying the navigation and the market

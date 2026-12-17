@@ -213,3 +213,91 @@ label, the per-item caption, or the `<dl>` structure — `docs/GAPS.md`'s
 sixteenth standing screen-reader entry. Nobody has watched any of this
 against a deployed backend; Epic 8 still has no `LIVE-REHEARSAL.md`
 row, unchanged since Story 8.1's own close.
+
+## 7. Story 8.3 (The Band Moves to the Header): the collision Story 7.3's AC 5b asked for is dissolved rather than drawn, and closed for real
+
+`/investigations/:id`'s subject header now states the security's
+current anomaly band — `normal`/`elevated`/`high`/`extreme` — as a
+plain word beside the ticker, never a chip, never any part of the
+amber ramp. Where the subject has never been scored it says so
+(`No factor could be scored`, reused verbatim from the security page's
+own module); where the subject is a landmark security (a sector SPDR
+or a market proxy) it says that specifically, reusing the factor
+ledger's own `is-benchmark`/`no-sector` words rather than implying a
+wait that will never resolve. Each finding row below keeps its own
+`ConfidenceMark`, unchanged, and the two never share a row.
+
+**The band reads off the live socket's own per-focus stream, the same
+path `AbnormalMove` already uses on the security page** — not the
+overview's ranked-cohort bands, which was the real fork this story's
+own shaping surfaced and the Product Owner resolved at Gate 1. The
+cohort-scoped alternative would have said "no score" for a security
+that was genuinely scored but excluded from the largest ranked cohort,
+which AC 2's own precise wording ("no composite generation has ever
+run") does not license. `InvestigationRun.tsx` threads `liveFeed`,
+`onLiveSymbols` and `onLiveFocus` from `App.tsx` for this — the first
+time this route has touched the market stream at all — guarded so it
+registers nothing while the subject is still unknown.
+
+**A real layout defect was found and fixed, by probing rather than
+assuming the reservation fit.** The header's reserved box is sized to
+the widest real absence string, and that string turned out to be the
+33-character landmark sentence rather than `extreme` or the shorter
+no-score string everyone had assumed. At 390 it did not fit: `Panel`'s
+own title collapsed to zero width and `Findings` painted straight
+through the ticker. Fixed with three CSS declarations scoped to this
+route alone — a wider fix at `Panel`'s own level was tried, measured,
+and reverted, because it moved `/`'s `Sector performance` region at
+1024px, a surface this story does not own.
+
+**AC 4 was met for real, not waived, and that took a real instrument
+defect found and fixed along the way.** This machine's database is
+populated but the band itself reads off the live socket, which has no
+store-backed fill — so out of session there is no band on any machine,
+not CI, not a laptop, not the deployment. Proving the photograph needed
+a real session: `MARKET_DATA_PROVIDER=fixture` locally (reverted after,
+confirmed reverted), a real composite score computed through the real
+pipeline (`75 / 75`, band `extreme`), and eight screenshots — four
+colour, four `grayscale(1)` — at all four widths. The verdict, by
+looking rather than arguing: the two read as distinguishable facts at
+every width, and the sharpest version of the answer is that the colour
+and greyscale captures are indistinguishable from each other inside
+this panel, because the panel was already achromatic — hue was never
+carrying the distinction `grayscale(1)` was checking for.
+
+**The greyscale instrument itself had a defect, found by its own first
+run.** The existing cleanup for the injected `grayscale(1)` test tag
+scans every `<style>` tag for that literal text — and two of this
+product's own stylesheets contain it in a comment, so the cleanup
+deleted the design tokens and the market palette, and every capture
+after the first in a sequence was taken against an unstyled page. Fixed
+by removing the tag through its own handle rather than by scanning;
+the two pre-existing specs using the old idiom are routed rather than
+repaired, each needing its own re-photograph to confirm no recorded
+figure was taken against a stripped page.
+
+**Story 7.3's AC 5b is discharged, by Story 8.3, for real — and its own
+queued re-measure will never fire.** That entry pointed at "Epic 8's
+evidence panel, the first surface that will ever put the two in one
+row"; Story 8.3 decided there should be no such row at all, so the
+literal re-measure it named is moot by design rather than satisfied by
+coincidence. `docs/GAPS.md` carries the closure with this story named
+as the event, and `CLAUDE.md` and this epic's own `EPIC.md` are both
+swept to name Story 8.3 rather than "Epic 8" in the abstract.
+
+**Two new standing entries, neither this story's own feature.** A
+fourth characterised browser flake (`investigation-workspace.spec.ts`'s
+`CONNECTION_LOST` strict-mode violation — a stream that stops mid-run
+can legitimately put that sentence on two elements at once, and the
+assertion was written as though only one could ever carry it) — found
+by Task 8.3.2, reproduced again within the hour by Task 8.3.3's own
+full-suite run, which is better corroboration than either task's own
+single re-run. And the greyscale-cleanup defect above, which needs a
+re-photograph of two pre-existing specs rather than a re-argument.
+
+**What no machine and no person has seen**: `elevated`/`high` bands
+drawn in a browser against anything other than a locally-fixtured
+session — the deployment has never shown one either, for the same
+structural reason (no store-backed fill). No real screen reader has
+heard the `ANOMALY` label or the band word. Epic 8 still has no
+`LIVE-REHEARSAL.md` row.
