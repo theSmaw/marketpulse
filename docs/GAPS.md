@@ -7151,7 +7151,7 @@ no height ceiling exists on this region today and the gap's own "why it is
 not mechanisable" paragraph is unchanged; what closed is the predicate's own
 accuracy, not the design question.
 
-## `overview-market-topology-burst-absorption.spec.ts` has failed on TEN separate PRs — eight documentation-only, two touching unrelated application code — with `overview-market-topology-live-mark.spec.ts` co-failing on two of the ten
+## `overview-market-topology-burst-absorption.spec.ts` has failed on TEN of ELEVEN separate PRs — eight documentation-only, two touching unrelated application code, one (the eleventh) a solo failure of its sibling spec instead — with `overview-market-topology-live-mark.spec.ts` failing on three of the eleven, twice as a co-failure and once alone
 
 **Added 2026-11-21, found while shipping Story 7.2's close and Story 7.3's
 Gate 1 — neither of which touched any application code.** CI `e2e` runs
@@ -7433,6 +7433,24 @@ regression. `investigation-workspace.spec.ts:307` then **passed on CI**
 in this very run (`✓ 25`), which is recorded in its own entry below.
 
 **Ten occurrences**, still short of the n = 24 floor; re-triggered by
+pushing this amendment, the established mechanism, because
+`gh run rerun --failed` was refused again.
+
+**An ELEVENTH occurrence, 2026-12-17, PR #762 (run `50006371352`), Story
+8.3's own Phase 3 sweep.** The cleanest control yet: the PR's only
+changes are `CLAUDE.md`, `planning/epic-08-…/EPIC.md` and
+`planning/epic-08-…/WORKSPACE.md` — no file under `apps/`, `packages/`,
+`scripts/` or `e2e/` at all. `overview-market-topology-live-mark.spec.ts:
+70:1 › a live burst produces one decaying graph-level mark, and the loop
+is proved running rather than assumed` failed **alone** this time —
+`burst-absorption` did not co-fail and did not fail on its own either,
+the first occurrence where `live-mark` is the sole failure rather than a
+co-failure or the thing co-failing. `387 passed, 1 failed`, the `e2e` job
+reporting 15m24s against `verify`'s 4m42s and `database`'s 1m20s in the
+same run — inside the contended band ten of the eleven occurrences now
+share.
+
+**Eleven occurrences**, still short of the n = 24 floor; re-triggered by
 pushing this amendment, the established mechanism, because
 `gh run rerun --failed` was refused again.
 
