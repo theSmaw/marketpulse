@@ -634,8 +634,19 @@ confidence-count summary nor its `<ul>`/`<li>` restructuring has been
 heard by a real screen reader, `docs/GAPS.md`'s twelfth entry in that
 standing section. AC 5b (the confidence mark beside a real band chip, in
 greyscale) could not be measured at all: no database on any machine this
-story was built on, and no screen yet puts the two in one row — Epic 8's
-evidence panel is the first that will.
+story was built on, and no screen yet puts the two in one row — ~~Epic 8's
+evidence panel is the first that will~~ — **false, and closed 2026-12-17 by
+Story 8.3, which answered AC 5b by deciding the row should never exist.**
+The band went to `/investigations/:id`'s subject header as a plain word and
+the confidence mark stayed on each finding row, because the band is a fact
+about the **security** and the mark a fact about **one claim**; the
+photograph that AC 5b really wanted was then taken for real against a
+populated store — `NVDA`, band `extreme`, score 75 of 75, both the price and
+the excess factor ranked against real 4,620-sample baselines — and the two
+read as two facts at all four widths, with **0** amber elements under `main`
+at each. `docs/GAPS.md`' own entry carries the conditions, including the one
+that matters: the current price input was a fixture, because this machine's
+store is 67 sessions behind and the replay provider had nothing to replay.
 
 **Story 7.4 (The Graph Lights Up): all four tasks shipped 2026-11-27 — the
 first moment in this product where starting an investigation on one page
@@ -924,7 +935,9 @@ acceptance criteria across Stories 7.1–7.6 verdicted in one table (53
 Met, 2 Not applicable by correct design — Story 7.5's `Retry?` and
 Story 7.6's reverse-navigation clause, both struck at their own Gate 1
 — 1 Met in part — Story 7.2's five-step performance floor, now
-superseded — and 1 Not Met — Story 7.3's AC 5b, owed to Epic 8). A real
+superseded — and 1 Not Met — Story 7.3's AC 5b, owed to Epic 8 —
+**discharged 2026-12-17 by Story 8.3 specifically, not by the epic at
+large**, and by refusing the row rather than drawing it). A real
 investigation-performance instrument (`scripts/investigation-instrument.mjs`,
 kept — this epic's first two §28 figures came from throwaway scripts
 that no longer exist) took the first real **six-step** figure anywhere:

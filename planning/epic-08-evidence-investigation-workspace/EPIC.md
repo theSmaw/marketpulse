@@ -447,7 +447,24 @@ id."` for an id the store does not hold — which is **indistinguishable from an
    failure box and **not** a blank panel. Note retrying is _not_ worth offering
    here: a 404 from this store will never become a 200.
 
-### And one smaller claim the same sweep found unrecorded here: AC 5b names this epic and nothing on this file said so
+### ~~And one smaller claim the same sweep found unrecorded here: AC 5b names this epic and nothing on this file said so~~ — CLOSED 2026-12-17 BY STORY 8.3
+
+**Closed 2026-12-17 by Task 8.3.3, and not by the evidence panel this section
+predicted.** Story 8.3 answered AC 5b by **refusing the row**: the band is a
+fact about the security and the confidence mark a fact about one claim, so the
+band went once, as a plain word, into `/investigations/:id`'s subject header
+and the mark stayed on each finding row. The paragraph below — _your evidence
+panel is the first surface that will ever put them in one row_ — is therefore
+false and will stay false; there is no such surface by design. What AC 5b
+actually wanted was taken for real against a populated store: `NVDA`, band
+`extreme`, 75 of a maximum of 75, both factors ranked, photographed in
+`grayscale(1)` at 1440/1024/768/390 with **0** amber elements under `main` at
+every width, and the two read as two facts.
+`e2e/specs/investigation-band-greyscale.spec.ts` is the kept re-measure and
+`docs/GAPS.md`'s own discharged entry carries the conditions. The section
+below is left standing as the record of what this epic was handed.
+
+---
 
 **Story 7.3's AC 5b could not be measured at all, and its stated owner is this
 epic.** The criterion is that a `ConfidenceMark` and an `AnomalyBadge` band chip
