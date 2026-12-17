@@ -7664,7 +7664,75 @@ to it) causes any confusion about which run's answer they are hearing.
 an agent** — the same owner and the same condition every entry in this
 section has carried since the first one.
 
-## AC 5b — the confidence mark beside the band chip, in greyscale — was never photographed, on two compounding grounds rather than one
+## ~~AC 5b — the confidence mark beside the band chip, in greyscale — was never photographed, on two compounding grounds rather than one~~ — DISCHARGED 2026-12-17
+
+**Discharged 2026-12-17 by Task 8.3.3, Story 8.3's own close, and the
+discharge answers a question this entry did not ask.** Both of the
+independent grounds below are gone, and they went in **opposite** ways. The
+second — _no screen in this product draws the two in one ROW_ — was closed by
+**deciding never to draw it**: Story 8.3's Gate 1 put the band in the
+workspace's subject header as a plain word and left the confidence mark on
+each finding row, because the band is a fact about the **security** and the
+mark a fact about **one claim**, and the two belong at the levels of the page
+that match. So the literal one-row re-measure this entry queued for "Epic 8's
+evidence panel" will never fire: there is no row, by design.
+
+What AC 5b actually wanted — _are these two distinguishable by shape and
+stroke alone, in greyscale, looked at rather than argued_ — was taken for
+real, which closed the first ground too. `e2e/specs/investigation-band-greyscale.spec.ts`
+is a **kept** spec (it produces the picture and asserts only that both facts
+are present and that nothing under `main` paints the amber ramp), and the
+four photographs are reproducible with the command in **Re-measure** below.
+
+**The conditions, stated, because this entry's own lesson is that a figure is
+a claim about a store.** `NVDA`, local store, 48,797,343 real `sip` bars and
+the real nightly generations behind them (`return_baselines` 516 rows,
+`excess_move_baselines` 501, both dated 2026-09-11, sample counts 4,377–4,620
+on the securities probed). The band was **`extreme`, score 75 of a maximum of
+75**, with both the price and the excess factor `ranked` and the volume factor
+in its permanent `no-distribution` state — a real composite, computed by
+`compositeAnomaly` against those real baselines. **The current price input was
+not real**: this machine's store is 67 sessions behind, so the replay provider
+(which reads real stored bars) has nothing at `now − 7 days` to replay, and
+the photograph was taken under `MARKET_DATA_PROVIDER=fixture` with
+`NON_LIVE_MARKET_DATA=permitted`. That is immaterial to what AC 5b asks —
+the question is about two **typographic treatments**, and the integer behind
+the word changes neither — but it is stated rather than smoothed, and the
+status bar in all eight captures reads `SIMULATED · Generated test data. Not
+a market feed.`, which is the product saying so itself.
+
+**The verdict, by looking: two distinguishable facts at all four widths, and
+greyscale removes nothing from either.** Five differences, each visible in
+the photographs rather than read off a stylesheet — they sit at different
+**levels** (the band on the panel's header rail, on `Findings`' own baseline;
+the marks indented inside rows); they use **disjoint vocabularies**
+(`normal`/`elevated`/`high`/`extreme` against
+`CONFIRMED`/`SUPPORTED`/`POSSIBLE`/`UNKNOWN`, with lower case against upper
+case and no word in both sets); they have different **geometry** (the band
+word carries no leading glyph, every confidence mark is preceded by a short
+rule whose weight carries the level — a solid dash for `SUPPORTED`, a dotted
+one for `UNKNOWN`, both legible in greyscale); their **multiplicity** differs
+(one band, six marks); and each is **labelled** (`ANOMALY` immediately before
+the band, a visually-hidden `Confidence` before each mark). The colour
+captures beside the greyscale ones are the sharpest form of the answer: the
+whole panel is already achromatic, the only hue anywhere on the page being
+the masthead's crimson accent and the status bar's `SIMULATED` dot, so
+`grayscale(1)` changes **nothing inside `Findings`**. Amber elements under
+`main`: **0 at 1440, 1024, 768 and 390.**
+
+**Re-measure:** with a provider configured and the band drawn, `pnpm e2e
+investigation-band-greyscale.spec.ts`, then open the eight files under
+`.capture/investigation-band-greyscale/`. With no provider the spec **skips**
+— confirmed here, `1 skipped` — which is CI's permanent state and every
+machine's state out of session, since the band reads the gateway's `return`
+frame and that has no store-backed fill.
+
+**Owner, for what survives: nobody, and the condition that would reopen this
+is _the first surface that puts a band and a confidence mark in one row_** —
+which Story 8.3 decided this product should not have. The history below is
+left standing.
+
+---
 
 **Added 2026-11-24 by Task 7.3.4, Story 7.3's own close.** AC 5 named a
 measured check: with `ConfidenceMark` and `AnomalyBadge` both drawn for
@@ -8992,3 +9060,129 @@ move and Story 8.5's chart both touch this component, and either could
 be it; so could a later decision to turn the disclosure on for the
 security page, which Story 8.2's own Gate 1 refused on a measurement
 (`603px` before any press at 390×780) rather than on principle.
+
+## A FOURTH known browser-suite flake: `investigation-workspace.spec.ts`'s `CONNECTION_LOST` assertion is a strict-mode violation waiting on a race, not a timing one
+
+**Found 2026-12-16 by Task 8.3.2 and routed rather than repaired; recorded
+here 2026-12-17 by Task 8.3.3.** This repository has had three characterised
+browser flakes and two of them — `overview-market-topology-burst-absorption.spec.ts`
+and `overview-market-topology-live-mark.spec.ts` — are **load-shaped**: a decay
+loop that stalls under contention settles on a frame the baseline will never
+equal. This one is not. It is a **strict-mode violation**, which means the
+locator matched two elements and Playwright refused to guess, and no amount of
+quiet machine makes that go away.
+
+**The assertion.** `e2e/specs/investigation-workspace.spec.ts:338`,
+`await expect(page.getByText(CONNECTION_LOST)).toBeVisible()`, in
+_a stream that stops mid-run…_, where
+`CONNECTION_LOST = /Connection lost — investigation state unknown/u`.
+
+**Why the product is right and the spec is wrong.** The sentence has two
+legitimate homes when a stream dies mid-run: the route's own `role="status"`
+region, which is where a reader is told the connection went, and a dropped
+step row's own description, which is why **that row** has no answer. Both
+carrying it is the correct rendering — `getByText` is a substring match and
+will find both — and the spec is written as though only one element can ever
+hold it. So this is a spec that encodes a false premise about the product
+rather than a product defect, which is why it goes red on a **settled**
+machine and why re-running it is not a diagnosis.
+
+**What was observed, verbatim conditions.** The first run of a two-file pair
+failed on it; the same test alone passed immediately afterwards (`1 passed`),
+the whole file alone passed (`9 passed`), and the same two-file combination
+passed on a re-take (`14 passed`). That pattern is what makes it look like the
+other three and it is **not** one: whether the row is still mounted when the
+assertion runs depends on where the orchestrator got to before the stream was
+cut, which is a race against the run's own progress and not against the
+machine's load. Task 8.3.2's own frontend change was three CSS declarations
+and a comment, so nothing on that branch could reach it.
+
+**Not repaired there, deliberately**, on the same reasoning as the live-mark
+entry above: repairing a fragile assertion in a spec a task does not otherwise
+touch is the kind of unreviewed change this repository's rules are against.
+What it needs is `.first()`, or a locator scoped to the `role="status"` region
+alone, or `toHaveCount` with the real number — a decision about **which
+element the test means**, which the person who next reads that test is the one
+to take.
+
+**Re-measure:** `pnpm e2e investigation-workspace.spec.ts -g "a stream that
+stops mid-run" --repeat-each=24 --workers=1`, with the load average read
+**before** the run. Count failures per execution and state the worker count.
+Then read the failure message: `strict mode violation … resolved to 2
+elements` is this entry; a timeout is one of the other three.
+
+**Reproduced the same day it was written, in Task 8.3.3's own full suite
+run.** `pnpm e2e` at a load average of **22.82** read
+`2 failed, 17 skipped, 368 passed (9.8m)`, and one of the two was this
+assertion — `investigation-workspace.spec.ts:307:1`, _a stream that stops
+mid-run says nothing more is arriving, not that the run failed_. Both specs
+re-run alone ten minutes later at load **23.02**: `11 passed (11.0s)`. That
+is a **second** independent sighting on a branch that touches neither the
+spec nor anything it exercises, which is what lifts this from one task's
+observation to a characterised flake — and the clean re-run at an almost
+identical load average is also the sharpest evidence for the paragraph
+above, that load is **not** the variable here.
+
+**Owner: the developer who next touches that assertion** — which is also the
+condition, since nothing else in this product will make it fire more or less
+often.
+
+## The greyscale-capture idiom in this suite deletes the page's own design tokens after its first photograph
+
+**Found 2026-12-17 by Task 8.3.3, by its own first run**, and it is the
+instrument rather than the product.
+
+**Two** specs photograph in greyscale by injecting
+`html { filter: grayscale(1) !important }` with `page.addStyleTag` and then
+removing it by **scanning every `<style>` in the document for the text
+`grayscale(1)`** — `security-amber-conjunction.spec.ts:854-862`, where the
+idiom was written, and `overview-degraded-grid.spec.ts:1705-1718`.
+(`overview-current-investigations-degraded.spec.ts:585` and
+`overview-market-topology-degraded.spec.ts:871` inject the same rule and never
+remove it, so they are outside this entry — whether that is safe is a property
+of how each of them scopes a page, and nobody has checked.)
+
+`pnpm e2e` drives the **Vite dev server**, which injects CSS Modules and the
+global stylesheets as `<style>` tags **with their comments intact**. Both
+`apps/frontend/src/styles/tokens.css` (line 313) and
+`apps/frontend/src/styles/market.css` (line 157) contain the literal
+`grayscale(1)` inside a comment — each explaining, correctly, what the
+greyscale rule does to a token. So the cleanup deletes the design tokens and
+the market palette along with its own tag.
+
+**Measured, in the run that found it.** Four captures of one page at four
+viewports. At 1440, the first, `var(--anomaly-elevated|high|extreme)` resolved
+to `rgb(240, 221, 164) / rgb(226, 181, 68) / rgb(192, 138, 18)` and **0**
+elements under `main` painted any of them. At 1024, 768 and 390 — the same
+page, after the first cleanup — the three tokens resolved to a single
+`rgba(0, 0, 0, 0)`, because they no longer resolved to anything at all, and
+**118** elements then "matched" the ramp by being transparent. Three of the
+four photographs would have been taken against a page with no tokens.
+
+**It is invisible in the first capture and fatal in every one after it**,
+which is the shape that matters: a spec capturing one state per navigation
+never meets it, and the same spec extended to loop over widths or states on
+one page silently starts photographing an unstyled page. Nothing in
+`pnpm verify` or `pnpm e2e` can see it — the captures are output, not
+assertions, and a page with no tokens still renders.
+
+**The repair, and it is one line.** `page.addStyleTag` returns a handle;
+remove the tag through it. `investigation-band-greyscale.spec.ts` does that,
+and asserts the ramp resolves to **three** colours at every width, which is a
+claim that the stylesheet is still there — the general cure for the whole
+class.
+
+**Not applied to the three existing specs here**, because each would need its
+own re-photograph and re-read to confirm nothing in its recorded figures was
+taken against a stripped page, and that is a task rather than a change made in
+passing.
+
+**Re-measure:** `grep -n "grayscale(1)" e2e/specs/*.ts apps/frontend/src/styles/*.css`.
+If a spec removes its tag by a text scan and any shipped stylesheet still
+contains that literal, the defect is live. Then run that spec and print
+`getComputedStyle` of `var(--anomaly-high)` before each capture: three
+resolved colours means the tokens survived.
+
+**Owner: the next story that takes more than one greyscale photograph of one
+page** — or the first that re-reads a figure recorded by one of the three
+specs above.
