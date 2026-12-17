@@ -70,6 +70,33 @@ import routeStyles from "./routes.module.css";
 // `useLiveFeed()` — see {@link InvestigationRunProps.liveFeed}. The one real
 // difference from that route is that this one does not know its own subject at
 // mount, which is what the guards on both effects are for.
+//
+// ## Why no band may ever reach a finding row, on this route or a later one
+//
+// **The two marks on this page measure different OBJECTS**, which is Story
+// 8.3's whole decision and the reason the word is here and not down there. A
+// band says how unusual **the security** is today; a `ConfidenceMark` says how
+// well evidenced **one claim** is. Drawn in one row they read as one compound
+// scale — a reader meets `extreme` beside `POSSIBLE` and takes the pair as a
+// single verdict, with no way to tell which half is about which thing — and
+// that misread is the open question Story 7.3's AC 5b could not even measure,
+// because until this route existed no screen in this product had ever put the
+// two in one row.
+//
+// So the band is drawn **once**, at the level of the page whose subject is the
+// security (the header), and the confidence mark is drawn **per row**, at the
+// level whose subject is the claim. A band in a row would be a property of the
+// security restated six times, next to six confidences it has nothing to do
+// with — and six copies of one fact is also what ADR 0029 forbids by name.
+// `the band and the confidence mark never share a row` in this route's own
+// test holds both directions by subtree containment, and AC 3 is that test
+// rather than this paragraph; the paragraph is here so the next author meets
+// the reasoning at the call site instead of only in a failing assertion.
+//
+// Note what is NOT claimed: `AnomalyBadge` is not forbidden from this product
+// — `/securities/:symbol` draws it, correctly, in a region whose subject is
+// the security and whose confidence marks sit a panel away. What is forbidden
+// is the two in one row, which on this route means the whole findings list.
 export interface InvestigationRunProps {
   /**
    * What the live feed is currently holding.
