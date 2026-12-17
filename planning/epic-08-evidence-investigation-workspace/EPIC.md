@@ -3,7 +3,9 @@
 **Status:** Decomposed into eight stories on 2026-12-08; Story 8.1
 shipped 2026-12-14 (the workspace route and the replay); Story 8.2
 shipped 2026-12-15 (evidence cards — the decoder widening, a minted
-`evidenceId`, and the disclosure itself). Six to go.
+`evidenceId`, and the disclosure itself); Story 8.3 shipped 2026-12-17
+(the band moves to the header, and Story 7.3's AC 5b closes for real).
+Five to go.
 **Sequence:** 8 of 15 — follows Epic 7 (Deterministic Investigation Engine)
 **Spec references:** PRODUCT_SPEC.md §5.2 (evidence before explanation), §5.3 (visible uncertainty), §8.2 (Investigation Workspace), §15 (findings), §16 (evidence), §36 (failure/partial states)
 
