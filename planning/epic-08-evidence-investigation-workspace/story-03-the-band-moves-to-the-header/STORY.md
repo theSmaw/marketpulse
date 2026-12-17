@@ -1,6 +1,23 @@
 # Story 8.3 — The Band Moves to the Header
 
-**Status:** Not started
+**Status:** **Complete — 2026-12-17, accepted by the Product Owner at
+Gate 2.** All three tasks shipped (8.3.1–8.3.3, PRs #759–#761), plus
+the Phase 3 sweep (#762). 6 of 6 acceptance criteria met — AC 4 for
+real, not waived, against a locally-fixtured live session, which also
+found and fixed a defect in the shared greyscale-cleanup instrument
+itself (it was deleting the design tokens and market palette on every
+capture after the first, because its cleanup scanned every `<style>`
+tag for literal text two of this product's own stylesheets happen to
+carry in a comment). A real 390px layout defect was found and fixed —
+the header's reserved box, sized for the widest real absence string,
+turned out to need 33 characters rather than the `extreme`/`NO_SCORE`
+strings assumed at Gate 1, and a wider fix at `Panel`'s own level was
+tried, measured and reverted because it moved `/`'s `Sector
+performance` region at 1024px. Story 7.3's AC 5b — open since
+2026-11-24 — is discharged for real, by dissolving the collision
+rather than drawing it, with its own queued re-measure now moot by
+design. [`WORKSPACE.md`](../WORKSPACE.md) §7 is this story's own
+account.
 **Epic:** [Epic 8 — Evidence & Investigation Workspace](../EPIC.md)
 **Depends on:** 8.1
 **Epic scope covered:** Confidence/evidence-quality states; closes Story 7.3's AC 5b
