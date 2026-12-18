@@ -658,6 +658,22 @@ export function InvestigationRun({
              * same two questions by omitting both.
              */
             showEvidence
+            /*
+             * **This page is the investigation TIMELINE** (Task 8.4.1, Story
+             * 8.4's ACs 1–2) — the rows draw in the order the steps actually
+             * started, and the list is one roving-`tabIndex` group.
+             *
+             * The third flag in a row answering *which surface am I*, and it
+             * is the same answer for the same reason: this page's whole
+             * subject is one run, so when each step ran relative to the others
+             * is what a reader came for, and the rows are worth a tab stop
+             * because they **are** the page. On `/securities/:symbol` the same
+             * rows are a progress readout beside a score — re-ordering a list
+             * a reader is watching fill, and six new stops inside a panel
+             * already measured at 781px with six rows at 390×780, are both
+             * costs that surface has nothing to spend them on.
+             */
+            timeline
           />
         ) : pastCoverThreshold ? (
           /*

@@ -821,3 +821,39 @@ export const InGreyscale: Story = {
     </div>
   ),
 };
+
+/**
+ * **The timeline arm** (Task 8.4.1) — `/investigations/:id`'s own checklist.
+ *
+ * Two things are different from every story above and both are on purpose: the
+ * rows are ordered by when each step actually STARTED rather than by its queue
+ * position, and every row is a keyboard stop (`Tab` into the list, then
+ * `Up`/`Down`). The focus ring is the global one turned inward, because
+ * adjacent rows' border-boxes touch — press `Tab` and walk the list here to see
+ * it sit inside the row's own padding rather than over its neighbours.
+ *
+ * The fixture's fourth step deliberately started BEFORE its third, so the drawn
+ * order and the queue order visibly disagree; the never-started rows draw last,
+ * in their own queue order.
+ */
+const timelineOutOfOrder: ChecklistState = {
+  ...wholePipeline,
+  steps: wholePipeline.steps.map((step, index) =>
+    index === 2
+      ? { ...step, startedAt: "2026-11-20T14:00:09.000Z" }
+      : index === 3
+        ? { ...step, startedAt: "2026-11-20T14:00:03.000Z" }
+        : step,
+  ),
+};
+
+export const Timeline: Story = {
+  args: {
+    checklist: timelineOutOfOrder,
+    announcement: "",
+    pastCoverThreshold: false,
+    subjectUntracked: false,
+    showEvidence: true,
+    timeline: true,
+  },
+};

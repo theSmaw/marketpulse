@@ -6,7 +6,7 @@
 // the live region's own content. Shape-level verification (dashed vs. ring,
 // in greyscale) is this component's own stories file and the browser suite.
 
-import { fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type {
@@ -1506,5 +1506,390 @@ describe("the evidence disclosure (Task 8.2.3)", () => {
         "a, button, input, select, textarea, [tabindex], [role]",
       ),
     ).toHaveLength(0);
+  });
+});
+
+/**
+ * **The timeline arm** (Task 8.4.1) — the ordering, the roving list, the key
+ * fix and the dropped-row recovery.
+ *
+ * Its own `describe` rather than the forty tests above, because every test in
+ * it passes `timeline` and every one of them would read as an assertion about
+ * the security page's checklist if it sat beside theirs. The security page's
+ * own arm is asserted here too, once, as the absence it is.
+ */
+describe("InvestigationChecklist — the timeline", () => {
+  const STEP: ChecklistStepView = {
+    id: "step-a",
+    description: "A step",
+    status: "completed",
+    startedAt: "2026-11-16T14:00:00.000Z",
+    completedAt: "2026-11-16T14:00:00.120Z",
+    durationMs: 120,
+    claim: "Something was measured",
+    confidence: "SUPPORTED",
+    evidence: undefined,
+    stale: false,
+  };
+
+  const SEEDED: ChecklistStepView = {
+    ...STEP,
+    id: undefined,
+    description: undefined,
+    status: "queued",
+    startedAt: undefined,
+    completedAt: undefined,
+    durationMs: undefined,
+    claim: undefined,
+    confidence: undefined,
+  };
+
+  /** Three steps whose queue order and start order deliberately disagree: the
+   * second step started first, and the third never started at all. */
+  const OUT_OF_ORDER: ChecklistState = {
+    symbol: "NVDA",
+    investigationId: "inv-1",
+    steps: [
+      {
+        ...STEP,
+        id: "step-a",
+        description: "Second to start",
+        startedAt: "2026-11-16T14:00:02.000Z",
+      },
+      {
+        ...STEP,
+        id: "step-b",
+        description: "First to start",
+        startedAt: "2026-11-16T14:00:01.000Z",
+      },
+      { ...SEEDED, description: "Never started" },
+    ],
+    runState: "running",
+    connectionLost: false,
+  };
+
+  /** Two rows that can each disclose, for the chevron test below — this
+   * describe's own, because the fixture of that name in the evidence block
+   * above is scoped to a different one. */
+  const DISCLOSABLE: ChecklistState = {
+    ...OUT_OF_ORDER,
+    steps: [
+      {
+        ...STEP,
+        id: "step-a",
+        description: "First",
+        evidence: BREADTH_EVIDENCE,
+      },
+      {
+        ...STEP,
+        id: "step-b",
+        description: "Second",
+        evidence: BREADTH_EVIDENCE,
+      },
+    ],
+  };
+
+  const descriptions = (container: HTMLElement): readonly string[] =>
+    [...container.querySelectorAll(`.${String(styles.description)}`)].map(
+      (row) => row.textContent,
+    );
+
+  const stepRows = (container: HTMLElement): readonly HTMLElement[] => [
+    ...container.querySelectorAll<HTMLElement>("li[data-step-key]"),
+  ];
+
+  /** The three step rows of {@link OUT_OF_ORDER} in drawn order, as a tuple
+   * rather than an indexed read — `noUncheckedIndexedAccess` makes every
+   * `rows[n]` a possibly-`undefined` this file may not assert away. */
+  function threeRows(
+    container: HTMLElement,
+  ): readonly [HTMLElement, HTMLElement, HTMLElement] {
+    const [first, middle, last] = stepRows(container);
+    if (first === undefined || middle === undefined || last === undefined) {
+      throw new Error("expected three step rows");
+    }
+    return [first, middle, last];
+  }
+
+  /** `.focus()` outside `act` leaves this hook's own `setFocused` unflushed,
+   * so the DOM a test then reads is the one from before the stop moved —
+   * `fireEvent` flushes for the key tests and nothing flushes for a bare
+   * focus. */
+  const focusRow = (row: HTMLElement) => {
+    act(() => {
+      row.focus();
+    });
+  };
+
+  const timeline = (checklist: ChecklistState) => (
+    <InvestigationChecklist
+      checklist={checklist}
+      announcement=""
+      pastCoverThreshold={false}
+      subjectUntracked={false}
+      showEvidence
+      timeline
+    />
+  );
+
+  it("orders rows by `startedAt`, queued steps last in queue order — AC 1", () => {
+    const { container } = render(timeline(OUT_OF_ORDER));
+
+    expect(descriptions(container)).toStrictEqual([
+      "First to start",
+      "Second to start",
+      "Never started",
+    ]);
+  });
+
+  it("leaves the security page's own checklist in QUEUE order — the prop's whole point", () => {
+    const { container } = render(
+      <InvestigationChecklist
+        checklist={OUT_OF_ORDER}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+      />,
+    );
+
+    expect(descriptions(container)).toStrictEqual([
+      "Second to start",
+      "First to start",
+      "Never started",
+    ]);
+    // And no stop on any row there: `tabIndex` is `undefined`, so the
+    // attribute is not rendered at all and nothing can find a row by key.
+    expect(stepRows(container)).toHaveLength(0);
+    expect(container.querySelectorAll("li[tabindex]")).toHaveLength(0);
+  });
+
+  it("gives the list exactly one stop, on the first row, and `-1` to the rest — AC 2", () => {
+    const { container } = render(timeline(OUT_OF_ORDER));
+
+    expect(
+      stepRows(container).map((row) => row.getAttribute("tabindex")),
+    ).toStrictEqual(["0", "-1", "-1"]);
+    // And every one of them carries the class the inset focus ring hangs off
+    // — a CSS-Modules class-name typo is completely silent otherwise, which
+    // is the one thing nothing in `pnpm verify` can see.
+    expect(
+      container.querySelectorAll(`.${String(styles.rowTimeline)}`),
+    ).toHaveLength(3);
+  });
+
+  it("moves the stop with the reader, so Tab returns to where they were", () => {
+    const { container } = render(timeline(OUT_OF_ORDER));
+    const [, middle] = threeRows(container);
+
+    focusRow(middle);
+
+    expect(
+      stepRows(container).map((row) => row.getAttribute("tabindex")),
+    ).toStrictEqual(["-1", "0", "-1"]);
+  });
+
+  it("walks Down and Up and CLAMPS at both ends, never wrapping — AC 2", () => {
+    const { container } = render(timeline(OUT_OF_ORDER));
+    const [first, middle, last] = threeRows(container);
+
+    focusRow(first);
+    fireEvent.keyDown(first, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(middle);
+
+    fireEvent.keyDown(middle, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(last);
+
+    // **Clamped at the bottom** — a sequence of steps is not a ring.
+    fireEvent.keyDown(last, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(last);
+
+    fireEvent.keyDown(last, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(middle);
+
+    fireEvent.keyDown(middle, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(first);
+
+    // **And at the top.**
+    fireEvent.keyDown(first, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(first);
+  });
+
+  it("leaves every other key to the browser, `Tab` and `Space` included", () => {
+    const { container } = render(timeline(OUT_OF_ORDER));
+    const [first] = threeRows(container);
+
+    focusRow(first);
+    for (const key of ["Tab", " ", "Home", "End", "ArrowLeft", "ArrowRight"]) {
+      fireEvent.keyDown(first, { key });
+      expect(document.activeElement).toBe(first);
+    }
+  });
+
+  /**
+   * **The latent defect this task fixes, reproduced before it is fixed.**
+   *
+   * `Row` was keyed `step.id ?? index` from Task 7.1.4 until now. `step.id`
+   * arrives from `undefined` at `queued → running` (`updateStep`'s own
+   * `STEP_STARTED` clause), so the key CHANGES at exactly that transition and
+   * React unmounts the `<li>` and mounts a new one in its place — taking the
+   * focus the old node held with it. It was invisible for three stories only
+   * because no row had anything focusable on it; this story puts a stop on
+   * every row, which is what makes it reachable.
+   *
+   * The old key cannot be exercised through the shipped component any more, so
+   * the mechanism is reproduced directly, on the same two keyings over the same
+   * two renders. Both halves are real assertions: the first proves the drop
+   * happens, the second proves the queue position prevents it, and the second
+   * is then asserted again on the shipped component in the test below.
+   */
+  it("REPRODUCES the old `key={step.id ?? index}` focus drop, and proves the queue position fixes it", () => {
+    function List({
+      id,
+      keyed,
+    }: {
+      readonly id: string | undefined;
+      readonly keyed: "old" | "new";
+    }) {
+      return (
+        <ul>
+          {[{ id, description: "Measure price anomaly" }].map((step, index) => (
+            <li key={keyed === "old" ? (step.id ?? index) : index} tabIndex={0}>
+              {step.description}
+            </li>
+          ))}
+        </ul>
+      );
+    }
+
+    // **The old key.** A queued row (no `id`) keys on `0`; the same row
+    // `running` keys on `"step-1"`.
+    const old = render(<List id={undefined} keyed="old" />);
+    const before = old.container.querySelector<HTMLElement>("li");
+    if (before === null) throw new Error("expected a row");
+    focusRow(before);
+    expect(document.activeElement).toBe(before);
+
+    old.rerender(<List id="step-1" keyed="old" />);
+
+    expect(document.activeElement).toBe(document.body);
+
+    // **The new key.** The queue position is `0` in both renders, so React
+    // patches the node it already has and the focus on it is never disturbed.
+    const fixed = render(<List id={undefined} keyed="new" />);
+    const row = fixed.container.querySelector<HTMLElement>("li");
+    if (row === null) throw new Error("expected a row");
+    focusRow(row);
+    expect(document.activeElement).toBe(row);
+
+    fixed.rerender(<List id="step-1" keyed="new" />);
+
+    expect(document.activeElement).toBe(row);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("keeps a focused row's focus through its own `queued → running → completed` transitions — AC 4", () => {
+    // The same reading Story 6.4 used to prove its own recovery:
+    // `document.activeElement` through a live transition, not a claim about
+    // reconciliation.
+    const seeded: ChecklistState = {
+      symbol: "NVDA",
+      investigationId: "inv-1",
+      steps: [SEEDED, SEEDED],
+      runState: "running",
+      connectionLost: false,
+    };
+
+    const { container, rerender } = render(timeline(seeded));
+    const [, watched] = stepRows(container);
+    if (watched === undefined) throw new Error("expected two step rows");
+    focusRow(watched);
+    expect(document.activeElement).toBe(watched);
+
+    const started: ChecklistStepView = {
+      ...SEEDED,
+      id: "step-2",
+      description: "Measure volume anomaly",
+      status: "running",
+      startedAt: "2026-11-16T14:00:01.000Z",
+    };
+
+    rerender(timeline({ ...seeded, steps: [SEEDED, started] }));
+    expect(document.activeElement).toBe(watched);
+    expect(document.activeElement).not.toBe(document.body);
+
+    rerender(
+      timeline({
+        ...seeded,
+        steps: [SEEDED, { ...started, status: "completed", durationMs: 42 }],
+      }),
+    );
+
+    expect(document.activeElement).toBe(watched);
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it("recovers focus to a surviving step when the dropped-connection row swaps under it", () => {
+    // The one row swap the key fix does NOT cover: `connectionLost` replaces
+    // the last row's subtree with one carrying no `tabIndex` and no step key,
+    // so the element a reader is standing on stops being a stop while staying
+    // connected — `InvestigationRun.tsx`'s own two-part reading.
+    const { container, rerender } = render(timeline(OUT_OF_ORDER));
+    const [, , dropped] = threeRows(container);
+
+    focusRow(dropped);
+    expect(document.activeElement).toBe(dropped);
+
+    rerender(timeline({ ...OUT_OF_ORDER, connectionLost: true }));
+
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.getAttribute("data-step-key")).toBe("1");
+    expect(screen.getByText(CONNECTION_LOST_SENTENCE)).toBeTruthy();
+  });
+
+  it("recovers to the panel box when no step row survives at all", () => {
+    const one: ChecklistState = {
+      ...OUT_OF_ORDER,
+      steps: [{ ...STEP, description: "The only step" }],
+    };
+
+    const { container, rerender } = render(
+      <section tabIndex={0} data-box="panel">
+        {timeline(one)}
+      </section>,
+    );
+
+    const [only] = stepRows(container);
+    if (only === undefined) throw new Error("expected one step row");
+    focusRow(only);
+
+    rerender(
+      <section tabIndex={0} data-box="panel">
+        {timeline({ ...one, connectionLost: true })}
+      </section>,
+    );
+
+    expect(document.activeElement).not.toBe(document.body);
+    expect(document.activeElement?.getAttribute("data-box")).toBe("panel");
+  });
+
+  it("does not move the stop when focus lands on a row's evidence chevron", () => {
+    // A focus inside a row that is not the row itself keeps the row's own
+    // stop, which is what makes `Tab` out of a disclosure return to the list
+    // rather than to the top of it.
+    const { container } = render(timeline(DISCLOSABLE));
+    const [, second] = stepRows(container);
+    if (second === undefined) throw new Error("expected two step rows");
+
+    focusRow(second);
+    const toggle = second.querySelector<HTMLElement>("button");
+    if (toggle === null) throw new Error("expected a disclosure toggle");
+    act(() => {
+      toggle.focus();
+    });
+
+    expect(second.getAttribute("tabindex")).toBe("0");
+    // And an arrow pressed from there is not this group's business.
+    fireEvent.keyDown(toggle, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(toggle);
   });
 });
