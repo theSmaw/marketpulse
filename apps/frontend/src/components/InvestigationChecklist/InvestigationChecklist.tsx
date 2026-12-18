@@ -258,6 +258,11 @@ export function InvestigationChecklist({
   const outcome =
     checklist === undefined ? undefined : describeRunOutcome(checklist);
 
+  /** {@link TIMELINE_KEY_HINT}'s own element, named by the list's
+   * `aria-describedby` — minted unconditionally, because a hook called
+   * conditionally is not a hook, and referenced only on the timeline. */
+  const keyHintId = useId();
+
   /*
    * **The rows as drawn** — every row paired with its own stable queue
    * position, in queue order unless this is the timeline. See
@@ -286,6 +291,42 @@ export function InvestigationChecklist({
       <p role="status" className={cx(a11y.visuallyHidden)}>
         {announcement}
       </p>
+      {/*
+       * **What the three keys do** (Task 8.4.2, Story 8.4's AC 3) —
+       * `MarketTopology`'s own `TOPOLOGY_KEY_HINT` paragraph, which is the
+       * precedent for a hidden description of a keyboard model rather than a
+       * hint drawn on screen nobody needs.
+       *
+       * ## On the LIST rather than on each row, which is a trade-off rather
+       * ## than the obvious reading of that precedent
+       *
+       * The topology attaches its hint to the one focusable element it has, on
+       * `ChartReading.tsx`'s lesson that *a description on an unfocusable
+       * element is a sentence nobody is ever read* — and the only focusable
+       * elements here are the six rows. Pointing each row's own
+       * `aria-describedby` at this paragraph is therefore the shape that most
+       * reliably reaches a listener, and it is **rejected**: a roving group's
+       * whole purpose is that `Up`/`Down` are cheap, and a twenty-five-word
+       * description re-read on every arrow press is the opposite of cheap. The
+       * list carries it instead, where a browse-mode reader meets it on the
+       * way in and a focus-mode reader does not meet it again on every step.
+       *
+       * **Which of those two a real listener actually gets is not readable
+       * from a DOM**, and no person with a screen reader has heard this
+       * surface at all (`docs/GAPS.md`'s standing section, Story 8.1's own
+       * entry) — so this is a reasoned placement rather than a measured one,
+       * and the alternative above is written down rather than dropped.
+       *
+       * Rendered only on the timeline, because it describes keys that only
+       * exist there: `/securities/:symbol`'s rows carry no stop at all, and a
+       * hint naming a key that does nothing is the claim-with-no-mechanism
+       * `TOPOLOGY_READOUT_IDLE`'s own docblock already records paying for.
+       */}
+      {timeline && checklist !== undefined ? (
+        <p id={keyHintId} className={cx(a11y.visuallyHidden)}>
+          {TIMELINE_KEY_HINT}
+        </p>
+      ) : null}
       {checklist === undefined ? null : (
         // **A `<ul>` of `<li>`s, not a `<div>` of `<div>`s** (Task 7.3.3, AC
         // 12). A browse-mode screen reader announces "list, 6 items" and
@@ -308,6 +349,7 @@ export function InvestigationChecklist({
            */
           onFocus={stop.onFocus}
           onKeyDown={stop.onKeyDown}
+          aria-describedby={timeline ? keyHintId : undefined}
         >
           {rows.map(({ step, queuePosition }) => (
             /*
@@ -834,6 +876,51 @@ function Row({
   const disclosureId = useId();
   const [open, setOpen] = useState(false);
 
+  /**
+   * **Is this row one the reader can stand on?** — `tabIndex` is `undefined`
+   * on the security page and a number on the timeline, which is the one fact
+   * this row already has about which surface is drawing it (see the prop).
+   * Everything this task adds is gated on it, so `/securities/:symbol`'s own
+   * markup and keyboard surface are unchanged to the attribute.
+   */
+  const onTimeline = tabIndex !== undefined;
+
+  /** The disclosed card's box — focused by {@link onKeyDown}'s `Enter`, and
+   * by nothing else. */
+  const card = useRef<HTMLDivElement | null>(null);
+  /**
+   * **An `Enter` is waiting for the card to be drawn** — set in the key
+   * handler, read and cleared by the layout effect below.
+   *
+   * A **ref** rather than a second piece of state, for two reasons that both
+   * matter: a state flag would have to be cleared from inside the effect,
+   * which is exactly the shape `set-state-in-effect` refuses, and it would
+   * cost a second render for a value no renderer reads. `useStepStop`'s own
+   * `held`/`drawn` pair is the same idiom one function up.
+   */
+  const entering = useRef(false);
+
+  /**
+   * **Focus moves into the card only once the DOM reflects it being open**
+   * (Task 8.4.2) — a layout effect rather than the key handler, because
+   * `setOpen(true)` has not rendered anything by the time that handler
+   * returns and `.focus()` on an element still carrying `hidden` focuses
+   * nothing at all.
+   *
+   * No dependency array, which is `useStepStop`'s own shape: the ref is the
+   * condition, and a deps list keyed on `open` would re-run on a close too
+   * for a guard to immediately reject.
+   */
+  useLayoutEffect(() => {
+    if (!entering.current) return;
+    entering.current = false;
+    // The press opened it and something closed it again inside one render —
+    // not reachable today, and focusing a `hidden` box if it ever is would be
+    // a reader sent nowhere.
+    if (!open) return;
+    card.current?.focus();
+  });
+
   const evidence = step.evidence;
   // **A `STEP_FAILED` row grows no toggle at all**, and that is an absence to
   // preserve rather than a case to add (Task 8.2.1's own amendment): a step that
@@ -842,6 +929,84 @@ function Row({
   // is true of a queued row, a running row and an `inapplicable` one — all four
   // reach here with `evidence === undefined`, which is the one condition.
   const disclosable = showEvidence && evidence !== undefined;
+
+  /**
+   * **The way into a step's evidence and the two ways back** (Task 8.4.2,
+   * Story 8.4's AC 3).
+   *
+   * ## On the row rather than on the list
+   *
+   * `useStepStop`'s own handler is where `ArrowUp`/`ArrowDown` live, because
+   * those move between rows and a group needs one home. These two do not:
+   * `Enter` drives `open`, which is this row's own state and deliberately has
+   * no shared selection model (Story 8.2's settled per-row-independent
+   * decision), and the card it focuses is this row's own child. A list-level
+   * handler would have to reach into six rows' state to do either.
+   *
+   * Both still bubble to that handler afterwards, where they fall through its
+   * `default` arm untouched — it answers two arrow keys and nothing else.
+   *
+   * ## `event.target !== event.currentTarget` is how *inside* is told from *on*
+   *
+   * The card is a child of this `<li>` and so is the chevron, so a key pressed
+   * with focus in either reaches here having bubbled. The row's own press and
+   * a press from inside it want opposite things from both keys, and the
+   * target is the only thing that separates them — never a `ref` comparison,
+   * which would answer *is it the card* rather than *is it the row*, and would
+   * silently treat the chevron as the row.
+   *
+   * ## What each press does, and the one that does nothing
+   *
+   *   - **`Enter` on a row with evidence**: opens the card if shut and moves
+   *     focus into it — one visible state, two gestures, converging on exactly
+   *     what a pointer click on the chevron already produces. Already open, it
+   *     just moves in, with no state change at all.
+   *   - **`Enter` on a row with nothing to disclose**: a silent no-op. Nothing
+   *     drawn, nothing announced, and `preventDefault` deliberately NOT
+   *     called — there is no default to prevent and swallowing the key would
+   *     make the absence feel like a failure rather than an absence. It is
+   *     already visible before the press, as `ToggleReserve`'s own empty slot.
+   *   - **`Escape` from inside the card**: focus returns to the row and the
+   *     card **stays open**. Closing on exit would make the visible state
+   *     depend on how the reader left, and would discard a card they opened
+   *     independently of this one.
+   *   - **`Escape` on the row with an open card**: closes it, focus stays
+   *     where it is. This is the only keyboard path to shut a card now that
+   *     the chevron has left the tab order.
+   *   - **`Escape` on the row with nothing open**: unhandled, and that is a
+   *     decision — neither `preventDefault` nor `stopPropagation`, so it
+   *     bubbles to whatever a surrounding surface may one day do with it.
+   */
+  function onKeyDown(event: KeyboardEvent<HTMLLIElement>) {
+    if (event.key !== "Enter" && event.key !== "Escape") return;
+
+    if (event.target !== event.currentTarget) {
+      // Inside the row: the card, or the chevron. `Enter` there is the
+      // chevron's own click or nothing at all; only `Escape` is ours.
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.currentTarget.focus();
+      return;
+    }
+
+    if (event.key === "Enter") {
+      if (!disclosable) return;
+      event.preventDefault();
+      if (open) {
+        card.current?.focus();
+        return;
+      }
+      entering.current = true;
+      setOpen(true);
+      return;
+    }
+
+    if (!open) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setOpen(false);
+  }
 
   if (droppedSentence !== undefined) {
     return (
@@ -904,6 +1069,9 @@ function Row({
       {...(tabIndex === undefined
         ? {}
         : { [STEP_KEY_ATTRIBUTE]: String(queuePosition) })}
+      /* `Enter` and `Escape` — see {@link onKeyDown}. Absent entirely on the
+       * surface with no stop on any row, where nothing could ever reach it. */
+      onKeyDown={onTimeline ? onKeyDown : undefined}
       // **A row's own status, readable from outside** — the same
       // `data-arrival` idiom `SecurityIdentity` already publishes for its
       // mark, and for the same reason: a row carries no role and no
@@ -982,6 +1150,27 @@ function Row({
           aria-controls={disclosureId}
           aria-label={`${SHOW_EVIDENCE_LABEL} ${step.description ?? ""}`.trim()}
           data-step-evidence="toggle"
+          /*
+           * **Not a sequential stop on the timeline** (Task 8.4.2) —
+           * `RankedList`'s own *one activatable thing per row*, arriving on a
+           * surface where the row itself is now that thing. A reader pressing
+           * `Tab` through six rows would otherwise meet twelve stops, half of
+           * them an unlabelled-looking glyph whose target the other half
+           * already reaches.
+           *
+           * **`-1` rather than removed.** It stays in the DOM, stays
+           * clickable by pointer, keeps its `aria-expanded`/`aria-controls`
+           * pair (which is what tells a listener the state and names the
+           * panel, and `Enter` on the row changes nothing about that), and
+           * stays programmatically focusable — which is what keeps
+           * `useStepStop`'s *a focus inside a row is not this group's stop to
+           * move* clause a real, reachable condition rather than dead code.
+           *
+           * `undefined` on `/securities/:symbol`, where this is still the
+           * only thing on the row a key press can reach and removing it would
+           * leave that surface's evidence openable by pointer alone.
+           */
+          tabIndex={onTimeline ? -1 : undefined}
           onClick={() => {
             setOpen(!open);
           }}
@@ -1093,7 +1282,36 @@ function Row({
        * not spent on a card nobody has asked for.
        */}
       {disclosable ? (
-        <div className={cx(styles.evidence)} id={disclosureId} hidden={!open}>
+        <div
+          className={cx(styles.evidence)}
+          id={disclosureId}
+          hidden={!open}
+          /*
+           * **A programmatic focus target, never a sequential stop** (Task
+           * 8.4.2) — `InvestigationRun.tsx`'s own `<p tabIndex={-1}>`
+           * recovery sentence, the same mechanism for the same reason: a
+           * place focus can be *sent*, which `Tab` never finds on its own.
+           * `Enter` on the row is the only thing that sends it here.
+           *
+           * **`role="group"` and an `aria-label` built from the step's own
+           * description**, mirroring the chevron's own construction one
+           * element up. Both are needed and for different halves: without a
+           * role this is a focusable `<div>` a listener arrives at with
+           * nothing announced at all, and without a name the role announces
+           * as a bare, unlabelled group — the sixth one on the page. The
+           * ledger inside it names each *item* (`Evidence 1 of 2 for …`);
+           * this names the card.
+           *
+           * **It carries no live region and gains none** (AC 5). A reader
+           * arrives here by moving, and what they meet is read because they
+           * are standing on it — never spoken at them on an expansion, which
+           * would be a second writer for a page that owns exactly one.
+           */
+          ref={card}
+          tabIndex={-1}
+          role="group"
+          aria-label={`${EVIDENCE_GROUP_LABEL} ${step.description ?? ""}`.trim()}
+        >
           {open ? (
             <EvidenceLedger
               evidence={evidence}
@@ -1140,6 +1358,45 @@ function ToggleReserve() {
  * {@link OPEN_INVESTIGATION_LABEL}'s own precedent in this file.
  */
 export const SHOW_EVIDENCE_LABEL = "Show evidence for";
+
+/**
+ * **What the disclosed card is called once a reader is standing in it** (Task
+ * 8.4.2) — the step's own description follows it, exactly as
+ * {@link SHOW_EVIDENCE_LABEL}'s does on the control that opens it.
+ *
+ * **A different word from the chevron's, deliberately.** That one names an
+ * action a listener is about to take (`Show evidence for …`); this one names
+ * the thing they have arrived at, and a group announcing itself as *show
+ * evidence for* would be a control's label on a container that does nothing.
+ *
+ * Exported so the label is asserted by identity rather than re-typed, which is
+ * {@link SHOW_EVIDENCE_LABEL}'s own precedent beside it.
+ */
+export const EVIDENCE_GROUP_LABEL = "Evidence for";
+
+/**
+ * **What a reader with a keyboard is told this list's three keys do** (Task
+ * 8.4.2) — `MarketTopology`'s own `TOPOLOGY_KEY_HINT`, which is the precedent
+ * for the mechanism; see the call site for why this one hangs off the list
+ * rather than off each row, and what that costs.
+ *
+ * **Three sentences for three mechanisms, and `Escape` gets a clause for each
+ * of its two levels**, because they are genuinely two behaviours and a reader
+ * who is told only one of them will press it twice expecting the other. The
+ * first press leaves the evidence and the second closes it, which is the order
+ * a reader meets them in.
+ *
+ * **It names no key this list does not answer.** `Home`/`End` are absent
+ * because this group does not handle them (six rows, against the eleven
+ * `RankedList`'s own pair exist for), and naming them would be the
+ * claim-about-a-mechanism this repository's own standing rule exists to catch.
+ *
+ * Exported so the sentence is asserted by identity rather than re-typed.
+ */
+export const TIMELINE_KEY_HINT =
+  "Up and Down move between steps. Enter opens a step’s evidence and moves" +
+  " into it. Escape leaves the evidence for its step, and a second Escape" +
+  " closes it.";
 
 /**
  * **This surface's mapping from a STEP status onto a lifecycle state, and a

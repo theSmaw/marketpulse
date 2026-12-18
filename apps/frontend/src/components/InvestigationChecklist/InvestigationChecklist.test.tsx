@@ -28,11 +28,13 @@ import { investigationPath } from "../../routes/paths.js";
 // it says.
 import { renderWithContext as render } from "../../test-render.js";
 import {
+  EVIDENCE_GROUP_LABEL,
   InvestigationChecklist,
   NOT_RUN_WORD,
   OPEN_INVESTIGATION_LABEL,
   SHOW_EVIDENCE_LABEL,
   STEP_FAILED_SENTENCE,
+  TIMELINE_KEY_HINT,
   UNTRACKED_SUBJECT_SENTENCE,
 } from "./InvestigationChecklist.js";
 import styles from "./InvestigationChecklist.module.css";
@@ -1891,5 +1893,399 @@ describe("InvestigationChecklist — the timeline", () => {
     // And an arrow pressed from there is not this group's business.
     fireEvent.keyDown(toggle, { key: "ArrowDown" });
     expect(document.activeElement).toBe(toggle);
+  });
+
+  /**
+   * **`Enter`, `Escape` and the card they reach** (Task 8.4.2, Story 8.4's
+   * AC 3).
+   *
+   * Its own nested block rather than forty tests up, for the same reason the
+   * timeline has one: every assertion here is about a surface that passes both
+   * `showEvidence` and `timeline`, and `/securities/:symbol` passes neither.
+   */
+  describe("Enter and Escape (Task 8.4.2)", () => {
+    /** The two rows of {@link DISCLOSABLE}, which each have a card. */
+    function twoRows(
+      container: HTMLElement,
+    ): readonly [HTMLElement, HTMLElement] {
+      const [first, second] = stepRows(container);
+      if (first === undefined || second === undefined) {
+        throw new Error("expected two step rows");
+      }
+      return [first, second];
+    }
+
+    /** A row's own disclosed card, found the way a listener would — through
+     * the chevron's `aria-controls` rather than through a class, so this
+     * never asserts against an element the control does not actually name. */
+    function cardOf(row: HTMLElement): HTMLElement {
+      const controlled = row
+        .querySelector("button")
+        ?.getAttribute("aria-controls");
+      const card =
+        controlled === undefined || controlled === null
+          ? null
+          : document.getElementById(controlled);
+      if (card === null) throw new Error("expected an evidence card");
+      return card;
+    }
+
+    it("takes the chevron out of the tab order without removing it", () => {
+      const { container } = render(timeline(DISCLOSABLE));
+      const [first] = twoRows(container);
+      const toggle = first.querySelector("button");
+      if (toggle === null) throw new Error("expected a disclosure toggle");
+
+      // **`-1`, not absent** — still in the DOM, still carrying the pair that
+      // tells a listener the state and names the panel.
+      expect(toggle.getAttribute("tabindex")).toBe("-1");
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(toggle.getAttribute("aria-controls")).not.toBeNull();
+      // And still clickable by pointer, which is the path this does not touch.
+      fireEvent.click(toggle);
+      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("leaves the security page's own chevron a sequential stop", () => {
+      // The one surface where the chevron is still the only thing on the row a
+      // key press can reach — removing it there would leave that page's
+      // evidence openable by pointer alone.
+      render(
+        <InvestigationChecklist
+          checklist={DISCLOSABLE}
+          announcement=""
+          pastCoverThreshold={false}
+          subjectUntracked={false}
+          showEvidence
+        />,
+      );
+
+      for (const toggle of screen.getAllByRole("button")) {
+        expect(toggle.getAttribute("tabindex")).toBeNull();
+      }
+    });
+
+    it("opens a shut card on `Enter` and moves focus into it — AC 3", () => {
+      const { container } = render(timeline(DISCLOSABLE));
+      const [first] = twoRows(container);
+      const card = cardOf(first);
+
+      focusRow(first);
+      expect(card.hasAttribute("hidden")).toBe(true);
+
+      fireEvent.keyDown(first, { key: "Enter" });
+
+      // One visible state, two gestures: this is byte-for-byte what a pointer
+      // click on the chevron produces, plus the focus move.
+      expect(card.hasAttribute("hidden")).toBe(false);
+      expect(first.querySelector("button")?.getAttribute("aria-expanded")).toBe(
+        "true",
+      );
+      expect(document.activeElement).toBe(card);
+      // And only that row's — a card is a property of the row, not the list.
+      expect(cardOf(twoRows(container)[1]).hasAttribute("hidden")).toBe(true);
+    });
+
+    it("moves focus in without touching the state when the card is already open", () => {
+      const { container } = render(timeline(DISCLOSABLE));
+      const [first] = twoRows(container);
+      const toggle = first.querySelector("button");
+      if (toggle === null) throw new Error("expected a disclosure toggle");
+
+      fireEvent.click(toggle);
+      focusRow(first);
+      expect(document.activeElement).toBe(first);
+
+      fireEvent.keyDown(first, { key: "Enter" });
+
+      expect(document.activeElement).toBe(cardOf(first));
+      // Not toggled shut — `Enter` is the way IN, never a second toggle.
+      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("is a silent no-op on a step with nothing to disclose", () => {
+      // `OUT_OF_ORDER`'s rows carry no evidence at all, so there is no card,
+      // no chevron and nothing for a press to reach. Nothing is drawn and
+      // nothing is announced — the absence was already visible before the
+      // press, as `ToggleReserve`'s own empty slot.
+      const { container } = render(timeline(OUT_OF_ORDER));
+      const [first] = threeRows(container);
+      focusRow(first);
+
+      const before = container.innerHTML;
+      const notPrevented = fireEvent.keyDown(first, { key: "Enter" });
+
+      expect(container.innerHTML).toBe(before);
+      expect(document.activeElement).toBe(first);
+      expect(container.querySelectorAll('[role="group"]')).toHaveLength(0);
+      // **Not swallowed either** — there is no default to prevent, and
+      // consuming the key would make an absence feel like a failure.
+      expect(notPrevented).toBe(true);
+    });
+
+    it("returns focus to the row on `Escape` from inside the card, leaving it OPEN — AC 3", () => {
+      const { container } = render(timeline(DISCLOSABLE));
+      const [first] = twoRows(container);
+
+      focusRow(first);
+      fireEvent.keyDown(first, { key: "Enter" });
+      const card = cardOf(first);
+      expect(document.activeElement).toBe(card);
+
+      fireEvent.keyDown(card, { key: "Escape" });
+
+      expect(document.activeElement).toBe(first);
+      // **Still open.** Closing on exit would make the visible state depend on
+      // how the reader left.
+      expect(card.hasAttribute("hidden")).toBe(false);
+      expect(first.querySelector("button")?.getAttribute("aria-expanded")).toBe(
+        "true",
+      );
+    });
+
+    it("closes an open card on a second `Escape`, taken on the row", () => {
+      // The only keyboard path to shut a card now the chevron has left the tab
+      // order — and the reader stays exactly where they were.
+      const { container } = render(timeline(DISCLOSABLE));
+      const [first] = twoRows(container);
+
+      focusRow(first);
+      fireEvent.keyDown(first, { key: "Enter" });
+      fireEvent.keyDown(cardOf(first), { key: "Escape" });
+      fireEvent.keyDown(first, { key: "Escape" });
+
+      expect(cardOf(first).hasAttribute("hidden")).toBe(true);
+      expect(first.querySelector("button")?.getAttribute("aria-expanded")).toBe(
+        "false",
+      );
+      expect(document.activeElement).toBe(first);
+    });
+
+    it("leaves `Escape` to bubble where there is nothing open", () => {
+      const { container } = render(timeline(DISCLOSABLE));
+      const [first] = twoRows(container);
+      focusRow(first);
+
+      // Neither `preventDefault` nor `stopPropagation` — a decision rather
+      // than an omission, so a surrounding surface may one day answer it.
+      expect(fireEvent.keyDown(first, { key: "Escape" })).toBe(true);
+      expect(document.activeElement).toBe(first);
+    });
+
+    it("names the card and keeps it off the sequential tab order", () => {
+      const { container } = render(timeline(DISCLOSABLE));
+      const [first] = twoRows(container);
+      const card = cardOf(first);
+
+      expect(card.getAttribute("tabindex")).toBe("-1");
+      expect(card.getAttribute("role")).toBe("group");
+      expect(card.getAttribute("aria-label")).toBe(
+        `${EVIDENCE_GROUP_LABEL} First`,
+      );
+      // It gains no live region of its own (AC 5) — see the audit below.
+      expect(card.getAttribute("aria-live")).toBeNull();
+      expect(card.querySelectorAll("[aria-live], [role=status]")).toHaveLength(
+        0,
+      );
+    });
+
+    it("describes the three keys once, on the list, and only on the timeline", () => {
+      const { container } = render(timeline(DISCLOSABLE));
+
+      const described = container
+        .querySelector("ul")
+        ?.getAttribute("aria-describedby");
+      if (described === undefined || described === null) {
+        throw new Error("expected the list to name its key hint");
+      }
+      expect(document.getElementById(described)?.textContent).toBe(
+        TIMELINE_KEY_HINT,
+      );
+      // One home, named once — not six copies, one per row.
+      expect(screen.getAllByText(TIMELINE_KEY_HINT)).toHaveLength(1);
+    });
+
+    it("draws no key hint on the security page, where the keys do nothing", () => {
+      const { container } = render(
+        <InvestigationChecklist
+          checklist={DISCLOSABLE}
+          announcement=""
+          pastCoverThreshold={false}
+          subjectUntracked={false}
+          showEvidence
+        />,
+      );
+
+      expect(container.textContent).not.toContain("Up and Down move");
+      expect(
+        container.querySelector("ul")?.getAttribute("aria-describedby"),
+      ).toBeNull();
+    });
+  });
+
+  /**
+   * **AC 5 — the live region keeps exactly one voice** (Task 8.4.2).
+   *
+   * Confirmed rather than built: `EvidenceLedger` has no live region, no role
+   * and no handler of its own, and `use-investigation-replay.ts`'s own
+   * `announcement` docblock argues at length against a per-step sentence. What
+   * was missing was anything that FAILS when a second writer appears, which a
+   * reading of either file cannot be — so this walks the whole keyboard model
+   * and asserts the region's text never moves.
+   *
+   * Nothing here adds a per-step completion announcement, and that is a
+   * decision struck at Gate 1 rather than a gap: reversing it would
+   * re-introduce the transcript Task 7.3.3 already replaced with a summary one
+   * surface over.
+   */
+  describe("the live region stays the run's own single writer — AC 5", () => {
+    const SPOKEN = "Stopped after 1 of 2 steps.";
+
+    const spoken = (container: HTMLElement): string | null =>
+      container.querySelector('[role="status"]')?.textContent ?? null;
+
+    it("says the same thing through an arrow, an Enter and both Escapes", () => {
+      const { container } = render(
+        <InvestigationChecklist
+          checklist={DISCLOSABLE}
+          announcement={SPOKEN}
+          pastCoverThreshold={false}
+          subjectUntracked={false}
+          showEvidence
+          timeline
+        />,
+      );
+
+      const [first, second] = stepRows(container);
+      if (first === undefined || second === undefined) {
+        throw new Error("expected two step rows");
+      }
+      expect(spoken(container)).toBe(SPOKEN);
+
+      focusRow(first);
+      fireEvent.keyDown(first, { key: "ArrowDown" });
+      expect(document.activeElement).toBe(second);
+      expect(spoken(container)).toBe(SPOKEN);
+
+      fireEvent.keyDown(second, { key: "Enter" });
+      expect(spoken(container)).toBe(SPOKEN);
+
+      const controlled = second
+        .querySelector("button")
+        ?.getAttribute("aria-controls");
+      const card =
+        controlled === undefined || controlled === null
+          ? null
+          : document.getElementById(controlled);
+      if (card === null) throw new Error("expected an evidence card");
+      expect(document.activeElement).toBe(card);
+      expect(spoken(container)).toBe(SPOKEN);
+
+      fireEvent.keyDown(card, { key: "Escape" });
+      expect(spoken(container)).toBe(SPOKEN);
+
+      fireEvent.keyDown(second, { key: "Escape" });
+      expect(spoken(container)).toBe(SPOKEN);
+    });
+
+    it("has exactly one live region on the whole surface, open card included", () => {
+      // The structural half: a second `role="status"`, an `aria-live` anywhere,
+      // or a `role="alert"` inside the ledger all fail here — which is what a
+      // reading of `EvidenceLedger.tsx` cannot do for a later author.
+      const { container } = render(
+        <InvestigationChecklist
+          checklist={DISCLOSABLE}
+          announcement={SPOKEN}
+          pastCoverThreshold={false}
+          subjectUntracked={false}
+          showEvidence
+          timeline
+        />,
+      );
+
+      const [first] = stepRows(container);
+      if (first === undefined) throw new Error("expected a step row");
+      focusRow(first);
+      fireEvent.keyDown(first, { key: "Enter" });
+
+      expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);
+      expect(container.querySelectorAll("[aria-live]")).toHaveLength(0);
+      expect(container.querySelectorAll('[role="alert"]')).toHaveLength(0);
+      // And the one that exists is the component's own first element, never
+      // one inside a row — a region added with its content is not reliably
+      // announced at all.
+      expect(
+        container.querySelector('[role="status"]')?.closest("li"),
+      ).toBeNull();
+    });
+  });
+
+  /**
+   * **AC 7 — `not run` and the run-level sentence survive all of this** (Task
+   * 8.4.2).
+   *
+   * Neither this task nor 8.4.1 touches `describeRunOutcome` or
+   * `stepNeverRan`, so both should be unchanged — and *should be* is the claim
+   * a test exists to replace. The reordering is the live risk: `stepNeverRan`
+   * and the dropped-row sentence are both **positional**, and the timeline
+   * draws the rows in a different order from the array they read.
+   */
+  describe("a stopped run through the timeline — AC 7", () => {
+    const durations = (container: HTMLElement): readonly (string | null)[] =>
+      [...container.querySelectorAll(`.${String(styles.duration)}`)].map(
+        (cell) => cell.textContent,
+      );
+
+    it("marks every never-started row and states how far a cancelled run got", () => {
+      const { container } = render(timeline(runShaped("cancelled", 2, 0, 4)));
+
+      // Two that ran, in start order, then the four that never did — in their
+      // own queue order, which is the order the pipeline would have run them.
+      expect(durations(container)).toStrictEqual([
+        "3 ms",
+        "3 ms",
+        NOT_RUN_WORD,
+        NOT_RUN_WORD,
+        NOT_RUN_WORD,
+        NOT_RUN_WORD,
+      ]);
+      expect(
+        container.querySelector('[data-investigation="outcome"]')?.textContent,
+      ).toBe("Stopped after 2 of 6 steps.");
+    });
+
+    it("keeps the failed row's own duration and counts it in the sentence", () => {
+      const { container } = render(timeline(runShaped("cancelled", 3, 1, 2)));
+
+      expect(durations(container)).toStrictEqual([
+        "3 ms",
+        "3 ms",
+        "3 ms",
+        "12 ms",
+        NOT_RUN_WORD,
+        NOT_RUN_WORD,
+      ]);
+      expect(
+        container.querySelector('[data-investigation="outcome"]')?.textContent,
+      ).toBe("Stopped after 4 of 6 steps, 1 failed.");
+    });
+
+    it("draws the partially-failed sentence and no `not run` at all", () => {
+      const { container } = render(timeline(runShaped("completed", 5, 1, 0)));
+
+      expect(durations(container)).not.toContain(NOT_RUN_WORD);
+      expect(
+        container.querySelector('[data-investigation="outcome"]')?.textContent,
+      ).toBe("5 of 6 steps completed, 1 failed.");
+    });
+
+    it("still draws the sentence outside the list and outside the live region", () => {
+      const { container } = render(timeline(runShaped("cancelled", 3, 0, 3)));
+      const outcome = container.querySelector('[data-investigation="outcome"]');
+
+      expect(outcome?.closest("ul")).toBeNull();
+      expect(outcome?.closest('[role="status"]')).toBeNull();
+      expect(outcome?.getAttribute("tabindex")).toBeNull();
+    });
   });
 });
