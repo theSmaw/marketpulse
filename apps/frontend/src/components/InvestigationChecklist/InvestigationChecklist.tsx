@@ -1,4 +1,11 @@
-import { useId, useState } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+} from "react";
 import { Link } from "react-router";
 
 import type {
@@ -214,6 +221,29 @@ export interface InvestigationChecklistProps {
    * which is that prop's own stated test for when a default is safe.
    */
   readonly showEvidence?: boolean;
+  /**
+   * **Is this surface the investigation TIMELINE?** (Task 8.4.1) — `true`
+   * orders the rows by when each step actually started and makes the list one
+   * roving-`tabIndex` group; `false` draws exactly what Story 8.2 shipped, in
+   * queue order, with no stop on any row.
+   *
+   * **Optional and defaulting to `false`, `showEvidence`'s own shape rather
+   * than `subjectUntracked`'s** — the third prop in this component to answer
+   * *which surface am I*, and a caller can only get it wrong by being the
+   * wrong surface. `/securities/:symbol` draws this component inside
+   * `Abnormal-move indicators`, where the rows are a progress readout beside
+   * a score: ordering them by start instant would re-order a list a reader is
+   * watching fill, and six new tab stops there would land inside a panel that
+   * is already 781px with six rows at 390×780 (this file's own header).
+   *
+   * **The two behaviours travel together on one prop rather than two**,
+   * because they are one decision: a roving list is only worth a reader's tab
+   * stop where the rows are the page's subject, and that is the same surface
+   * where the running order is worth drawing. Splitting them would let a
+   * caller ask for a re-ordered list nobody can reach, or a reachable list
+   * drawn in an order that is not the one it announces.
+   */
+  readonly timeline?: boolean;
 }
 
 export function InvestigationChecklist({
@@ -223,9 +253,27 @@ export function InvestigationChecklist({
   subjectUntracked,
   suppressWorkspaceLink = false,
   showEvidence = false,
+  timeline = false,
 }: InvestigationChecklistProps) {
   const outcome =
     checklist === undefined ? undefined : describeRunOutcome(checklist);
+
+  /*
+   * **The rows as drawn** — every row paired with its own stable queue
+   * position, in queue order unless this is the timeline. See
+   * {@link orderRows} for the ordering and {@link ChecklistRow} for why the
+   * position travels with the step rather than being read off this array's
+   * own index.
+   */
+  const rows = orderRows(checklist?.steps ?? [], timeline);
+
+  /*
+   * **Called unconditionally, including on the surface that does not use it**
+   * — a hook called conditionally is not a hook, which is `RankedList`'s own
+   * note beside its second `useRovingStop`. What `timeline` gates is whether
+   * the stop it returns ever reaches an `<li>`.
+   */
+  const stop = useStepStop(rows, timeline);
 
   return (
     <>
@@ -248,16 +296,36 @@ export function InvestigationChecklist({
         // five become reachable to a listener who does not read the screen
         // from the top down. No visual change from this alone — `.checklist`
         // resets the list's own default marker and indent, below.
-        <ul className={cx(styles.checklist)}>
-          {checklist.steps.map((step, index) => (
+        <ul
+          className={cx(styles.checklist)}
+          /*
+           * **One roving group, on the list rather than on each row** (Task
+           * 8.4.1) — `focus` and `keydown` both bubble, so one pair of
+           * handlers here sees every row, which is `RankedList`'s own `<ol>`
+           * shape exactly. Wired on both surfaces and inert on the security
+           * page, where no row carries a `tabIndex` and therefore no row can
+           * ever be the `focus` event's target or the key handler's `from`.
+           */
+          onFocus={stop.onFocus}
+          onKeyDown={stop.onKeyDown}
+        >
+          {rows.map(({ step, queuePosition }) => (
+            /*
+             * **Keyed on the step's own stable QUEUE POSITION** (Task 8.4.1)
+             * — see {@link orderRows} for why, and for the real latent defect
+             * `key={step.id ?? index}` carried from Task 7.1.4 until now.
+             */
             <Row
-              key={step.id ?? index}
+              key={queuePosition}
               step={step}
+              queuePosition={queuePosition}
               breathing={step.status === "running" && pastCoverThreshold}
               neverRan={stepNeverRan(checklist, step)}
               showEvidence={showEvidence}
+              tabIndex={timeline ? stop.tabIndexFor(queuePosition) : undefined}
               droppedSentence={
-                checklist.connectionLost && index === checklist.steps.length - 1
+                checklist.connectionLost &&
+                queuePosition === checklist.steps.length - 1
                   ? CONNECTION_LOST_SENTENCE
                   : undefined
               }
@@ -428,14 +496,322 @@ export const UNTRACKED_SUBJECT_SENTENCE =
   "This security is not in the tracked universe, so there are no related" +
   " securities to compare it against or to highlight on the market topology.";
 
+/**
+ * One drawn row: a step and the position it holds in `ChecklistState.steps`.
+ *
+ * The two travel together because the render order and the queue order are
+ * **not** the same order on the timeline, and every mechanism in this file
+ * keys on the queue one.
+ */
+interface ChecklistRow {
+  readonly step: ChecklistStepView;
+  readonly queuePosition: number;
+}
+
+/**
+ * **The rows in the order they are drawn** (Task 8.4.1, Story 8.4's AC 1) —
+ * queue order everywhere, and start order on the timeline.
+ *
+ * ## A pure derivation at render, never a reducer-level reorder
+ *
+ * `ChecklistState.steps` stays in queue order for every reader of it, which
+ * matters for more than tidiness: `updateStep` finds a first-time step by
+ * taking the **earliest row still holding room**, `stepNeverRan` and the
+ * dropped-row sentence are both positional, and
+ * `the-checklist-seeds-one-row-per-tool` counts that array. A reducer that
+ * sorted would make all four of those read a moving target. So the array is
+ * read and a second, ordered view of it is built here, and only the timeline
+ * ever asks for one.
+ *
+ * ## Queued steps last, in their own original order
+ *
+ * A queued step has no `startedAt` at all — there is no instant to sort it by,
+ * and the honest place for *we have not reached this yet* is after everything
+ * that has run. Within that group the queue order is what a reader already saw
+ * and is the order the pipeline will actually run them in, so it is preserved
+ * rather than re-derived.
+ *
+ * ## Stability is written out rather than relied on
+ *
+ * `Array.prototype.sort` is stable by specification, and this comparator falls
+ * back to the queue position explicitly anyway — partly so two steps sharing
+ * one instant (a sub-millisecond pair; this product's own six-step p50 is
+ * 32.0 ms) have a stated answer rather than an implementation's, and partly
+ * because `Infinity - Infinity` is `NaN`, which a bare subtraction would hand
+ * `sort` as an opinion it cannot use.
+ */
+function orderRows(
+  steps: readonly ChecklistStepView[],
+  timeline: boolean,
+): readonly ChecklistRow[] {
+  const rows = steps.map((step, queuePosition) => ({ step, queuePosition }));
+  if (!timeline) return rows;
+
+  return [...rows].sort((a, b) => {
+    const byStart = startKey(a.step) - startKey(b.step);
+    return Number.isNaN(byStart) || byStart === 0
+      ? a.queuePosition - b.queuePosition
+      : byStart;
+  });
+}
+
+/**
+ * When a step started, as a number {@link orderRows} can compare.
+ *
+ * `Number.POSITIVE_INFINITY` for a step with no `startedAt` — the queued group
+ * — and for one whose instant this browser cannot parse, which is the same
+ * silent no-op shape the event decoder already spends on a confidence level it
+ * does not recognise: an unparseable instant is not a reason to throw over a
+ * row's vertical position.
+ */
+function startKey(step: ChecklistStepView): number {
+  if (step.startedAt === undefined) return Number.POSITIVE_INFINITY;
+  const parsed = Date.parse(step.startedAt);
+  return Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed;
+}
+
+/**
+ * **Which row this is, published on the `<li>` for the roving group's own
+ * handlers to read** (Task 8.4.1) — the step's queue position as a string.
+ *
+ * ## Why the queue position and not `stepId`
+ *
+ * `STORY.md` says *keyed on `stepId`, never on index or on `status`*, and the
+ * **spirit** of that is what this carries: never the rendered index (which
+ * moves as the timeline re-orders) and never the status (which changes under a
+ * reader's stationary hands). The queue position is neither. It is one-to-one
+ * with a `stepId` for the whole life of a run — `updateStep` assigns ids
+ * positionally into the seeded rows and that array never reorders — and it is
+ * strictly **better** than the id in the two places they differ:
+ *
+ *   - **A queued row has no `stepId` at all** (`id` is `undefined` until that
+ *     step's own `STEP_STARTED`), so an id-keyed group would have no identity
+ *     for the rows this task is adding a stop to. Six seeded rows are a
+ *     reader's first paint on press.
+ *   - **`stepId` comes into existence at exactly the transition this task was
+ *     written to survive.** `queued → running` is where `step.id` arrives from
+ *     `undefined`, which is the latent defect in `key={step.id ?? index}`; a
+ *     stop remembered by id would be lost at the same instant for the same
+ *     reason, one layer up from the DOM node.
+ *
+ * `data-step-key` rather than reusing `data-step`, which is the row's own
+ * **status** and changes on every transition — `RankedList`'s own note about
+ * `data-row-key` beside `data-ticker`, in the same words: a selector asserting
+ * one must never be able to read the other.
+ */
+const STEP_KEY_ATTRIBUTE = "data-step-key";
+
+/** Every focusable step row in one list, in DOM order — `linksIn`'s own shape
+ * in `RankedList.tsx`, over `<li>`s rather than anchors. The dropped-connection
+ * row carries no key and is therefore not a member, which is the point. */
+const stepsIn = (list: HTMLElement): readonly HTMLElement[] => [
+  ...list.querySelectorAll<HTMLElement>(`li[${STEP_KEY_ATTRIBUTE}]`),
+];
+
+/**
+ * **One roving-`tabIndex` group over the timeline's steps** (Task 8.4.1, Story
+ * 8.4's AC 2).
+ *
+ * ## Its precedent is `RankedList.tsx`'s `useRovingStop`, and it is deliberately
+ * ## NOT an extraction of it
+ *
+ * The two are close in spirit — one stop for a whole list, written from a
+ * `focus` event so a pointer moves it too, clamped rather than wrapped,
+ * recovering focus when the element holding it is removed — and incompatible in
+ * shape. That hook walks `a[data-row-key]` because a ranked row's stop **is**
+ * its destination anchor; this one walks `li[data-step-key]` because a step row
+ * has no destination and must not grow one (Gate 1's own settled reasoning
+ * against an inner focusable group). Its recovery lands by **rank**, read off
+ * printed ordinals that are meant to disagree with the vertical order under a
+ * hold; this one lands by **queue position**, which is the one identity on this
+ * surface that survives a status transition. A shared hook would have to take
+ * both selectors, both identity attributes and both recovery rules as
+ * parameters, which is three arguments to say *these are two hooks*.
+ *
+ * ## What the recovery covers, and what the key fix already covers
+ *
+ * Most of the shape `useRovingStop` was written for does not arise here,
+ * because the `key={queuePosition}` fix means React keeps the same `<li>` node
+ * across every ordinary `queued → running → completed/failed` transition: the
+ * node is patched, not replaced, so focus never leaves it and there is nothing
+ * to recover. The one swap that is still a real removal is the
+ * **dropped-connection row** — `connectionLost` replaces the last row's subtree
+ * with one carrying no `tabIndex` and no step key, so the element a reader is
+ * standing on stops being a stop while staying connected.
+ *
+ * That is why the first condition is `InvestigationRun.tsx`'s two-part reading
+ * rather than `Region`'s `isConnected` alone: *gone, or still there and no
+ * longer in the tab order*. And why three `activeElement` readings are admitted
+ * rather than two — a browser blurs an element the instant `tabindex` leaves
+ * it, jsdom does not, and treating only the browser's reading as a dropped
+ * focus would make this recovery untestable below a browser. That whole
+ * paragraph is that route's own measured finding, cited rather than
+ * rediscovered.
+ *
+ * **Focus moves; nothing is activated.** A step row has no destination and no
+ * handler, so a recovered focus is a reader standing somewhere new and can
+ * never be a navigation they did not ask for.
+ */
+function useStepStop(rows: readonly ChecklistRow[], timeline: boolean) {
+  /*
+   * The whole of this hook's state, and it holds a queue position rather than
+   * an index into the drawn order — written from a `focus` event rather than
+   * from the key handler, so a pointer click moves the stop as well as an
+   * arrow, and one `setState` per focus change rather than per render.
+   */
+  const [focused, setFocused] = useState<number | undefined>(undefined);
+
+  const keys = rows.map(({ queuePosition }) => queuePosition);
+  /** The group's single stop: the remembered row while it is still a member,
+   * and the first row otherwise — never nothing while there is a row to hold
+   * it, or the list would have no stop for `Tab` to find at all. */
+  const stop = keys.includes(focused ?? -1) ? focused : keys[0];
+
+  /** The `<ul>`, taken off the focus event rather than from a `ref` —
+   * `useRovingStop`'s own reason: the element is only ever read after a focus
+   * has happened inside this list, which is the only state the recovery runs
+   * in. */
+  const list = useRef<HTMLElement | null>(null);
+  /** The panel's own box, captured at the same moment, because the list itself
+   * can be the thing that goes: `checklist === undefined` draws no `<ul>` at
+   * all, and `closest()` on a detached node reaches nothing. */
+  const box = useRef<HTMLElement | null>(null);
+  /** The row that last held focus in this list — see the header for why the
+   * trigger is the element rather than a `blur`. */
+  const held = useRef<HTMLElement | null>(null);
+  /** The keys as last drawn, so a departed row's own queue position is
+   * recoverable from an element that is no longer in the list. */
+  const drawn = useRef<readonly number[]>([]);
+
+  useLayoutEffect(() => {
+    const previous = drawn.current;
+    drawn.current = keys;
+
+    const was = held.current;
+    if (was === null) return;
+    // Gone, or still there and no longer a stop — see the header.
+    if (was.isConnected && was.tabIndex >= 0) return;
+    held.current = null;
+
+    // **The reader had already moved on**, which is the one condition that is
+    // about somebody else's element: taking focus off whatever they went to
+    // would be a worse defect than the one being repaired.
+    const active: Element | null = document.activeElement;
+    if (active !== null && active !== document.body && active !== was) return;
+
+    /*
+     * **The nearest surviving step by QUEUE POSITION**, read off the keys as
+     * last drawn rather than off the row's place on screen: the reader was
+     * standing on a step, and which step is what the queue position names on
+     * both surfaces and in both orders.
+     */
+    const at = previous.indexOf(
+      Number(was.getAttribute(STEP_KEY_ATTRIBUTE) ?? "-1"),
+    );
+    const element = list.current;
+    const survivors = element?.isConnected === true ? stepsIn(element) : [];
+    const landing = survivors[Math.min(Math.max(at, 0), survivors.length - 1)];
+
+    if (landing !== undefined) {
+      landing.focus();
+      return;
+    }
+
+    // No step row left to stand on — the panel a reader chose is still the
+    // right place for them to be, and `Panel`'s own `scrollable` states are
+    // focusable exactly so there is one (`InvestigationRun.tsx`'s call site).
+    box.current?.focus();
+  });
+
+  function onFocus(event: FocusEvent<HTMLElement>) {
+    const key = event.target.getAttribute(STEP_KEY_ATTRIBUTE);
+    // A focus inside a row that is not the row itself — the evidence
+    // chevron, or anything inside its card — is not this group's stop to move.
+    // The row it sits in keeps the stop, which is what makes `Tab` out of a
+    // disclosure return to the list rather than to the top of it.
+    if (key === null) return;
+    setFocused(Number(key));
+    list.current = event.currentTarget;
+    box.current = event.currentTarget.closest("section");
+    held.current = event.target;
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    const steps = stepsIn(event.currentTarget);
+    const from = steps.findIndex((step) => step === document.activeElement);
+
+    // A key pressed with focus somewhere that is not one of this list's own
+    // rows is not this group's business — the evidence chevron is exactly that
+    // position, and `Enter`/`Escape` there are Task 8.4.2's.
+    if (from < 0) return;
+
+    let to: number;
+
+    switch (event.key) {
+      case "ArrowDown":
+        to = from + 1;
+        break;
+      case "ArrowUp":
+        to = from - 1;
+        break;
+      default:
+        /*
+         * **Every other key is the browser's**, `Tab` included — a handler
+         * that swallows it traps the group — and `Space` especially, because
+         * these rows sit inside a `Panel` declaring `overflow: auto` and a
+         * reader is relying on it to scroll. `Enter` and `Escape` are
+         * deliberately absent and are Task 8.4.2's; `Home`/`End` are absent
+         * because this list is six rows and `RankedList`'s own pair exist for
+         * eleven.
+         *
+         * `ArrowLeft`/`ArrowRight` are absent for `RankedList`'s own stated
+         * reason: this is a vertical list at every width, and the horizontal
+         * arrows are how a reader scrolls a panel wider than its box.
+         */
+        return;
+    }
+
+    // **Clamped, not wrapped** — a sequence of steps is not a ring, which is
+    // the same distinction the topology's own sector walk draws between its
+    // clusters (clamped) and its eleven-sector ring (wrapped).
+    steps[Math.min(Math.max(to, 0), steps.length - 1)]?.focus();
+
+    // Only after one of the two keys matched: the arrows scroll a page, and
+    // these rows are inside a scrollport.
+    event.preventDefault();
+  }
+
+  /*
+   * **A number per row, resolved by the caller** — `useRovingStop`'s own
+   * reason: what reaches `Row` is a primitive, so a stop moving from one row
+   * to the next changes a prop on two rows rather than on all six.
+   */
+  const tabIndexFor = (queuePosition: number): 0 | -1 =>
+    timeline && stop === queuePosition ? 0 : -1;
+
+  return { tabIndexFor, onFocus, onKeyDown };
+}
+
 function Row({
   step,
+  queuePosition,
   breathing,
   neverRan,
   droppedSentence,
   showEvidence,
+  tabIndex,
 }: {
   readonly step: ChecklistStepView;
+  /** This row's own position in `ChecklistState.steps` — see
+   * {@link orderRows}. Published as {@link STEP_KEY_ATTRIBUTE} so
+   * {@link useStepStop}'s handlers and its recovery can read a row's identity
+   * off the DOM, which is the one thing a `focus` event hands them. */
+  readonly queuePosition: number;
+  /** The roving group's answer for this row — `0` for the one row holding the
+   * group's single stop, `-1` for the rest, and `undefined` on the surface
+   * that has no group at all (see `InvestigationChecklistProps.timeline`),
+   * where the attribute is not rendered and the row is not focusable. */
+  readonly tabIndex: 0 | -1 | undefined;
   /** See `InvestigationChecklistProps.showEvidence`. */
   readonly showEvidence: boolean;
   /** Past the 160 ms cover threshold — see `InvestigationChecklistProps
@@ -469,6 +845,15 @@ function Row({
 
   if (droppedSentence !== undefined) {
     return (
+      // **No `tabIndex` and no step key**, which is the one row swap
+      // {@link useStepStop}'s recovery exists for: this subtree carries
+      // nothing focusable at all, so a reader standing on this row when the
+      // stream drops is standing on an element that stops being a stop under
+      // them — `InvestigationRun.tsx`'s own backstop, one level down. Giving
+      // this row a stop instead was the alternative and is wrong for the
+      // reason that route already recorded: the row is a sentence about the
+      // connection rather than a step, and a group whose members include a
+      // non-step is a group whose arrows walk off the list it describes.
       <li
         className={cx(
           styles.row,
@@ -497,7 +882,28 @@ function Row({
         styles.row,
         breathing ? styles.running : undefined,
         showEvidence ? styles.rowDisclosable : undefined,
+        tabIndex === undefined ? undefined : styles.rowTimeline,
       )}
+      /*
+       * **The roving stop is on the `<li>` itself — no wrapper around
+       * `glyph | description | duration`** (Task 8.4.1, Gate 1's settled
+       * reasoning). An inner focusable group would need an accessible name of
+       * its own, and the only name available is the row's own three strings
+       * run together — which is the identical objection Task 8.2.3 already
+       * raised against wrapping the three shipped areas in a button, and the
+       * identical geometry risk: the three areas' declarations are
+       * byte-identical on both surfaces precisely because nothing has been
+       * put around them.
+       *
+       * `undefined` rather than `-1` on the security page, so that surface's
+       * markup is unchanged to the attribute: a row there is not focusable,
+       * not reachable programmatically, and carries no step key for anything
+       * to find it by.
+       */
+      tabIndex={tabIndex}
+      {...(tabIndex === undefined
+        ? {}
+        : { [STEP_KEY_ATTRIBUTE]: String(queuePosition) })}
       // **A row's own status, readable from outside** — the same
       // `data-arrival` idiom `SecurityIdentity` already publishes for its
       // mark, and for the same reason: a row carries no role and no

@@ -122,6 +122,41 @@
 }
 
 /*
+ * **The timeline row's own focus ring, which is the global ring turned
+ * inward** (Task 8.4.1).
+ *
+ * The one thing declared here is the **offset's sign**. Width, colour and the
+ * `:focus-visible` condition are all `base.css`' single global rule, still
+ * applying to this element — a component declaring a second focus treatment
+ * would be answering a question the token layer has already answered, and the
+ * same three tokens in the same combination with only the geometry moved is
+ * exactly what `a11y.module.css`' `.focusRingHost` already does one surface
+ * over.
+ *
+ * **Why it has to turn inward.** `.row` carries
+ * `margin: calc(var(--space-4) * -1) …`, which cancels `.checklist`'s own
+ * `--space-8` row gap exactly: adjacent rows' border-boxes **touch**, at a
+ * measured 0px gap on both of this component's surfaces. An outward ring at
+ * `--focus-offset` would therefore not sit in a gap at all — it would be drawn
+ * over the row above and the row below, on both of them, so a focused third row
+ * would look like three rows with something wrong. Turned inward it lands
+ * inside `.row`'s own `var(--space-4) var(--space-8)` padding, where there is
+ * room for it either side of the glyph and the toggle.
+ *
+ * **No ground wash and no border.** `--surface-sunken` is already one arm of
+ * `.running`'s own breathing keyframes on this very element, so a focus ground
+ * would be the same tone meaning a second thing on one row — and a border
+ * would move the row's box, which is `.rowDisclosable`'s own stated reason for
+ * adding a track rather than a wrapper.
+ *
+ * Scoped to the timeline alone: `/securities/:symbol`'s rows carry no
+ * `tabIndex`, so they are not focusable and this class never reaches them.
+ */
+.rowTimeline:focus-visible {
+  outline-offset: calc(var(--focus-offset) * -1);
+}
+
+/*
  * **A chevron and nothing else** (Gate 1's decision) — `UniverseTable`'s own
  * band disclosure, re-used rather than re-drawn, which is also what this task
  * chose deliberately over inventing a treatment while the design canvas was
