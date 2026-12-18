@@ -113,7 +113,7 @@ that surface's evidence openable by pointer alone.
 ### 2. `Enter` and `Escape`, on the ROW rather than on the list
 
 A second `onKeyDown`, on the `<li>` and attached only on the timeline.
-`useStepStop`'s own handler keeps `ArrowUp`/`ArrowDown` — those move *between*
+`useStepStop`'s own handler keeps `ArrowUp`/`ArrowDown` — those move _between_
 rows and a group needs one home — and these two deliberately do not go there:
 `Enter` drives `open`, which is this row's own state under Story 8.2's settled
 per-row-independent model, and the card it focuses is this row's own child. A
@@ -311,12 +311,12 @@ nothing here opens a socket, so `pnpm test`'s no-socket contract is intact.
 A break proves a check works on the code it was written around, so each
 mechanism was broken the way a later author would break it:
 
-| Plant                                                   | Red                                       |
-| ------------------------------------------------------- | ----------------------------------------- |
-| the layout effect focuses nothing                        | 3 tests (`Enter`, `Escape`, the AC 5 walk) |
-| `Escape` from inside the card also closes it             | 1 — _leaving it OPEN_                     |
-| `Enter` toggles (`setOpen(!open)`) instead of entering   | 1 — _already open_                        |
-| the chevron keeps its sequential stop; the hint unnamed  | 2 — the chevron's, and the hint's          |
+| Plant                                                   | Red                                        |
+| ------------------------------------------------------- | ------------------------------------------ |
+| the layout effect focuses nothing                       | 3 tests (`Enter`, `Escape`, the AC 5 walk) |
+| `Escape` from inside the card also closes it            | 1 — _leaving it OPEN_                      |
+| `Enter` toggles (`setOpen(!open)`) instead of entering  | 1 — _already open_                         |
+| the chevron keeps its sequential stop; the hint unnamed | 2 — the chevron's, and the hint's          |
 
 Every one was an **assertion failure with the other tests still collecting**,
 never a parse error, which is the only red that proves anything.
