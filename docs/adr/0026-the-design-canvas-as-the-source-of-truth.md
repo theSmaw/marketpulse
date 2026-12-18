@@ -151,6 +151,36 @@ on the project is the answer and it is one call. What belongs in this ADR is the
 rule — _a design that does not fit the main canvas is added as its own file_ —
 and that rule has now held four times.
 
+#### Amended 2026-12-18 at Story 8.4's own Gate 1 — **the canvas is unreachable from this tooling at all, and it is a platform change rather than another file-count or authorization problem**
+
+Every earlier amendment in this section was about the shape of the canvas
+once reached. This one is about reaching it at all, and it is a different
+kind of fact: `DesignSync get_project` against the address this ADR names
+now returns `HTTP 403 "Claude Design now lives in Claude, so tools like
+Claude Code can't reach standalone projects. Open or move them here:
+https://claude.ai/artifacts/design"`. Story 8.2's and Story 8.3's own
+designer passes had each met a **login** prompt instead and correctly
+declined to conclude from it that the canvas does not exist, per this
+ADR's own standing warning about `list_projects`' false negative. Story
+8.4's pass is the first to meet this message, and it is not that trap:
+it is Claude Design's own project type no longer being reachable from
+Claude Code's tooling, regardless of authorization.
+
+**The chain this ADR names — canvas → `VISUAL-LANGUAGE.md` → `tokens.css`
+→ components — now has an unreachable head**, for this epic's remaining
+stories and for any later one that would otherwise consult it. The
+Product Owner's own call at this story's Gate 1: do not block this
+story, or this epic, on migrating the canvas into Claude Artifacts —
+record the unreachability here and let the in-repo documents stand as
+the chain's effective head until the migration happens. **This is a
+standing fact rather than a value reconciled**, so nothing in `VISUAL-LANGUAGE.md`'s
+own divergence table needs a new row for it — there is no canvas value
+to diverge from while the canvas cannot be read. A future session that
+restores reachability (by moving the project into Claude Artifacts, the
+destination the 403 itself names) should amend this section again
+rather than silently resuming the old chain, so the gap this entry
+names has a recorded end as well as a recorded start.
+
 ### The one standing exception
 
 **Where a canvas value fails a measured accessibility floor, the intent is
