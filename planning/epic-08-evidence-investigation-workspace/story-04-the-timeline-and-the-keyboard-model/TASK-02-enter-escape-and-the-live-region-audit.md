@@ -306,6 +306,17 @@ nothing here opens a socket, so `pnpm test`'s no-socket contract is intact.
 `pnpm format:check` went red once on the new test file and was fixed with
 `prettier --write`; the scoped suite was re-run after it.
 
+**And then CI's `verify` went red on `format:check` anyway, on the Markdown
+table in this very record — a self-inflicted finding with a corollary worth
+keeping.** The local `pnpm verify` above was green, and it was green honestly:
+this record was written **while that run was in the background**, following
+_do not idle while a background job runs_ to the letter, so the run's own
+`format:check` passed over this file **before the table existed**. The
+corollary the working loop does not state: **do not edit a file the running job
+is checking**, or its verdict is about a tree that no longer exists. Prepare
+the commit, amend the documents — and then re-run the gate that reads them.
+Cost: one red CI job and one extra commit.
+
 ### Four planted defects, each caught by its own intended test
 
 A break proves a check works on the code it was written around, so each
