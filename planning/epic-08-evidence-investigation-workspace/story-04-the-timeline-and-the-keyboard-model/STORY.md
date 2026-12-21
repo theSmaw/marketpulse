@@ -1,6 +1,8 @@
 # Story 8.4 — The Timeline & the Keyboard Model
 
-**Status:** All three tasks shipped (8.4.1–8.4.3, PRs #765–#767). 7 of 7
+**Status:** **Complete — 2026-12-21, accepted by the Product Owner at
+Gate 2.** All three tasks shipped (8.4.1–8.4.3, PRs #765–#767), plus
+the Phase 3 sweep (#768). 7 of 7
 acceptance criteria met — AC 2 met with a deliberate divergence (the
 roving group is keyed on queue position rather than literal `stepId`,
 which a queued row doesn't have); AC 5 and AC 6 corrected at Gate 1
