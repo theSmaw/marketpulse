@@ -114,6 +114,12 @@ const findingCreated = (stepId: string, claim: string, confidence: string) => ({
   seq: 2,
   investigationId: "inv-1",
   finding: {
+    // **And a real `id` since Task 8.5.1**, for the identical reason the note
+    // above records for `evidenced`: the backend sends one on every finding it
+    // has ever minted, the decoder now requires it, and a furnished frame
+    // without one decodes as `unreadable` — so this hook's claims would
+    // silently vanish again, which is exactly how that defect presented.
+    id: `${stepId}-finding`,
     stepId,
     claim,
     confidence,

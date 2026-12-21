@@ -278,9 +278,12 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
       }),
     );
 
-    // `id` and `type` are on the wire and read by nothing here, so they are
-    // still not declared — `INVESTIGATION_STARTED`'s own partial-decoding
-    // precedent, narrowed to the fields that genuinely have no reader.
+    // **`id` and `type` are DECLARED and kept since 2026-12-21 (Task 8.5.1)**,
+    // where this comment used to say they were on the wire and read by
+    // nothing — the condition it named (a reader) fired, and Story 8.5's chart
+    // is it. `comparedWith` is absent here because a `PRICE_MOVE` compares
+    // nothing, which is asserted on its own below rather than only implied by
+    // this `toStrictEqual`.
     expect(decoded).toStrictEqual({
       kind: "event",
       event: {
@@ -288,6 +291,8 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
         seq: 5,
         investigationId: "inv-1",
         finding: {
+          id: "finding-1",
+          type: "PRICE_MOVE",
           stepId: "step-1",
           claim: "−4.20% over 5 min — 94th of 4,620",
           confidence: "SUPPORTED",
@@ -379,6 +384,8 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
         seq: 5,
         investigationId: "inv-1",
         finding: {
+          id: "finding-1",
+          type: "PRICE_OBSERVATION",
           stepId: "step-1",
           claim: "Last price — nothing observed to measure",
           confidence: "UNKNOWN",
@@ -398,6 +405,7 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
       readInvestigationEvent(
         frame({
           evidenced: true,
+          id: "finding-1",
           stepId: "step-1",
           claim: "−4.20% over 5 min — 94th of 4,620",
           confidence: "SUPPORTED",
@@ -417,6 +425,7 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
       readInvestigationEvent(
         frame({
           evidenced: true,
+          id: "finding-1",
           stepId: "step-1",
           claim: "−4.20% over 5 min — 94th of 4,620",
           evidence: [{ evidenceId: "finding-1:0", kind: "market_observation" }],
@@ -433,6 +442,7 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
     const decoded = readInvestigationEvent(
       frame({
         evidenced: true,
+        id: "finding-1",
         stepId: "step-1",
         claim: "−4.20% over 5 min — 94th of 4,620",
         confidence: "SUPPORTED",
@@ -474,7 +484,9 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
     // shape `toWireFinding` actually sends.
     const decoded = readInvestigationEvent(
       frame({
+        id: "finding-1",
         stepId: "step-1",
+        type: "PRICE_MOVE",
         claim: "−4.20% over 5 min — 94th of 4,620",
         confidence: "COROBORATED",
         evidenced: false,
@@ -489,6 +501,8 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
         seq: 5,
         investigationId: "inv-1",
         finding: {
+          id: "finding-1",
+          type: "PRICE_MOVE",
           stepId: "step-1",
           claim: "−4.20% over 5 min — 94th of 4,620",
           evidenced: false,
@@ -498,15 +512,144 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
     });
   });
 
-  it("answers unreadable for a missing finding, a missing stepId, an empty claim or no arm at all", () => {
+  it("keeps the comparator a comparison finding names, as a plain string", () => {
+    // **The whole point of Task 8.5.1** — until it landed, which security a
+    // `RETURN_CORRELATION` claim was measured against existed only inside the
+    // claim's own prose and inside an `Evidence.rawData` reference, and
+    // parsing either is refused by name. A plain `string`, never a `Ticker`:
+    // this layer compares the value and never constructs one, so importing the
+    // branded type would claim a guarantee this bundle cannot make.
+    const decoded = readInvestigationEvent(
+      frame({
+        evidenced: true,
+        id: "finding-6",
+        stepId: "step-6",
+        type: "RETURN_CORRELATION",
+        comparedWith: "SPY",
+        claim: "Positive co-movement with SPY — 48 anchors, 60 sessions",
+        confidence: "SUPPORTED",
+        evidence: [
+          {
+            evidenceId: "finding-6:0",
+            kind: "calculated_metric",
+            source: "alpaca:sip",
+            retrievedAt: "2026-12-15T06:39:08.174Z",
+            method: "pearsonCorrelation",
+            security: "NVDA",
+            rawData: "market_bars:NVDA+SPY",
+          },
+        ],
+      }),
+    );
+
+    expect(decoded.kind).toBe("event");
+    if (decoded.kind !== "event") return;
+    const { finding } = decoded.event as Extract<
+      WireInvestigationEvent,
+      { type: "FINDING_CREATED" }
+    >;
+    expect(finding.comparedWith).toBe("SPY");
+    expect(finding.type).toBe("RETURN_CORRELATION");
+    expect(finding.id).toBe("finding-6");
+  });
+
+  it("keeps an absent comparedWith ABSENT for a kind that compares nothing", () => {
+    // Four of the six kinds compare nothing, and the backend omits the key
+    // rather than sending `null` — so a reader asks `"comparedWith" in
+    // finding`. The assertion is `in`, never `=== undefined`: under
+    // `exactOptionalPropertyTypes` those are different types, which is the
+    // same rule the three absent evidence optionals above are asserted under.
+    const decoded = readInvestigationEvent(
+      frame({
+        evidenced: false,
+        id: "finding-4",
+        stepId: "step-4",
+        type: "MARKET_BREADTH",
+        claim: "Market breadth — nothing observed to count",
+        confidence: "UNKNOWN",
+        because: "nothing-observed",
+      }),
+    );
+
+    expect(decoded.kind).toBe("event");
+    if (decoded.kind !== "event") return;
+    const { finding } = decoded.event as Extract<
+      WireInvestigationEvent,
+      { type: "FINDING_CREATED" }
+    >;
+    expect("comparedWith" in finding).toBe(false);
+  });
+
+  it("DROPS a finding type it does not recognise and keeps the claim", () => {
+    // **Drop the field, keep the row** — `isConfidence`'s own shipped rule,
+    // and deliberately NOT `readFindingEvidence`'s neighbouring
+    // refuse-the-arm treatment, which looks identical in that file and is not.
+    // A claim kind a newer backend knows and this bundle does not leaves a
+    // measured figure, a real confidence level and a real claim entirely
+    // intact; refusing the frame would delete all of that over a label whose
+    // only consequence here is a chart stating an absence.
+    const decoded = readInvestigationEvent(
+      frame({
+        evidenced: false,
+        id: "finding-7",
+        stepId: "step-7",
+        type: "SECTOR_BREADTH",
+        comparedWith: "XLK",
+        claim: "Sector comparison — no five-minute move to compare",
+        confidence: "UNKNOWN",
+        because: "no-subject-move",
+      }),
+    );
+
+    expect(decoded.kind).toBe("event");
+    if (decoded.kind !== "event") return;
+    const { finding } = decoded.event as Extract<
+      WireInvestigationEvent,
+      { type: "FINDING_CREATED" }
+    >;
+    expect("type" in finding).toBe(false);
+    expect(finding.claim).toBe(
+      "Sector comparison — no five-minute move to compare",
+    );
+    expect(finding.confidence).toBe("UNKNOWN");
+    // The comparator survives the unrecognised kind, which is what makes the
+    // drop narrow rather than cascading: it is a different field, honestly
+    // sent, and a surface that cannot classify the claim can still name what
+    // it was measured against.
+    expect(finding.comparedWith).toBe("XLK");
+  });
+
+  it("answers unreadable for a missing finding, a missing id, a missing stepId, an empty claim or no arm at all", () => {
     expect(readInvestigationEvent(frame(undefined))).toMatchObject({
       kind: "unreadable",
     });
     expect(readInvestigationEvent(frame({ claim: "something" }))).toMatchObject(
       { kind: "unreadable" },
     );
+    // **A missing `id`, on an otherwise complete frame** (Task 8.5.1) — the
+    // field is required rather than dropped, unlike `type` beside it, because
+    // the backend has sent one on every finding it has ever minted and a
+    // surface addressing a selected finding cannot fall back to a position in
+    // a list that re-orders. Every other clause below now carries an `id` for
+    // the reason this repository states about breaks: an assertion that goes
+    // red for a second reason proves nothing about the first.
     expect(
-      readInvestigationEvent(frame({ stepId: "step-1", claim: "" })),
+      readInvestigationEvent(
+        frame({
+          evidenced: false,
+          stepId: "step-1",
+          claim: "A claim",
+          because: "nothing-observed",
+        }),
+      ),
+    ).toMatchObject({ kind: "unreadable" });
+    expect(
+      readInvestigationEvent(frame({ id: "finding-1", claim: "something" })),
+    ).toMatchObject({ kind: "unreadable" });
+    expect(
+      readInvestigationEvent(
+        frame({ id: "finding-1", stepId: "step-1", claim: "" }),
+      ),
     ).toMatchObject({ kind: "unreadable" });
     // **No `evidenced` discriminant at all** (Task 8.2.2) — `toWireFinding`
     // sends one on both arms precisely so a browser need not infer the arm
@@ -514,13 +657,23 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
     // than a third "we do not know" state for every surface to branch on.
     expect(
       readInvestigationEvent(
-        frame({ stepId: "step-1", claim: "A claim", confidence: "SUPPORTED" }),
+        frame({
+          id: "finding-1",
+          stepId: "step-1",
+          claim: "A claim",
+          confidence: "SUPPORTED",
+        }),
       ),
     ).toMatchObject({ kind: "unreadable" });
     // And an unevidenced arm with no word in it.
     expect(
       readInvestigationEvent(
-        frame({ stepId: "step-1", claim: "A claim", evidenced: false }),
+        frame({
+          id: "finding-1",
+          stepId: "step-1",
+          claim: "A claim",
+          evidenced: false,
+        }),
       ),
     ).toMatchObject({ kind: "unreadable" });
   });

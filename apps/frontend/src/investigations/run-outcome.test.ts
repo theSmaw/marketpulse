@@ -36,6 +36,9 @@ const step = (
   claim: confidence === undefined ? undefined : "A claim",
   confidence,
   evidence: undefined,
+  findingId: undefined,
+  findingType: undefined,
+  comparedWith: undefined,
   stale: false,
 });
 

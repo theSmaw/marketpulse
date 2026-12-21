@@ -404,6 +404,61 @@ describe("toWireFinding", () => {
     });
   });
 
+  it("carries a comparator across both arms, and omits the key entirely where there is none", () => {
+    // **Task 8.5.1.** `comparedWith` is sent field by field on both arms
+    // rather than only the one with a producer: this mapper describes the
+    // type, and an arm that silently could not express a field is where the
+    // next producer's value goes missing with nothing on the wire saying so.
+    const compared = toWireFinding(
+      createEvidencedFinding(
+        {
+          type: "RETURN_CORRELATION",
+          claim: "Positive co-movement with SPY — 48 anchors, 60 sessions",
+          confidence: "SUPPORTED",
+          comparedWith: toTicker("SPY"),
+          evidence: [OBSERVATION],
+        },
+        STAMP,
+      ),
+    );
+
+    expect(compared.comparedWith).toBe("SPY");
+
+    // And the four kinds that compare nothing: the key is ABSENT, never
+    // `null` and never `undefined`-as-present — ADR 0029 at the field level,
+    // exactly as `observedAt` is handled one type over, and different types
+    // under `exactOptionalPropertyTypes`.
+    const plain = toWireFinding(
+      createEvidencedFinding(
+        {
+          type: "PRICE_OBSERVATION",
+          claim: "Traded at 184.52 on 12,480 shares in the latest bar",
+          confidence: "SUPPORTED",
+          evidence: [OBSERVATION],
+        },
+        STAMP,
+      ),
+    );
+
+    expect("comparedWith" in plain).toBe(false);
+
+    // The refusal arm, which has no producer today and must still not invent
+    // one — `createUnevidencedFinding` takes no comparator at all, so this is
+    // the mint's own guarantee read off the wire.
+    const refusal = toWireFinding(
+      createUnevidencedFinding(
+        {
+          type: "RELATIVE_MOVE",
+          claim: "Sector comparison — no five-minute move to compare",
+          because: "no-subject-move",
+        },
+        STAMP,
+      ),
+    );
+
+    expect("comparedWith" in refusal).toBe(false);
+  });
+
   it("carries no symbol-keyed brand through JSON, which is why there is no reader", () => {
     // The brand dies at `JSON.parse` and is never restored — unlike
     // `AnomalyScore`, which has `readAnomalyScore`. The browser declares its

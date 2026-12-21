@@ -94,6 +94,11 @@ const findingCreated = (
   // discriminant is malformed, and omitting it here made a replayed log's
   // claims disappear.
   finding: {
+    // **And a real `id` since Task 8.5.1** — see the sibling note in
+    // `use-investigation.test.ts`: the decoder requires one, and a furnished
+    // frame without it makes a replayed log's claims disappear in precisely
+    // the way the comment above was written about.
+    id: `${stepId}-finding`,
     stepId,
     claim,
     confidence,

@@ -16,6 +16,7 @@ import {
   TOOL_NAMES,
   inapplicableClaim,
   type Confidence,
+  type FindingType,
   type ToolInapplicability,
   type ToolName,
 } from "@marketpulse/shared";
@@ -115,6 +116,46 @@ export interface ChecklistStepView {
    */
   readonly evidence: StepEvidenceView | undefined;
   /**
+   * **The finding's own id** (Task 8.5.1) — `undefined` exactly where
+   * {@link claim} is, for {@link evidence}'s own stated reason.
+   *
+   * **`findingId`, never `id`**: `id` on this view is the STEP's, has been
+   * since Story 7.1, and is what `updateStep` matches rows on. Two fields
+   * called `id` one object apart is the kind of collision a reader resolves
+   * wrongly once and never notices.
+   *
+   * It is `undefined` on an `inapplicable` row for a reason worth knowing
+   * rather than inferring: that outcome mints **no finding at all**, so the
+   * claim such a row draws is built in this reducer and there is no id to
+   * carry. A surface addressing a finding must therefore tolerate a drawn
+   * claim with no id, exactly as it already tolerates one with no evidence.
+   */
+  readonly findingId: string | undefined;
+  /**
+   * **Which kind of claim this row holds** (Task 8.5.1) — the first thing
+   * Story 8.5's chart reads, because it decides which chart, if any, applies.
+   *
+   * `undefined` wherever {@link claim} is, **and additionally** where the kind
+   * the backend sent is one this bundle does not recognise — dropped rather
+   * than guessed, and never a reason to drop the claim with it
+   * (`investigation-event.ts`'s own decoder case). That is the same third
+   * state {@link confidence} already has and for the same reason.
+   */
+  readonly findingType: FindingType | undefined;
+  /**
+   * **Which other security this row's claim compared the subject against**
+   * (Task 8.5.1) — a plain `string`, never a `Ticker`, which is this layer's
+   * own rule for a fact that arrived over the wire.
+   *
+   * `undefined` for the four claim kinds that compare nothing **and** for a
+   * refused comparison, which mints no comparator because the comparison was
+   * refused before a benchmark or a pair was ever differenced
+   * (`finding.ts`'s own `createUnevidencedFinding` states it). So *this row
+   * has a comparator* and *this row's kind is a comparison* are different
+   * questions, and a surface must not derive either from the other.
+   */
+  readonly comparedWith: string | undefined;
+  /**
    * **A second press's own carried-forward claim, not yet replaced by this
    * run's own finding** (Task 7.3.3, AC 11). `false` everywhere except a row
    * that survived {@link resetForNewRun} with a prior-run claim still on it —
@@ -196,6 +237,9 @@ const PLACEHOLDER_STEP: ChecklistStepView = {
   claim: undefined,
   confidence: undefined,
   evidence: undefined,
+  findingId: undefined,
+  findingType: undefined,
+  comparedWith: undefined,
   stale: false,
 };
 
@@ -284,6 +328,18 @@ export function resetForNewRun(previous: ChecklistState): ChecklistState {
             // `undefined`, because the defect this clause exists to prevent is
             // precisely a new field whose behaviour here was never decided.
             evidence: step.evidence,
+            // **Carried with the claim for the same reason, and `findingId`
+            // is the one that would have been easiest to get wrong** (Task
+            // 8.5.1). A dimmed claim a reader can still see must stay
+            // addressable and must keep describing what it described: a row
+            // carrying a previous run's `RELATIVE_MOVE` claim forward with
+            // `comparedWith` reset would read as a comparison against nothing,
+            // and one carrying the claim with a FRESH run's eventual
+            // comparator would be worse — a drawn chart about one pair under a
+            // sentence about another.
+            findingId: step.findingId,
+            findingType: step.findingType,
+            comparedWith: step.comparedWith,
             stale: true,
           },
     ),
@@ -432,6 +488,15 @@ export function applyInvestigationEvent(
           // already records once.
           confidence: undefined,
           evidence: undefined,
+          // **And the three Task 8.5.1 added, for the third time in this same
+          // comment's own story** — an `inapplicable` row's claim is built
+          // here, from a closed word, and mints no finding at all, so it has
+          // no id, no kind and no comparator of its own. Left to `...step` a
+          // carried-forward row would draw *the question does not arise* while
+          // a chart beside it drew a previous run's pair.
+          findingId: undefined,
+          findingType: undefined,
+          comparedWith: undefined,
           stale: false,
         })),
       };
@@ -466,6 +531,14 @@ export function applyInvestigationEvent(
           claim: finding.claim,
           confidence: finding.confidence,
           evidence,
+          // **Written in the same place as the claim, which is the coupling
+          // every field on this row is written around** (Task 8.5.1). The
+          // frame carries all three on both arms, so a refused comparison
+          // lands here with a real `findingId` and `findingType` and no
+          // `comparedWith` — which is the honest shape rather than a gap.
+          findingId: finding.id,
+          findingType: finding.type,
+          comparedWith: finding.comparedWith,
           stale: false,
         })),
       };
@@ -492,8 +565,19 @@ export function applyInvestigationEvent(
           // close: a clause that cleared `claim` and `confidence` and said
           // nothing about evidence would leave a previous run's provenance
           // sitting under a row with nothing to license.
+          // **The three Task 8.5.1 added travel in this same clause** — a
+          // field cleared one statement later than the claim it belongs to is
+          // the whole of the defect Task 8.2.2 closed, and a chart keyed on a
+          // dropped claim's own comparator is a more visible form of it.
           ...(step.stale
-            ? { claim: undefined, confidence: undefined, evidence: undefined }
+            ? {
+                claim: undefined,
+                confidence: undefined,
+                evidence: undefined,
+                findingId: undefined,
+                findingType: undefined,
+                comparedWith: undefined,
+              }
             : {}),
           stale: false,
         })),
@@ -527,8 +611,19 @@ export function applyInvestigationEvent(
           // close: a clause that cleared `claim` and `confidence` and said
           // nothing about evidence would leave a previous run's provenance
           // sitting under a row with nothing to license.
+          // **The three Task 8.5.1 added travel in this same clause** — a
+          // field cleared one statement later than the claim it belongs to is
+          // the whole of the defect Task 8.2.2 closed, and a chart keyed on a
+          // dropped claim's own comparator is a more visible form of it.
           ...(step.stale
-            ? { claim: undefined, confidence: undefined, evidence: undefined }
+            ? {
+                claim: undefined,
+                confidence: undefined,
+                evidence: undefined,
+                findingId: undefined,
+                findingType: undefined,
+                comparedWith: undefined,
+              }
             : {}),
           stale: false,
         })),

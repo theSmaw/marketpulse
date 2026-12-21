@@ -395,6 +395,31 @@ interface FindingFacts {
   readonly stepId: StepId;
   readonly type: FindingType;
   /**
+   * **Which OTHER security this claim compared the subject against** (Task
+   * 8.5.1) — a typed home for a ticker that until now existed only inside
+   * `claim` prose and inside an {@link Evidence.rawData} reference.
+   *
+   * **Absent, never `undefined`-as-present**, for the four claim kinds that
+   * compare nothing — which under `exactOptionalPropertyTypes` are different
+   * types, and is the same shape rule {@link Evidence.observedAt} already
+   * follows: *no comparator* is a difference in shape rather than a sentinel
+   * value a reader has to know to test for.
+   *
+   * Two producers, both on their own **evidenced** arm, which is where the
+   * value exists at all: `compare_securities`' sector benchmark and
+   * `calculate_rolling_correlation`'s pair. A **refusal** mints none — those
+   * `toFinding` functions see a `ToolOutcome` carrying a word rather than a
+   * reading, so there is no comparator in hand to name and inventing one from
+   * the input would be a claim about a comparison that was never made.
+   *
+   * It is **not** a second home for the ticker the claim already prints: the
+   * claim is a sentence for a reader and this is the machine-readable half,
+   * exactly as {@link UnevidencedFinding.because} is the machine-readable half
+   * of a refusal's own claim. Nothing in this package reads it; Story 8.5's
+   * comparison chart is the first reader.
+   */
+  readonly comparedWith?: Ticker;
+  /**
    * **One clause, past tense, the figure and its denominator stated, no
    * verdict adjective and no terminal stop** — the claim voice Story 7.3's
    * Gate 1 settled, and the investigated ticker is omitted.
@@ -500,12 +525,19 @@ export const CLAIM_CEILING = 72;
  * **Nothing here validates that the claim matches the evidence**, and the
  * module header says why in full: the brand is a compile error about which
  * module minted the value, and the match is a test.
+ *
+ * **`comparedWith` is optional here and absent unless supplied** (Task 8.5.1),
+ * which is {@link withStamp}'s own two-branch idiom one level up rather than a
+ * spread of a possibly-`undefined` value: under `exactOptionalPropertyTypes`
+ * *absent* and *present as `undefined`* are different types, and the whole
+ * point of the field is the first one.
  */
 export function createEvidencedFinding(
   facts: {
     readonly type: FindingType;
     readonly claim: string;
     readonly confidence: Confidence;
+    readonly comparedWith?: Ticker;
     readonly evidence: readonly [EvidenceFacts, ...EvidenceFacts[]];
   },
   stamp: FindingStamp,
@@ -517,6 +549,9 @@ export function createEvidencedFinding(
     id: stamp.findingId,
     stepId: stamp.stepId,
     type: facts.type,
+    ...(facts.comparedWith === undefined
+      ? {}
+      : { comparedWith: facts.comparedWith }),
     claim: facts.claim,
     confidence: facts.confidence,
     // The index is the item's own position in the tuple, head first — which is
@@ -545,6 +580,16 @@ export function createEvidencedFinding(
  * refusal's claim **names the read that refused and carries nothing it did not
  * actually read** (AC 9) — no fabricated `observedAt`, no invented figure, no
  * `rawData` reference to something nobody looked at.
+ *
+ * **It takes no `comparedWith` either, and that is the same rule rather than an
+ * omission** (Task 8.5.1). Both producers reach this function holding a
+ * {@link ToolRefusal} and no reading, so there is no comparator in hand: the
+ * comparison was refused before a benchmark or a pair was ever differenced.
+ * Naming one from the tool's own input would be a fully-formed statement about
+ * a comparison nobody made, which is the shape the rule above forbids. The
+ * consequence is deliberate and is the chart's to state: a refused comparison
+ * finding carries no comparator, so the surface draws the refusal rather than
+ * a pair of lines with nothing behind one of them.
  */
 export function createUnevidencedFinding(
   facts: {
@@ -647,6 +692,16 @@ export function toWireFinding(
       id: finding.id,
       stepId: finding.stepId,
       type: finding.type,
+      // Carried on BOTH arms rather than only the one with a producer (Task
+      // 8.5.1), for `evidenced`'s own reason: this mapper describes the type,
+      // and an arm that silently could not express a field is where the next
+      // producer's value goes missing with nothing on the wire saying so.
+      // `createUnevidencedFinding` mints none today, so the key is simply
+      // absent — never `null`, which would be a fully-formed answer about a
+      // comparison nobody made.
+      ...(finding.comparedWith === undefined
+        ? {}
+        : { comparedWith: finding.comparedWith }),
       claim: finding.claim,
       confidence: finding.confidence,
       because: finding.because,
@@ -658,6 +713,9 @@ export function toWireFinding(
     id: finding.id,
     stepId: finding.stepId,
     type: finding.type,
+    ...(finding.comparedWith === undefined
+      ? {}
+      : { comparedWith: finding.comparedWith }),
     claim: finding.claim,
     confidence: finding.confidence,
     evidence: finding.evidence.map(evidenceToWire),

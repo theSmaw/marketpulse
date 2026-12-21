@@ -500,6 +500,14 @@ export function toRollingCorrelationFinding(
         `${formatCount(reading.n)} anchors, ` +
         `${String(reading.lookbackSessions)} sessions`,
       confidence: reading.significant ? "SUPPORTED" : "POSSIBLE",
+      // **The pair's other leg as a FIELD** (Task 8.5.1) — already a `Ticker`
+      // on the reading, because `against` arrives as a validated input rather
+      // than being derived here, so this mint needs neither a cast nor a
+      // re-validation. The claim beside it still prints the same ticker as
+      // prose; this is the machine-readable half, and it is what lets a chart
+      // draw the pair without parsing a sentence or an `Evidence.rawData`
+      // reference.
+      comparedWith: reading.against,
       evidence: [
         {
           kind: "calculated_metric",
