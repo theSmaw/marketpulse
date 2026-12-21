@@ -68,6 +68,28 @@ state two features must agree about that neither owns** — a selection Epic 6's
 topology and Epic 8's workspace both read, or the first `WorkspaceCommand` that
 has to be applied, recorded and undone.
 
+#### Amended 2026-12-21 at Story 8.5's own Gate 1 — the trigger sharpened rather than fired, on its FOURTH candidate
+
+Task 3.9.5 named three candidates for this trigger, one of them "a comparison
+chart." Story 8.5 builds exactly that — a second `ChartAxisProvider`, scoped to
+`/investigations/:id`, deliberately never sharing state with the security
+page's own instance — and the trigger does **not** fire, because two separate
+instances of one provider on two routes that are never mounted together is not
+the condition this trigger describes. There is nothing for the two routes to
+agree about: neither reads the other's value.
+
+**What the trigger actually names, stated precisely rather than left to the
+next reader's judgement**: a single live value two *mounted* features both
+read and neither owns. Two independent instances of the same shape are not
+that, however similar the shape — and a reader checking the next candidate
+against this trigger should ask "do two features currently on screen share
+one value," not "does this feature use a pattern another feature also uses."
+The bounded parsed-series cache (`market/series-cache.ts`) was checked against
+this sharpened wording and cleared on the same page: `ADR 0023` decision 2's
+own rule (every read is accompanied by a request; the cache is never consulted
+to decide no request is needed) makes it a cache rather than a source of
+truth, so it cannot be the state this trigger describes either.
+
 ### 2. The server cache is HAND-ROLLED, bounded twice, and has no clock
 
 `@tanstack/react-query` was built before it was rejected, which is this
