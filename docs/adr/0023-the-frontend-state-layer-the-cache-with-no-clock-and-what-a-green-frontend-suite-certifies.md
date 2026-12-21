@@ -79,7 +79,7 @@ the condition this trigger describes. There is nothing for the two routes to
 agree about: neither reads the other's value.
 
 **What the trigger actually names, stated precisely rather than left to the
-next reader's judgement**: a single live value two *mounted* features both
+next reader's judgement**: a single live value two _mounted_ features both
 read and neither owns. Two independent instances of the same shape are not
 that, however similar the shape — and a reader checking the next candidate
 against this trigger should ask "do two features currently on screen share
