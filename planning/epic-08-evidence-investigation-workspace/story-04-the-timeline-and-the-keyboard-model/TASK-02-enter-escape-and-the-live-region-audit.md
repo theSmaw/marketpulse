@@ -372,5 +372,25 @@ noise rather than information.
 
 Nothing changed on the security page, again deliberately.
 
+## Amended by Task 8.4.3 — 2026-12-21: §1's reason names a chevron that does not exist
+
+The shipped expression `tabIndex={onTimeline ? -1 : undefined}` is unchanged
+and still right. What is **wrong** is the sentence justifying its `undefined`
+arm: _"`/securities/:symbol` is unchanged to the attribute: there the chevron
+is still the only thing on the row a key press can reach, and taking it out
+would leave that surface's evidence openable by pointer alone."_
+
+There is **no chevron on that surface at all**. `showEvidence` also defaults to
+`false` and `SecurityExplorer.tsx` passes neither prop, so Story 8.2 scoped the
+disclosure to the workspace route alone and that page has never drawn one.
+Measured in a real browser on 2026-12-21: six rows, **zero**
+`button[data-step-evidence="toggle"]`.
+
+The `undefined` arm is kept for the reason the sentence should have given — it
+is correct for any caller that one day passes `showEvidence` without
+`timeline`, which is a surface that does not exist yet — and
+`investigation-timeline-keyboard.spec.ts` now asserts the real state, so the
+claim cannot drift again. Nothing in the code changed.
+
 <!-- Amendments from later tasks are appended here as:
 ## Amended by Task N.M.K — YYYY-MM-DD: <what changed> -->
