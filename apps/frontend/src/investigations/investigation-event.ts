@@ -16,9 +16,17 @@
 // therefore answers one of three kinds and nothing it is given can make it
 // throw.
 
-import { CONFIDENCE_LEVELS, EVIDENCE_KINDS } from "@marketpulse/shared";
+import {
+  CONFIDENCE_LEVELS,
+  EVIDENCE_KINDS,
+  FINDING_TYPES,
+} from "@marketpulse/shared";
 
-import type { Confidence, EvidenceKind } from "@marketpulse/shared";
+import type {
+  Confidence,
+  EvidenceKind,
+  FindingType,
+} from "@marketpulse/shared";
 
 /** The event types this bundle can decode. The remaining `PRODUCT_SPEC.md`
  * §33 names have no payload shape here — a frame carrying one of those
@@ -152,9 +160,14 @@ export type WireInvestigationEvent =
    * `.length`, and *gathered nothing because there was nothing to gather* can
    * never be drawn as *zero evidence items*.
    *
-   * `id` and `type` stay undeclared: nothing in this bundle reads either, and
-   * the partial-decoding precedent two members up is unchanged for the fields
-   * that genuinely have no reader.
+   * ~~`id` and `type` stay undeclared: nothing in this bundle reads either,
+   * and the partial-decoding precedent two members up is unchanged for the
+   * fields that genuinely have no reader.~~ — **false since 2026-12-21 (Task
+   * 8.5.1), and the condition that sentence named is exactly what fired.**
+   * Story 8.5's comparison chart is a reader for both: `type` decides which
+   * chart, if any, a claim has, and `id` is how a selected finding is
+   * addressed. They arrive beside a third field new to the wire in that same
+   * task, `comparedWith` — see {@link WireFindingFacts}.
    *
    * `confidence` is optional **here and not on the wire**: the backend always
    * sends one, and a level this bundle does not recognise is dropped rather
@@ -295,9 +308,36 @@ export interface WireEvidence {
   readonly rawData: string;
 }
 
-/** What both arms of a finding carry. */
+/**
+ * What both arms of a finding carry.
+ *
+ * **Three more since 2026-12-21 (Task 8.5.1), and two of them are the fields
+ * the member above said had no reader.** `id` and `type` have been on the wire
+ * since Task 7.3.1 and dropped here ever since; Story 8.5's chart is the first
+ * reader of either, because *which kind of claim is this* decides which chart,
+ * if any, applies, and `id` is how a selected finding is addressed. `comparedWith`
+ * is new on the wire in this same task.
+ *
+ * **`id` and `comparedWith` are plain `string`s**, never the backend's
+ * `FindingId`/`Ticker`. That is this module's own header rule and `CLAUDE.md`'s
+ * stated convention for a fact that arrives over the wire: this layer only ever
+ * **compares** these values, never constructs one, so importing a branded type
+ * would claim a guarantee about a value this bundle cannot make. A ticker is
+ * re-narrowed against the universe the browser has already fetched, where and
+ * when a surface actually needs it — which is the same thing
+ * `WireHighlightNodesCommand.symbols` already does.
+ *
+ * **`type` is optional HERE and not on the wire**, for exactly the reason
+ * `confidence` directly below is: it is re-narrowed against the shared
+ * `FINDING_TYPES` and a kind a newer backend knows and this bundle does not is
+ * **dropped from the finding, never a reason to drop the finding** — see
+ * `readInvestigationEvent`'s own `FINDING_CREATED` case for the full argument.
+ */
 interface WireFindingFacts {
+  readonly id: string;
   readonly stepId: string;
+  readonly type?: FindingType;
+  readonly comparedWith?: string;
   readonly claim: string;
   readonly confidence?: Confidence;
 }
@@ -413,6 +453,32 @@ function isConfidence(value: unknown): value is Confidence {
   return (
     typeof value === "string" &&
     (CONFIDENCE_LEVELS as readonly string[]).includes(value)
+  );
+}
+
+/**
+ * **One of the six claim kinds this bundle knows** (Task 8.5.1).
+ *
+ * {@link isConfidence}'s own shape and its own reason, read off the SHARED
+ * `FINDING_TYPES` rather than a local seventh copy: a claim kind is a closed
+ * domain vocabulary whose members mean the same thing on both sides of the
+ * wire, and a local list would be one to keep in step with nothing checking
+ * that it is.
+ *
+ * It is `isConfidence`'s **rule** as well as its shape — drop the field, keep
+ * the row — and deliberately **not** `isEvidenceKind`'s neighbouring
+ * refuse-the-arm treatment, which looks identical in this file and is not. The
+ * difference is what the unknown value costs a reader: a malformed evidence
+ * ITEM is a provenance record with no provenance in it, so the arm goes; a
+ * claim kind a newer backend knows and this bundle does not leaves a measured
+ * figure, a confidence level and a real claim entirely intact, and refusing the
+ * frame would delete all of that over a label this bundle's chart would simply
+ * state an absence for.
+ */
+function isFindingType(value: unknown): value is FindingType {
+  return (
+    typeof value === "string" &&
+    (FINDING_TYPES as readonly string[]).includes(value)
   );
 }
 
@@ -533,8 +599,17 @@ export function readInvestigationEvent(
       if (!isRecord(finding)) {
         return { kind: "unreadable", reason: "missing finding" };
       }
-      const { stepId, claim, confidence } = finding;
-      if (!isNonEmptyString(stepId) || !isNonEmptyString(claim)) {
+      const { id, stepId, claim, confidence } = finding;
+      // `id` joins the two fields that were already required (Task 8.5.1): the
+      // backend sends it on both arms of every finding it has ever minted, so a
+      // frame without one is malformed from a server this product wrote — and a
+      // surface that addresses a selected finding by id cannot fall back to a
+      // position in a list that re-orders.
+      if (
+        !isNonEmptyString(id) ||
+        !isNonEmptyString(stepId) ||
+        !isNonEmptyString(claim)
+      ) {
         return { kind: "unreadable", reason: "malformed FINDING_CREATED" };
       }
       // **A confidence level this bundle does not recognise is DROPPED, never
@@ -546,9 +621,26 @@ export function readInvestigationEvent(
       // reader came for — a row with a measured figure and no confidence mark
       // is the same honest-absence shape an `inapplicable` step already
       // draws, whereas a dropped event is a row that silently says nothing.
+      //
+      // **The claim KIND follows the same rule, and the chart is why it has to**
+      // (Task 8.5.1). A finding kind a newer backend knows and this bundle does
+      // not must still draw its claim, with the chart stating an absence,
+      // rather than the whole row vanishing — which is the shipped confidence
+      // rule reaching a second field rather than a new decision.
+      //
+      // **`comparedWith` is absent rather than empty where there is none** —
+      // four of the six kinds compare nothing, and the backend omits the key
+      // instead of sending `null`, so this omits it too and a reader asks
+      // `"comparedWith" in finding`. It is not re-narrowed against the
+      // universe here; a ticker is checked where a surface uses it.
       const known = isConfidence(confidence);
       const facts = {
+        id,
         stepId,
+        ...(isFindingType(finding.type) ? { type: finding.type } : {}),
+        ...(isNonEmptyString(finding.comparedWith)
+          ? { comparedWith: finding.comparedWith }
+          : {}),
         claim,
         ...(known ? { confidence } : {}),
       };

@@ -476,6 +476,39 @@ describe("toRollingCorrelationFinding", () => {
     expect(finding.claim.length).toBeLessThanOrEqual(CLAIM_CEILING);
   });
 
+  it("carries the pair's other leg as `comparedWith`, already a validated ticker", async () => {
+    // **Task 8.5.1**: the typed home for *what was this measured against*.
+    // `against` arrives as a `Ticker` input rather than being derived here, so
+    // the mint needs neither a cast nor a re-validation — and the claim beside
+    // it still prints the same ticker as prose, which is the sentence half of
+    // the same fact rather than a second home for it.
+    const { tool } = toolOver({
+      closes: bothLegs({ step: wiggle }, { step: wiggle }),
+    });
+    const outcome = await tool.run({ symbol: NVDA, against: SPY }, context());
+    const finding = toRollingCorrelationFinding(outcome, STAMP);
+    if (finding?.evidenced !== true) throw new Error("expected evidence");
+
+    expect(finding.comparedWith).toBe(SPY);
+  });
+
+  it("mints NO comparator on a refusal, because no correlation was computed", async () => {
+    // `createUnevidencedFinding` takes no `comparedWith`: a pair with too
+    // little shared history was refused before a coefficient existed, and the
+    // field is ABSENT rather than `undefined`-as-present — different types
+    // under `exactOptionalPropertyTypes`, which is the whole point of the
+    // shape. Note the input still named `SPY`; the honest answer is that
+    // nothing was compared, not that `SPY` was.
+    const outcome = await toolOver({ closes: new Map() }).tool.run(
+      { symbol: NVDA, against: SPY },
+      context(),
+    );
+    const finding = toRollingCorrelationFinding(outcome, STAMP);
+    if (finding?.evidenced !== false) throw new Error("expected a refusal");
+
+    expect("comparedWith" in finding).toBe(false);
+  });
+
   it("is SUPPORTED where the coefficient separates from zero and POSSIBLE where it does not", async () => {
     // **The second of only two real producers of `POSSIBLE` in the pipeline**,
     // and the floor is read from the tool's own shipped verdict rather than

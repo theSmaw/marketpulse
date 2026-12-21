@@ -57,6 +57,9 @@ describe("optimisticChecklist", () => {
         claim: undefined,
         confidence: undefined,
         evidence: undefined,
+        findingId: undefined,
+        findingType: undefined,
+        comparedWith: undefined,
         stale: false,
       });
     }
@@ -99,6 +102,9 @@ describe("applyInvestigationEvent", () => {
       claim: undefined,
       confidence: undefined,
       evidence: undefined,
+      findingId: undefined,
+      findingType: undefined,
+      comparedWith: undefined,
       stale: false,
     });
   });
@@ -224,6 +230,9 @@ describe("applyInvestigationEvent", () => {
       claim: undefined,
       confidence: undefined,
       evidence: undefined,
+      findingId: undefined,
+      findingType: undefined,
+      comparedWith: undefined,
       stale: false,
     });
   });
@@ -311,6 +320,7 @@ describe("applyInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
       seq: 2,
       investigationId: "inv-1",
       finding: {
+        id: "finding-1",
         evidenced: true,
         evidence: EVIDENCE,
         stepId: "step-1",
@@ -336,6 +346,7 @@ describe("applyInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
       seq: 2,
       investigationId: "inv-1",
       finding: {
+        id: "finding-1",
         evidenced: true,
         evidence: EVIDENCE,
         stepId: "step-1",
@@ -365,6 +376,7 @@ describe("applyInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
       seq: 2,
       investigationId: "inv-1",
       finding: {
+        id: "finding-1",
         evidenced: true,
         evidence: EVIDENCE,
         stepId: "step-1",
@@ -415,6 +427,7 @@ describe("the row's own evidence (Task 8.2.2)", () => {
       seq: 2,
       investigationId: "inv-1",
       finding: {
+        id: "finding-1",
         stepId: "step-1",
         claim: "334 up, 165 down, 2 flat of 501 measured on 2026-09-11",
         confidence: "SUPPORTED",
@@ -440,6 +453,7 @@ describe("the row's own evidence (Task 8.2.2)", () => {
       seq: 2,
       investigationId: "inv-1",
       finding: {
+        id: "finding-1",
         stepId: "step-1",
         claim: "Last price — nothing observed to measure",
         confidence: "UNKNOWN",
@@ -463,6 +477,7 @@ describe("the row's own evidence (Task 8.2.2)", () => {
       seq: 2,
       investigationId: "inv-1",
       finding: {
+        id: "finding-1",
         stepId: "step-1",
         claim: "334 up, 165 down, 2 flat of 501 measured on 2026-09-11",
         confidence: "SUPPORTED",
@@ -591,6 +606,7 @@ describe("resetForNewRun (Task 7.3.3, AC 11)", () => {
       seq: 3,
       investigationId: "inv-1",
       finding: {
+        id: "finding-1",
         evidenced: true,
         evidence: EVIDENCE,
         stepId: "step-1",
@@ -634,6 +650,9 @@ describe("resetForNewRun (Task 7.3.3, AC 11)", () => {
       // than an absence — and the rule this field is written around is that
       // evidence never outlives its claim, not that it is always dropped.
       evidence: { evidenced: true, items: EVIDENCE },
+      findingId: "finding-1",
+      findingType: undefined,
+      comparedWith: undefined,
       stale: true,
     });
   });
@@ -651,6 +670,9 @@ describe("resetForNewRun (Task 7.3.3, AC 11)", () => {
       claim: undefined,
       confidence: undefined,
       evidence: undefined,
+      findingId: undefined,
+      findingType: undefined,
+      comparedWith: undefined,
       stale: false,
     });
   });
@@ -682,6 +704,9 @@ describe("resetForNewRun (Task 7.3.3, AC 11)", () => {
       claim: "Traded at 184.52 on 12,480 shares in the latest bar",
       confidence: "SUPPORTED",
       evidence: { evidenced: true, items: EVIDENCE },
+      findingId: "finding-1",
+      findingType: undefined,
+      comparedWith: undefined,
       stale: true,
     });
   });
@@ -702,6 +727,7 @@ describe("resetForNewRun (Task 7.3.3, AC 11)", () => {
       seq: 2,
       investigationId: "inv-2",
       finding: {
+        id: "finding-1",
         evidenced: true,
         evidence: EVIDENCE,
         stepId: "step-1",
@@ -713,6 +739,9 @@ describe("resetForNewRun (Task 7.3.3, AC 11)", () => {
     expect(state.steps[0]).toMatchObject({
       claim: "Traded at 185.10 on 9,200 shares in the latest bar",
       evidence: { evidenced: true, items: EVIDENCE },
+      findingId: "finding-1",
+      findingType: undefined,
+      comparedWith: undefined,
       stale: false,
     });
   });
@@ -857,6 +886,9 @@ describe("TOOL_CALL_COMPLETED's inapplicable sentence (Task 7.3.5, closing AC 3'
           claim: "Sector comparison — −3.10 pts against XLK over 5 min",
           confidence: "SUPPORTED",
           evidence: undefined,
+          findingId: undefined,
+          findingType: undefined,
+          comparedWith: undefined,
           stale: true,
         },
       ],
@@ -876,6 +908,9 @@ describe("TOOL_CALL_COMPLETED's inapplicable sentence (Task 7.3.5, closing AC 3'
     expect(state.steps[0]).toMatchObject({
       status: "running",
       evidence: undefined,
+      findingId: undefined,
+      findingType: undefined,
+      comparedWith: undefined,
       stale: true,
       claim: "Sector comparison — −3.10 pts against XLK over 5 min",
     });
@@ -894,6 +929,9 @@ describe("TOOL_CALL_COMPLETED's inapplicable sentence (Task 7.3.5, closing AC 3'
       claim: "Sector comparison — it is the sector benchmark itself",
       confidence: undefined,
       evidence: undefined,
+      findingId: undefined,
+      findingType: undefined,
+      comparedWith: undefined,
       stale: false,
     });
   });
@@ -951,6 +989,9 @@ describe("applyInvestigationEvent — STEP_FAILED", () => {
       claim: undefined,
       confidence: undefined,
       evidence: undefined,
+      findingId: undefined,
+      findingType: undefined,
+      comparedWith: undefined,
       stale: false,
     });
     expect(state.steps[0]?.status).toBe("running");
@@ -1004,6 +1045,9 @@ describe("applyInvestigationEvent — STEP_FAILED", () => {
           claim: "Sector comparison — −3.10 pts against XLK over 5 min",
           confidence: "SUPPORTED",
           evidence: undefined,
+          findingId: undefined,
+          findingType: undefined,
+          comparedWith: undefined,
           stale: true,
         },
       ],
@@ -1034,6 +1078,9 @@ describe("applyInvestigationEvent — STEP_FAILED", () => {
       claim: undefined,
       confidence: undefined,
       evidence: undefined,
+      findingId: undefined,
+      findingType: undefined,
+      comparedWith: undefined,
       stale: false,
     });
   });
@@ -1088,6 +1135,7 @@ describe("applyInvestigationEvent — INVESTIGATION_CANCELLED (Task 7.5.2)", () 
       seq: 4,
       investigationId: "inv-1",
       finding: {
+        id: "finding-1",
         evidenced: true,
         evidence: EVIDENCE,
         stepId: "step-1",
@@ -1204,5 +1252,201 @@ describe("applyInvestigationEvent — INVESTIGATION_CANCELLED (Task 7.5.2)", () 
     const again = resetForNewRun(after);
     expect(again.runState).toBe("running");
     expect(again.connectionLost).toBe(false);
+  });
+});
+
+describe("the row's own finding id, kind and comparator (Task 8.5.1)", () => {
+  /** A `RETURN_CORRELATION` finding — the one claim kind on this machine that
+   * really does carry a comparator (`calculate_rolling_correlation`'s own
+   * `against`), with the shape `toWireFinding` sends for it. */
+  const CORRELATION: Extract<
+    WireInvestigationEvent,
+    { type: "FINDING_CREATED" }
+  > = {
+    type: "FINDING_CREATED",
+    seq: 2,
+    investigationId: "inv-1",
+    finding: {
+      id: "finding-6",
+      stepId: "step-1",
+      type: "RETURN_CORRELATION",
+      comparedWith: "SPY",
+      claim: "Positive co-movement with SPY — 48 anchors, 60 sessions",
+      confidence: "SUPPORTED",
+      evidenced: true,
+      evidence: EVIDENCE,
+    },
+  };
+
+  const started = (
+    investigationId = "inv-1",
+    startedAt = "2026-12-15T06:39:08.000Z",
+  ) =>
+    applyInvestigationEvent(optimisticChecklist("NVDA"), {
+      type: "STEP_STARTED",
+      seq: 1,
+      investigationId,
+      stepId: "step-1",
+      description: "Compare against the broad market",
+      tool: "calculate_rolling_correlation",
+      startedAt,
+    });
+
+  it("writes all three onto the row the finding names", () => {
+    const state = applyInvestigationEvent(started(), CORRELATION);
+
+    expect(state.steps[0]?.findingId).toBe("finding-6");
+    expect(state.steps[0]?.findingType).toBe("RETURN_CORRELATION");
+    expect(state.steps[0]?.comparedWith).toBe("SPY");
+    // And no other row grew any of them.
+    expect(state.steps[1]?.findingId).toBeUndefined();
+    expect(state.steps[1]?.findingType).toBeUndefined();
+    expect(state.steps[1]?.comparedWith).toBeUndefined();
+  });
+
+  it("leaves the comparator undefined for a claim kind that compares nothing", () => {
+    // *This row has a comparator* and *this row's kind is a comparison* are
+    // different questions — the field is genuinely absent on the frame for the
+    // four kinds with no comparator, and the reducer writes that through
+    // rather than substituting an empty string.
+    const state = applyInvestigationEvent(started(), {
+      type: "FINDING_CREATED",
+      seq: 2,
+      investigationId: "inv-1",
+      finding: {
+        id: "finding-4",
+        stepId: "step-1",
+        type: "MARKET_BREADTH",
+        claim: "334 up, 165 down, 2 flat of 501 measured on 2026-09-11",
+        confidence: "SUPPORTED",
+        evidenced: true,
+        evidence: EVIDENCE,
+      },
+    });
+
+    expect(state.steps[0]?.findingType).toBe("MARKET_BREADTH");
+    expect(state.steps[0]?.comparedWith).toBeUndefined();
+  });
+
+  it("leaves the kind undefined where the decoder dropped one it does not recognise, keeping the claim", () => {
+    // The decoder's drop-the-field rule arriving at the row: a kind this
+    // bundle has not learnt leaves a real claim, a real confidence level and
+    // — here — a real comparator entirely intact.
+    const state = applyInvestigationEvent(started(), {
+      type: "FINDING_CREATED",
+      seq: 2,
+      investigationId: "inv-1",
+      finding: {
+        id: "finding-7",
+        stepId: "step-1",
+        comparedWith: "XLK",
+        claim: "Sector comparison — no five-minute move to compare",
+        confidence: "UNKNOWN",
+        evidenced: false,
+        because: "no-subject-move",
+      },
+    });
+
+    expect(state.steps[0]?.claim).toBe(
+      "Sector comparison — no five-minute move to compare",
+    );
+    expect(state.steps[0]?.findingType).toBeUndefined();
+    expect(state.steps[0]?.comparedWith).toBe("XLK");
+  });
+
+  /** A second press's carried-forward row, mid-run — the shape all four
+   * clearing assertions below are taken against. */
+  function secondPressMidRun(): ChecklistState {
+    let state = applyInvestigationEvent(started(), CORRELATION);
+    state = applyInvestigationEvent(state, {
+      type: "STEP_COMPLETED",
+      seq: 3,
+      investigationId: "inv-1",
+      stepId: "step-1",
+      status: "completed",
+      durationMs: 2,
+    });
+    state = applyInvestigationEvent(state, {
+      type: "INVESTIGATION_COMPLETED",
+      seq: 4,
+      investigationId: "inv-1",
+      status: "completed",
+      completedAt: "2026-12-15T06:39:08.002Z",
+      stepCount: 6,
+    });
+
+    const second = resetForNewRun(state);
+    // **The carry itself**: a dimmed claim a reader can still see must stay
+    // addressable and must keep describing what it described — a carried
+    // `RELATIVE_MOVE`/`RETURN_CORRELATION` claim with its comparator reset
+    // would read as a comparison against nothing.
+    expect(second.steps[0]?.stale).toBe(true);
+    expect(second.steps[0]?.findingId).toBe("finding-6");
+    expect(second.steps[0]?.findingType).toBe("RETURN_CORRELATION");
+    expect(second.steps[0]?.comparedWith).toBe("SPY");
+
+    return applyInvestigationEvent(second, {
+      type: "STEP_STARTED",
+      seq: 1,
+      investigationId: "inv-2",
+      stepId: "step-1",
+      description: "Compare against the broad market",
+      tool: "calculate_rolling_correlation",
+      startedAt: "2026-12-15T07:00:00.000Z",
+    });
+  }
+
+  it("STEP_COMPLETED drops all three WITH the claim they belong to", () => {
+    const state = applyInvestigationEvent(secondPressMidRun(), {
+      type: "STEP_COMPLETED",
+      seq: 2,
+      investigationId: "inv-2",
+      stepId: "step-1",
+      status: "completed",
+      durationMs: 3,
+    });
+
+    expect(state.steps[0]?.claim).toBeUndefined();
+    expect(state.steps[0]?.findingId).toBeUndefined();
+    expect(state.steps[0]?.findingType).toBeUndefined();
+    expect(state.steps[0]?.comparedWith).toBeUndefined();
+  });
+
+  it("STEP_FAILED drops all three WITH the claim they belong to", () => {
+    const state = applyInvestigationEvent(secondPressMidRun(), {
+      type: "STEP_FAILED",
+      seq: 2,
+      investigationId: "inv-2",
+      stepId: "step-1",
+      durationMs: 0,
+      reason: "tool-threw",
+    });
+
+    expect(state.steps[0]?.status).toBe("failed");
+    expect(state.steps[0]?.claim).toBeUndefined();
+    expect(state.steps[0]?.findingId).toBeUndefined();
+    expect(state.steps[0]?.findingType).toBeUndefined();
+    expect(state.steps[0]?.comparedWith).toBeUndefined();
+  });
+
+  it("an INAPPLICABLE outcome replaces all three as well as the confidence", () => {
+    // The fourth site, and the one a narrower change would have missed twice
+    // over: this run's own inapplicability sentence is written here, from a
+    // closed word, and mints no finding at all — so the row has no id, no
+    // kind and no comparator of its own and must not keep a previous run's.
+    const state = applyInvestigationEvent(secondPressMidRun(), {
+      type: "TOOL_CALL_COMPLETED",
+      seq: 2,
+      investigationId: "inv-2",
+      stepId: "step-1",
+      tool: "calculate_rolling_correlation",
+      durationMs: 1,
+      outcome: { kind: "inapplicable", because: "is-the-market-proxy" },
+    });
+
+    expect(state.steps[0]?.claim).toBeDefined();
+    expect(state.steps[0]?.findingId).toBeUndefined();
+    expect(state.steps[0]?.findingType).toBeUndefined();
+    expect(state.steps[0]?.comparedWith).toBeUndefined();
   });
 });

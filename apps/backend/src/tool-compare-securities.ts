@@ -85,8 +85,20 @@ const brand = Symbol("peer-comparison-reading");
 
 export interface CompareSecuritiesReading {
   readonly symbol: Ticker;
-  /** The benchmark it was differenced against — named, never implied. */
-  readonly referenceSymbol: string;
+  /**
+   * The benchmark it was differenced against — named, never implied.
+   *
+   * **`Ticker` rather than `string` since Task 8.5.1, and with no cast and no
+   * re-validation.** The value this field is set from is
+   * `ExcessMoveReference`'s own applicable arm, which is the only arm carrying
+   * a symbol at all and carries it as a `Ticker` (`SECTOR_ETFS[sector]`);
+   * `ExcessMoveScored.referenceSymbol` widens that same value to `string` one
+   * layer down, and `run` below reads the narrow home rather than the widened
+   * copy. So the brand comes from where the fund was chosen, which is the one
+   * home for that choice, and `comparedWith` is minted from a validated ticker
+   * rather than from a string this file asserted about.
+   */
+  readonly referenceSymbol: Ticker;
   /** The sector that benchmark stands for. Named, never derived by slug. */
   readonly sector: Sector;
   /** The subject's own signed five-minute move, as a percentage. */
@@ -231,7 +243,15 @@ export function createCompareSecuritiesTool(
         kind: "ok",
         value: {
           symbol,
-          referenceSymbol: factor.referenceSymbol,
+          // **`referenceOf.symbol`, not `factor.referenceSymbol`** (Task
+          // 8.5.1) — the same value, read from the narrower of its two homes.
+          // `excessMoveFactor`'s scored arm sets its own `referenceSymbol` to
+          // exactly this (`referenceSymbol: referenceOf.symbol`), widened to
+          // `string` by that interface; reading the `Ticker`-typed original is
+          // what lets the reading carry a branded ticker with no cast here.
+          // The two cannot disagree, for the reason the two `applies` guards
+          // above already state: the factor's reference IS this reference.
+          referenceSymbol: referenceOf.symbol,
           sector: referenceOf.sector,
           percent: subject.percent,
           referencePercent: reference.percent,
@@ -371,6 +391,14 @@ export function toCompareSecuritiesFinding(
         `${percentileOrdinal(reading)} of ` +
         formatCount(reading.sampleCount),
       confidence: "SUPPORTED",
+      // **The benchmark as a FIELD, beside the sentence that already prints
+      // it** (Task 8.5.1) — not a second home for one fact but the
+      // machine-readable half of it, exactly as `because` is the
+      // machine-readable half of a refusal's own claim. Which benchmark is the
+      // entire meaning of this comparison, and a surface that wanted to draw
+      // the pair had, until now, only this claim's prose or an
+      // `Evidence.rawData` reference to parse — both refused.
+      comparedWith: reading.referenceSymbol,
       evidence: [
         {
           kind: "market_observation",

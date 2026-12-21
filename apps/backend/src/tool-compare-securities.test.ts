@@ -547,6 +547,41 @@ describe("toCompareSecuritiesFinding", () => {
     expect(metric.rawData).toBe("excess_move_baselines:NVDA");
   });
 
+  it("carries the benchmark as `comparedWith`, a typed field beside the sentence", async () => {
+    // **Task 8.5.1**: until this landed, *which security was this compared
+    // against* existed only inside the claim's own prose and inside an
+    // `Evidence.rawData` reference — and parsing either is refused by name.
+    // The value is `excessMoveReference`'s own `Ticker`, so the field carries
+    // a validated ticker rather than a string this tool asserted about.
+    const outcome = await scored().run({ symbol: NVDA }, CONTEXT);
+    const finding = toCompareSecuritiesFinding(outcome, STAMP);
+    if (finding?.evidenced !== true) throw new Error("expected evidence");
+
+    expect(finding.comparedWith).toBe(XLK);
+    // The reading's own field is the same ticker, and is now branded there
+    // too — read from `referenceOf.symbol` rather than from the factor's own
+    // `string`-widened copy of it.
+    if (outcome.kind !== "ok") throw new Error("expected a scored reading");
+    expect(outcome.value.referenceSymbol).toBe(XLK);
+  });
+
+  it("mints NO comparator on a refusal, because no comparison was made", async () => {
+    // `createUnevidencedFinding` takes no `comparedWith` at all, which is the
+    // rule rather than an omission: a refused comparison was refused before a
+    // benchmark was ever differenced, so naming one would be a fully-formed
+    // statement about a comparison nobody made. The field is ABSENT rather
+    // than `undefined`-as-present — different types under
+    // `exactOptionalPropertyTypes`, and the whole point of the shape.
+    const outcome = await createCompareSecuritiesTool(
+      sourcesWith([], rankableBaseline()),
+      UNIVERSE_SET,
+    ).run({ symbol: NVDA }, CONTEXT);
+    const finding = toCompareSecuritiesFinding(outcome, STAMP);
+    if (finding?.evidenced !== false) throw new Error("expected a refusal");
+
+    expect("comparedWith" in finding).toBe(false);
+  });
+
   it("mints NO finding at all for either inapplicability — AC 3's one exception", async () => {
     // **`XLK` IS the fund its sector is measured against, and `SPY` has no
     // sector.** No backfill, repair or waiting will ever produce a figure, so
