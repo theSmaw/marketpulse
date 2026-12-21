@@ -1,6 +1,17 @@
 # Story 8.4 — The Timeline & the Keyboard Model
 
-**Status:** Not started
+**Status:** All three tasks shipped (8.4.1–8.4.3, PRs #765–#767). 7 of 7
+acceptance criteria met — AC 2 met with a deliberate divergence (the
+roving group is keyed on queue position rather than literal `stepId`,
+which a queued row doesn't have); AC 5 and AC 6 corrected at Gate 1
+before any code was written (AC 5's per-step announcement reversed a
+decision already recorded by name in shipped code; AC 6's "header and
+evidence bands" named regions this route doesn't have). A real,
+three-story-old latent focus defect (`Row`'s own `key={step.id ??
+index}` changing identity at `queued → running`) was found and fixed,
+proved by a real browser transition showing the key fix and its own
+recovery backstop are each independently sufficient.
+[`WORKSPACE.md`](../WORKSPACE.md) §8 is this story's own account.
 **Epic:** [Epic 8 — Evidence & Investigation Workspace](../EPIC.md)
 **Depends on:** 8.2
 **Epic scope covered:** Investigation timeline, Investigation-step status

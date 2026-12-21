@@ -1151,6 +1151,57 @@ fixtured session — the deployment has never shown one either, for the
 same structural reason. No real screen reader has heard the `ANOMALY`
 label or the band word.
 
+**Story 8.4 (The Timeline & the Keyboard Model) closed 2026-12-21 —
+each finding row on `/investigations/:id` is now one tab stop in a
+real roving list.** `Up`/`Down` move between steps, clamped at the
+ends; `Enter` opens a step's evidence (if shut) and moves focus into
+it; `Escape` returns focus to the step without closing the card, and a
+second `Escape` closes it. Steps draw in the order they actually
+started rather than their fixed queue position. The roving group is
+keyed on each step's own queue position rather than `stepId` — a
+deliberate divergence from the story's own literal wording that
+honours its rule more precisely, since a queued row has no `stepId`
+at all and `stepId` comes into existence at exactly the transition
+the stop has to survive.
+
+**A real, three-story-old latent focus defect was found and fixed.**
+`Row`'s own key had been `step.id ?? index`, which changes at exactly
+`queued → running` — invisible since Story 8.2 only because no row had
+anything focusable on it until this story added one. Re-keyed on
+stable queue position, and proved by a real `document.activeElement`
+check through a live, SSE-paced status transition on the real local
+store — which also found that the key fix and the narrow recovery
+backstop built alongside it are each **independently** sufficient,
+not merely both present together.
+
+**Two acceptance criteria were corrected at Gate 1 before any code was
+written.** AC 5 had asked for a per-step completion announcement;
+`use-investigation.ts`'s own live-region logic already named this
+story by comment and argued against exactly that (a six-step run
+settles in ~32ms), so it was narrowed to the two halves already true
+— sole ownership of the one live region, silence on evidence
+interaction — and audited rather than built. AC 6 had described
+"header and evidence bands" as separate named regions this route
+doesn't have; reworded to assert reachability within the one region
+`expectEveryRegionIsATabStop` already covers.
+
+**One open risk from this story's own Gate 1 turned out to be
+unreachable rather than cleared**: the chevron's focus ring can never
+collide with the row's new inset ring, because a focus ring is drawn
+for the focused element and a row and its own child chevron can never
+both be focused at once. Three figures taken by difference rather than
+computed, per Story 6.4's own method: the row's inset ring draws no
+ink outside its own border box against a measured 0px gap between
+adjacent rows; the evidence card's own ring clears the sticky footer
+by 2.03px at every short viewport, exactly `--scroll-overshoot`.
+[`WORKSPACE.md`](planning/epic-08-evidence-investigation-workspace/WORKSPACE.md)
+§8 is this story's own account.
+
+**What no machine and no person has ever seen**: a real screen reader
+has heard none of this — the keyboard-hint placement, the evidence
+card's `role="group"` name, the live region's own silence across a
+keyboard walk.
+
 ### What a user can see today
 
 Five routes, a **one-row masthead** carrying the navigation and the market

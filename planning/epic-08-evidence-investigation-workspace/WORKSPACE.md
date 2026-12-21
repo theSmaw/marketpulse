@@ -301,3 +301,89 @@ session — the deployment has never shown one either, for the same
 structural reason (no store-backed fill). No real screen reader has
 heard the `ANOMALY` label or the band word. Epic 8 still has no
 `LIVE-REHEARSAL.md` row.
+
+## 8. Story 8.4 (The Timeline & the Keyboard Model): the checklist becomes a real keyboard surface, and a latent focus defect three stories old is found and fixed
+
+Each finding row on `/investigations/:id` is now one tab stop in a
+roving list: `Up`/`Down` move between steps clamped at the ends,
+`Enter` opens a step's evidence (if shut) and moves focus into it,
+`Escape` returns focus to the step without closing the card, and a
+second `Escape` closes it. Steps draw in the order they actually
+started rather than their fixed queue position, with queued steps
+drawn last in their original order. The evidence chevron is still
+clickable but leaves the sequential tab order — one stop per row,
+matching `RankedList`'s own precedent, rather than twelve stops across
+six rows.
+
+**The roving group is keyed on each step's own queue position, not
+`stepId` — a deliberate divergence from the story's own literal
+wording that honours its actual rule more precisely.** A queued row
+has no `stepId` at all, and `stepId` comes into existence at exactly
+the transition (`queued → running`) the stop has to survive; the queue
+position is neither the rendered index (which moves as the list
+reorders) nor the status (which changes under a reader's stationary
+hands), so it satisfies "never on index or on status" where a literal
+`stepId` key could not have been applied to half the rows at all.
+
+**A real, three-story-old latent focus defect was found and fixed.**
+`Row`'s own key had been `step.id ?? index`, and `step.id` arrives from
+`undefined` at exactly `queued → running` — so the key changed at that
+transition, React unmounted and remounted the row, and any focus it
+held went with it. Invisible since Story 8.2 only because no row had
+anything focusable on it until this story added one. Re-keyed on
+stable queue position instead, which keeps the same DOM node — and
+therefore the same focus — across every ordinary status transition.
+**Measured rather than assumed to be fixed**: a real `document.activeElement`
+check through a live, SSE-paced `queued`→`running`→`completed`
+transition on the real local store passed, and the same check with
+either half of the fix reverted (the key alone, or the narrow recovery
+backstop alone) also passed — **the two are independently sufficient,
+not merely both present** — only reverting both together dropped a
+focused reader to `<body>`.
+
+**Two of this story's own acceptance criteria were corrected at Gate
+1, before any code was written, because they described a mechanism the
+shipped code already argues against or a region shape this route
+doesn't have.** AC 5 had asked the timeline to announce individual step
+completions; `use-investigation.ts`'s own live-region logic already
+names this story by comment and argues against exactly that (a
+six-step run settles in ~32ms, so six speech events would be
+unparseable) — narrowed to the two halves that were already true
+(sole ownership of the one live region, evidence interaction staying
+silent) and audited with a regression test rather than built as new
+code. AC 6 had described "the header and evidence bands" as separate
+named regions; this route deliberately has one named `Panel`, not a
+`Region`-based multi-section layout, and `expectEveryRegionIsATabStop(page,
+{ atLeast: 1 })` already covers it correctly — reworded to assert
+reachability within that one region rather than implying a region
+count this route doesn't have.
+
+**A measured, reasoned trade-off rather than a cleared question**: the
+visually-hidden keyboard-hint description sits on the list, not on
+each row, because `MarketTopology`'s own per-element precedent would
+have re-read the same twenty-five words on every `Up`/`Down` press
+across six rows. The chevron's own focus-ring collision with the row's
+new inset ring, flagged as open at this story's own Gate 1, turned out
+to be **unreachable rather than cleared**: a focus ring is drawn for
+the focused element, and a row and its own child chevron can never
+both be focused at once, so the question the Gate 1 risk named does
+not arise on this route.
+
+**Three figures, taken by difference rather than computed**, per
+Story 6.4's own method (photograph the same clip twice with one thing
+changed, read the bounding box of the pixels that moved): the row's
+own inset ring draws no ink outside its own border box (0px either
+side against a measured 0px gap between adjacent rows), clearing the
+nearest glyph by 4.77px at every width; the evidence card's own ring
+clears the sticky footer by 2.03px at every short viewport, which is
+exactly `--scroll-overshoot`; and the chevron's own ring, forced for a
+photograph since it can never occur for real, sits 4px clear of the
+row ring's own edge.
+
+**What no machine and no person has seen**: a real screen reader has
+heard none of this — the keyboard-hint placement, the evidence card's
+`role="group"` name, the live region's own silence across a keyboard
+walk. `docs/GAPS.md`'s standing screen-reader section already owns
+this route and gained no new entry, since nothing new is claimed about
+what this story announces. Epic 8 still has no `LIVE-REHEARSAL.md`
+row.
