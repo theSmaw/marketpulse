@@ -139,9 +139,9 @@ later," the comparison-series entry): the same price/volume axes, the
 value axis switched to normalised percent change, a legend **above
 the plot beside the reading**, the directional wash dropped the moment
 a second series arrives (it is a single-series treatment), subject
-solid, comparators dashed and dotted. The volume plot stays
-single-series always — a comparison never reaches it, even when the
-price plot above it is comparing two or three.
+solid, the comparator dashed or dotted depending on the claim kind.
+The volume plot stays single-series always — a comparison never
+reaches it, even when the price plot above it is comparing two.
 
 **The three-meanings-for-one-stroke-axis risk, resolved at Gate 1
 rather than left for a second look**: `ConfidenceMark` turns out not to
@@ -150,15 +150,22 @@ shares no size, length, or neighbourhood with a chart `<path>` hundreds
 of pixels long inside a framed, legended plot. The real collision was
 internal: the price plot already spends three dash rhythms (`3 3` the
 session seam, `2 4` the reference rule, `6 3` the coverage edge), each
-with a stated reason. Comparators get two NEW rhythms distinct from all
-three — `10 4` (dashed) and `1 4` (dotted) — at the same ink
-(`--chart-series`) and the same weight as the subject, so weight
-carries "chrome vs. data" the way the existing three already use it in
-the other direction. **A typed ceiling of exactly two comparators**
-(never an open `N`) follows directly: the reserved spec names two
-patterns, dashed and dotted, and a third comparator would have nothing
-left to draw it with — make a fourth series a compile error rather
-than a silently reused pattern.
+with a stated reason. The comparator gets two NEW rhythms distinct
+from all three — `10 4` (dashed, for `RELATIVE_MOVE`) and `1 4`
+(dotted, for `RETURN_CORRELATION`) — at the same ink (`--chart-series`)
+and the same weight as the subject, so weight carries "chrome vs. data"
+the way the existing three already use it in the other direction. **A
+typed ceiling of exactly TWO series total** (never an open `N`) follows
+directly from AC 1's own two-series correction above — one subject,
+one comparator, the pattern keyed on which claim kind is selected
+rather than on position, since the two comparing kinds never draw
+together and both patterns are spent at the same (second) position. A
+third series is a compile error rather than a silently reused pattern.
+**Corrected 2026-12-22 at Task 8.5.4's own close: an earlier draft of
+this paragraph said "comparators dashed and dotted" and "a fourth
+series is a compile error," which described three series (one subject,
+two comparators) — a drift from AC 1's own two-series correction that
+Task 8.5.4 caught and fixed before it reached code.**
 
 **This story fires `RelativePerformance`'s own reversal trigger** ("the
 second surface that draws an anchored track," originally named for
