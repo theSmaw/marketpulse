@@ -73,7 +73,14 @@ const DENSITY = chartDensity(923);
 
 /** What the chart is about, taken from a recorded answer the way the component does. */
 function subjectOf(
-  name: "full" | "partial" | "flat" | "dense" | "uncovered",
+  name:
+    | "full"
+    | "partial"
+    | "flat"
+    | "dense"
+    | "uncovered"
+    | "untracked"
+    | "denseComparator",
 ): ChartSubject {
   const view: BarSeriesView = barSeriesFixtureView(name);
   if (view.state !== "loaded" && view.state !== "partial")
@@ -1201,7 +1208,7 @@ describe("the comparison plot", () => {
     const time = timeFrame(PLOT.width, DENSITY, subject);
     const plot = comparisonFrame(time, PLOT.height, [
       { symbol: "NVDA", bars: subject.bars },
-      { symbol: "XLK", bars: halved },
+      { symbol: "XLK", bars: halved, stroke: "dashed" },
     ]);
 
     expect(plot.series.map((one) => one.symbol)).toEqual(["NVDA", "XLK"]);
@@ -1237,6 +1244,135 @@ describe("the comparison plot", () => {
     expect(plot.series[0]?.path).toBeNull();
     expect(plot.series[0]?.change).toBeNull();
     expect(plot.zero).toBeNull();
+  });
+
+  // --- Task 8.5.4: a real second security, and the typed ceiling ---
+
+  /**
+   * The one recorded pair in this repository over a single window: NVDA
+   * (`full`) and AMD (`untracked`), the same thirty minutes to the minute.
+   *
+   * Recorded bodies rather than a scaled copy of the subject's own bars, which
+   * is what the test above uses to prove the shared scale and is exactly what
+   * cannot prove anything about two *different* securities: a copy has the
+   * subject's own turning points, so a frame that silently drew one series
+   * twice would pass it.
+   */
+  function pair(stroke: "dashed" | "dotted") {
+    const subject = subjectOf("full");
+    const against = subjectOf("untracked");
+    const time = timeFrame(PLOT.width, DENSITY, subject);
+
+    return {
+      subject,
+      against,
+      plot: comparisonFrame(time, PLOT.height, [
+        { symbol: "NVDA", bars: subject.bars },
+        { symbol: "AMD", bars: against.bars, stroke },
+      ]),
+    };
+  }
+
+  it("leaves zero at the same pixel for two real securities", () => {
+    const { plot } = pair("dashed");
+    const ours = points(plot.series[0]?.path ?? "");
+    const theirs = points(plot.series[1]?.path ?? "");
+
+    expect(ours).not.toHaveLength(0);
+    expect(theirs).toHaveLength(ours.length);
+
+    // **The property the whole picture rests on.** Both lines are normalised
+    // against their own first drawn close, so both start at the zero rule — and
+    // the vertical gap at any x is therefore the divergence since rather than
+    // partly an offset nothing on screen explains.
+    expect(ours[0]?.[1]).toBe(plot.zero);
+    expect(theirs[0]?.[1]).toBe(plot.zero);
+    expect(ours[0]?.[0]).toBe(theirs[0]?.[0]);
+
+    // And they are two real, different series rather than one drawn twice —
+    // which is the defect a scaled copy of the subject's own bars cannot catch.
+    expect(theirs).not.toEqual(ours);
+    expect(plot.series[1]?.change).not.toBe(plot.series[0]?.change);
+  });
+
+  it("carries each series' own stroke onto the frame", () => {
+    // The legend's specimen, the drawn `<path>`'s class and the spoken word all
+    // read this field, so it is the one place the three can be made to agree.
+    expect(pair("dashed").plot.series.map((one) => one.stroke)).toEqual([
+      "solid",
+      "dashed",
+    ]);
+    expect(pair("dotted").plot.series.map((one) => one.stroke)).toEqual([
+      "solid",
+      "dotted",
+    ]);
+  });
+
+  it("scales both series against one domain containing both extremes", () => {
+    const { plot } = pair("dashed");
+    const every = plot.series.flatMap((one) =>
+      points(one.path ?? "").map(([, y]) => y),
+    );
+
+    // One domain for every series is the whole of what makes this a comparison:
+    // two lines on two scales are two charts drawn on top of each other, and
+    // they would cross wherever the scales happened to meet. Every point of
+    // both lines is inside one frame.
+    expect(Math.min(...every)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...every)).toBeLessThanOrEqual(PLOT.height);
+  });
+
+  it("does NOT typecheck with a third series", () => {
+    // **Declared and never called** — `finding.test.ts`' own convention for
+    // this kind of proof: the assertion is the `@ts-expect-error`, which fails
+    // `tsc -b` if the line it marks compiles, and calling it would only
+    // exercise what an untypeable value does at run time.
+    //
+    // This is the assertion that cannot be forgotten. The reserved spec names
+    // two comparator rhythms and this product's two comparing claim kinds spend
+    // one each at the same position, so a third series has nothing left to draw
+    // it with — and the failure that must not happen is a third line silently
+    // reusing a pattern that already means something. A runtime `slice` would
+    // drop a series the caller asked for and say nothing.
+    const subject = subjectOf("full");
+    const time = timeFrame(PLOT.width, DENSITY, subject);
+
+    const threeSeries = () =>
+      comparisonFrame(
+        time,
+        PLOT.height,
+        // @ts-expect-error a third series is untypeable — Story 8.5's design
+        // work as a compile error rather than a check in the renderer, which
+        // would fire after a second fetch had already been paid for. The
+        // directive sits on the argument rather than on the third element
+        // because that is where `tsc` reports a tuple that is too long, which
+        // this test's own first run established.
+        [
+          { symbol: "NVDA", bars: subject.bars },
+          { symbol: "AMD", bars: subject.bars, stroke: "dashed" as const },
+          { symbol: "SPY", bars: subject.bars, stroke: "dotted" as const },
+        ],
+      );
+
+    // And the shape a widening to `n` is actually written in: a list built by a
+    // `.map` has no length the compiler knows, so it is not a
+    // `ComparisonSeriesList` either. This is the clause the next author cannot
+    // avoid writing.
+    const fromAMap = () =>
+      comparisonFrame(
+        time,
+        PLOT.height,
+        // @ts-expect-error an array of unknown length is not a tuple, so the
+        // ceiling cannot be walked past by building the list rather than
+        // writing it out.
+        ["NVDA", "AMD", "SPY"].map((symbol) => ({
+          symbol,
+          bars: subject.bars,
+        })),
+      );
+
+    expect(typeof threeSeries).toBe("function");
+    expect(typeof fromAMap).toBe("function");
   });
 
   it("draws a real scale with nothing on it before the box is measured", () => {

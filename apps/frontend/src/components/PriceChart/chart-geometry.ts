@@ -545,6 +545,62 @@ export interface ComparisonSeriesInput {
 }
 
 /**
+ * How a comparator is drawn — **the two rhythms this plot has left** (Task
+ * 8.5.4).
+ *
+ * `dashed` is `10 4` and `dotted` is `1 4`, both at `--chart-series`' own ink
+ * and the subject's own weight; which one a comparator takes is decided by the
+ * **claim kind** rather than by position, because the two kinds that compare
+ * are drawn one at a time (`RELATIVE_MOVE` dashed, `RETURN_CORRELATION`
+ * dotted). The spelling of each rhythm is in `ComparisonChart.module.css`
+ * beside the three the plot already spends; what is here is the vocabulary,
+ * because the word a listener is told comes off this same field.
+ */
+export type ComparatorStroke = "dashed" | "dotted";
+
+/**
+ * One comparator, as the caller holds it — a series **and the stroke it is
+ * drawn with**.
+ *
+ * **The stroke travels with the bars**, for {@link ComparisonSeriesInput}'s own
+ * stated reason one field up: the legend's specimen, the drawn path and the
+ * spoken sentence all have to agree about which line is dashed, and a second
+ * derivation of that from a position plus a prop is the shape in which they
+ * come to disagree.
+ */
+export interface ComparatorSeriesInput extends ComparisonSeriesInput {
+  readonly stroke: ComparatorStroke;
+}
+
+/**
+ * **What this plot can be asked to draw: the subject, or the subject and one
+ * comparator — and nothing else, as a compile error** (Task 8.5.4, Story 8.5's
+ * design work).
+ *
+ * A tuple union rather than an array, and that is the whole of the typed
+ * ceiling. `VISUAL-LANGUAGE.md`'s reserved spec names exactly two comparator
+ * patterns, dashed and dotted, and this product's two comparing claim kinds
+ * take one each — so a **third** series has no stroke left to draw it with, and
+ * the one thing that must not happen is a third line silently reusing a pattern
+ * that already means something. The alternatives were a runtime `slice`, which
+ * drops a series the caller asked for and says nothing, and a check in the
+ * renderer, which fires after the fetch has already been paid for.
+ *
+ * What it refuses, in the shapes a caller actually writes: a three-element
+ * tuple matches neither arm, and a `readonly ComparisonSeriesInput[]` built by
+ * a `.map` — the realistic defect, since that is what widening this to `n`
+ * looks like — matches neither either, because an array of unknown length is
+ * not assignable to a tuple.
+ *
+ * The subject's arm takes no `stroke`: it is always solid, which the frame
+ * fills in, so there is no call site at which the subject's own pattern can be
+ * chosen wrongly.
+ */
+export type ComparisonSeriesList =
+  | readonly [ComparisonSeriesInput]
+  | readonly [ComparisonSeriesInput, ComparatorSeriesInput];
+
+/**
  * One drawn series: its ticker, its path, and what it did over the window.
  *
  * `path` is `null` on the same condition {@link PricePlot.series} is — fewer
@@ -554,6 +610,16 @@ export interface ComparisonSeriesInput {
 export interface ComparisonSeries {
   readonly symbol: string;
   readonly path: string | null;
+  /**
+   * How this line is drawn — `solid` for the subject, and the comparator's own
+   * {@link ComparatorStroke} for the one that follows it.
+   *
+   * On the frame rather than re-derived from the index by each reader, which is
+   * the same rule `symbol` is here for: the legend draws a specimen, the plot
+   * draws the path and `comparisonAlternative` speaks a word, and all three
+   * read this field.
+   */
+  readonly stroke: "solid" | ComparatorStroke;
   /**
    * The last drawn point's own percent change from this series' basis, or
    * `null` where nothing was drawn.
@@ -662,7 +728,7 @@ const FLAT_PERCENT_HALF_EXTENT = 0.5;
 export function comparisonFrame(
   time: TimeFrame,
   height: number,
-  series: readonly ComparisonSeriesInput[],
+  series: ComparisonSeriesList,
 ): ComparisonPlot {
   if (!(height > 0)) return EMPTY_COMPARISON_PLOT;
 
@@ -679,16 +745,22 @@ export function comparisonFrame(
   // array: a bar the axis has no slot for is dropped by `placeBars` (a security
   // listed mid-window, a bar outside the requested range), and normalising
   // against one of those would anchor a visible line at an invisible price.
-  const placed = series.map(({ symbol, bars }) => {
+  //
+  // **The subject's stroke is filled in here and the comparator's is carried
+  // through**, which is the one place the two positions are told apart: the
+  // subject is solid by definition, and the comparator arrived already knowing
+  // which of the two remaining rhythms its claim kind spends.
+  const placed = withStrokes(series).map(({ symbol, stroke, bars }) => {
     const points = placeBars(axis, bars);
     const basis = points[0]?.bar.close;
 
     if (basis === undefined || basis === 0) {
-      return { symbol, values: [] as readonly PercentPoint[] };
+      return { symbol, stroke, values: [] as readonly PercentPoint[] };
     }
 
     return {
       symbol,
+      stroke,
       values: points.map(({ bar, slot }) => ({
         slot,
         percent: ((bar.close - basis) / basis) * 100,
@@ -721,7 +793,7 @@ export function comparisonFrame(
       label: formatChangePercent(tick.value),
     })),
     zero: round(scaleValue(y, 0)),
-    series: placed.map(({ symbol, values }) => {
+    series: placed.map(({ symbol, stroke, values }) => {
       // **The last point, bound before the object literal** — which is a
       // readability repair that `pnpm invariants` insisted on and was right to:
       // `change: values[values.length - 1]?.percent` puts the words *change*
@@ -733,6 +805,7 @@ export function comparisonFrame(
 
       return {
         symbol,
+        stroke,
         path: linePath(
           values.map(({ slot, percent }) => ({
             x: round(scaleSlot(x, slot)),
@@ -745,6 +818,26 @@ export function comparisonFrame(
   };
 }
 
+/**
+ * The series as drawn positions: the subject solid, the comparator as it came.
+ *
+ * A function rather than an `index === 0` ternary inside the map, because the
+ * tuple union is what carries the ceiling and destructuring it is where that
+ * ceiling does its work — `comparator` is `ComparatorSeriesInput | undefined`
+ * here and nothing else, so there is no position this can reach with no stroke
+ * to give it.
+ */
+function withStrokes(
+  series: ComparisonSeriesList,
+): readonly (ComparisonSeriesInput & {
+  readonly stroke: "solid" | ComparatorStroke;
+})[] {
+  const [subject, comparator] = series;
+  const drawn = { ...subject, stroke: "solid" as const };
+
+  return comparator === undefined ? [drawn] : [drawn, comparator];
+}
+
 /** A placed bar's slot and what it did, before anything has been scaled. */
 interface PercentPoint {
   readonly slot: number;
@@ -752,8 +845,14 @@ interface PercentPoint {
 }
 
 /** A series that reached no picture — named, so the legend still has it. */
-function noSeries({ symbol }: { readonly symbol: string }): ComparisonSeries {
-  return { symbol, path: null, change: null };
+function noSeries({
+  symbol,
+  stroke,
+}: {
+  readonly symbol: string;
+  readonly stroke: "solid" | ComparatorStroke;
+}): ComparisonSeries {
+  return { symbol, stroke, path: null, change: null };
 }
 
 /**

@@ -1,16 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { Link, useParams } from "react-router";
 
-import {
-  describeComparisonAbsence,
-  isSingleSeriesFindingType,
-} from "@marketpulse/shared";
+import { describeComparisonAbsence } from "@marketpulse/shared";
+import type { FindingType } from "@marketpulse/shared";
 
 import { Button } from "../components/Button/Button.js";
 import { InvestigationChecklist } from "../components/InvestigationChecklist/InvestigationChecklist.js";
 import { PageHeader } from "../components/PageHeader/PageHeader.js";
 import { Panel } from "../components/Panel/Panel.js";
 import { ChartAxis } from "../components/PriceChart/ChartAxis.js";
+import type {
+  ChartSubject,
+  ComparatorStroke,
+} from "../components/PriceChart/chart-geometry.js";
 import { chartSubject } from "../components/PriceChart/chart-subject.js";
 import { ComparisonChart } from "../components/PriceChart/ComparisonChart.js";
 import { cx } from "../cx.js";
@@ -886,17 +888,22 @@ function ComparisonRegion({
       ? NO_STEP_SELECTED
       : step.findingType === undefined
         ? NO_CLAIM_ON_THIS_STEP
-        : (absence?.sentence ?? COMPARISON_NOT_DRAWN_YET);
+        : absence !== undefined
+          ? absence.sentence
+          : NO_SUBJECT_YET;
 
   /*
-   * **Which claims this surface draws a chart for, as of Task 8.5.3: the two
-   * that compare nothing.**
+   * **Which claims this surface draws a chart for: every kind
+   * `describeComparisonAbsence` does not answer** (widened by Task 8.5.4 from
+   * the two that compare nothing to all four).
    *
-   * `isSingleSeriesFindingType` is derived in `packages/shared` from the two
-   * records that already answer *which kinds have no chart* and *which kinds
-   * name a comparator*, rather than spelled as a pair of names here — see that
-   * function's own docblock for why a literal at this call site is the version
-   * that goes quietly wrong when a seventh claim kind arrives.
+   * One derivation rather than two. That builder already answers *this kind has
+   * no chart* and *this comparison was refused*, and a chart applies exactly
+   * where it answers neither — so asking it once is what keeps the drawn
+   * picture and the drawn sentence from ever both applying or both not. The
+   * previous spelling asked `isSingleSeriesFindingType` beside it, which was
+   * right while only one of the two answers could draw and becomes a second
+   * list of kinds the moment both can.
    *
    * The subject is checked beside it rather than folded into it: *this claim is
    * drawable* and *this run has told us its subject* are different questions,
@@ -905,8 +912,25 @@ function ComparisonRegion({
    */
   const drawsASeries =
     step?.findingType !== undefined &&
-    isSingleSeriesFindingType(step.findingType) &&
+    absence === undefined &&
     subject !== undefined;
+
+  /*
+   * **Which comparator, and which rhythm it is drawn with** — `undefined` for
+   * the two kinds that compare nothing, which is what makes this the single-
+   * against-pair switch as well as the stroke.
+   *
+   * The kinds are not listed here: `COMPARATOR_STROKES` is total over
+   * `FindingType`, so a kind that draws alone has no entry, a kind that
+   * compares has one, and a seventh claim kind is a compile error in that
+   * record rather than a comparator quietly drawn solid. That record and
+   * `packages/shared`' own three-way partition are held against each other by
+   * a test rather than by anybody reading both.
+   */
+  const comparator =
+    step?.findingType === undefined || step.comparedWith === undefined
+      ? undefined
+      : comparatorFor(step.findingType, step.comparedWith);
 
   return (
     <Panel title={COMPARISON_TITLE} scrollable>
@@ -949,14 +973,92 @@ function ComparisonRegion({
        * this comment exists rather than the belt-and-braces version.
        */}
       {drawsASeries ? (
-        <ComparisonSubject subject={subject} />
+        /*
+         * **Two components rather than one with an optional second hook**
+         * (Task 8.5.4). `useBarSeries` cannot be called conditionally, and the
+         * alternative — always calling it twice and pointing the second at the
+         * subject when there is no comparator — asks the server for a series
+         * nothing draws on two of the four chartable kinds.
+         *
+         * The cost is a remount when a reader's focus crosses between a
+         * comparing claim and a plain price one, which is the same cost the
+         * region already pays crossing between a chartable claim and one of the
+         * two that are not, and `series-cache.ts` answers the re-ask from
+         * memory in the first commit.
+         */
+        comparator === undefined ? (
+          <ComparisonSubject subject={subject} />
+        ) : (
+          <ComparisonPair comparator={comparator} subject={subject} />
+        )
       ) : (
-        <p className={cx(styles.absence)} data-comparison="absence">
-          {sentence}
-        </p>
+        <AbsenceSentence sentence={sentence} />
       )}
     </Panel>
   );
+}
+
+/**
+ * **The region's one sentence, in one place** — extracted by Task 8.5.4 because
+ * there are now two writers of it: the kind-and-comparator absences above, and
+ * a pair whose two answers do not cover the same window, which is only knowable
+ * after both series have been fetched.
+ *
+ * The `data-comparison` attribute is what a test and a probe locate it by, for
+ * {@link ComparisonChart}'s own stated reason — a CSS-module class name is
+ * whatever the test environment's stub decides it is.
+ */
+function AbsenceSentence({ sentence }: { readonly sentence: string }) {
+  return (
+    <p className={cx(styles.absence)} data-comparison="absence">
+      {sentence}
+    </p>
+  );
+}
+
+/**
+ * **Which rhythm each comparing claim kind's comparator is drawn with** (Task
+ * 8.5.4, Story 8.5's design work).
+ *
+ * `RELATIVE_MOVE` dashed and `RETURN_CORRELATION` dotted — and the four kinds
+ * that name no comparator have no entry, which is what makes this record the
+ * single-against-pair switch rather than a second list of names beside
+ * `isSingleSeriesFindingType`.
+ *
+ * **Keyed on the claim kind rather than on the series' position**, which is the
+ * decision the typed ceiling follows from: the two comparing kinds are never on
+ * screen at once, so the two rhythms are spent one each at the *same* position
+ * and there is no third pattern for a third line. A position-keyed vocabulary
+ * would have read as room for three series and left `RETURN_CORRELATION`'s own
+ * comparator dashed.
+ *
+ * `satisfies Record<FindingType, …>` so a seventh tool's claim kind fails
+ * `tsc -b` here rather than reaching a reader as a comparator with no stroke.
+ *
+ * **Exported for this route's own test**, which asserts it against
+ * `packages/shared`' own three-way partition — *has a comparator*, *draws
+ * alone*, *has no chart* — so the two records cannot come to disagree about
+ * which kinds compare. Without that, this is the second list of names its own
+ * second paragraph says it is not.
+ */
+export const COMPARATOR_STROKES = {
+  PRICE_OBSERVATION: undefined,
+  PRICE_MOVE: undefined,
+  RELATIVE_MOVE: "dashed",
+  RETURN_CORRELATION: "dotted",
+  MARKET_BREADTH: undefined,
+  VOLUME_RATE: undefined,
+} satisfies Record<FindingType, ComparatorStroke | undefined>;
+
+/** The comparator to draw beside the subject, or `undefined` where a claim
+ * kind draws alone. */
+function comparatorFor(
+  type: FindingType,
+  symbol: string,
+): { readonly symbol: string; readonly stroke: ComparatorStroke } | undefined {
+  const stroke = COMPARATOR_STROKES[type];
+
+  return stroke === undefined ? undefined : { symbol, stroke };
 }
 
 /**
@@ -1048,6 +1150,147 @@ function ComparisonSubject({ subject }: { readonly subject: string }) {
 }
 
 /**
+ * **The subject and its comparator, both fetched, on one axis** (Task 8.5.4) —
+ * the comparison case proper, and the whole reason Story 8.5 exists.
+ *
+ * ## Two reads of the SAME window, which was confirmed rather than chosen
+ *
+ * Both requests spell `DEFAULT_WINDOW_SESSIONS`, settled by the Product Owner
+ * at this task's own Gate 1 against the obvious-looking alternative: the claim
+ * beside it was measured over a far longer span (60 sessions of five-minute
+ * returns for a correlation), and drawing the comparator over *its* span would
+ * have been two series on two windows — which has no shared axis at all. The
+ * factor ledger a few centimetres away already states the real sample size and
+ * span in words; this chart shows recent price action around the claim rather
+ * than reproducing a statistical window literally, which is what every other
+ * chart in this product does.
+ *
+ * ## The axis is the SUBJECT's answer, and the comparator hangs on it
+ *
+ * One `<ChartAxis>` and one `view`, because there is one picture: the frame,
+ * the seams, the coverage edges and the uncovered ground are all facts about
+ * the window that was asked for, which both requests share. The comparator's
+ * bars are placed into that axis' own slots — `placeBars` drops any that have
+ * no slot — so a comparator cannot stretch or shift the frame the subject
+ * established.
+ *
+ * ## AC 4, read off the two answers rather than guessed
+ *
+ * Story 5.1's rule at a second surface: two moves are comparable only if they
+ * are the same kind of move measured from the same close. Here the two closes
+ * are each series' own first *drawn* close, so what has to agree is the window
+ * the two answers actually cover — see {@link coversTheSameWindow} for what is
+ * compared and what deliberately is not.
+ */
+function ComparisonPair({
+  subject,
+  comparator,
+}: {
+  readonly subject: string;
+  readonly comparator: {
+    readonly symbol: string;
+    readonly stroke: ComparatorStroke;
+  };
+}) {
+  // Two hook calls, each keyed on its own symbol by `barSeriesQuery`, and the
+  // three live arguments deliberately passed to neither — see
+  // {@link ComparisonSubject} for why a run's picture does not extend itself.
+  const subjectSeries = useBarSeries({
+    symbol: subject,
+    timeframe: timeframeForSessions(DEFAULT_WINDOW_SESSIONS),
+    window: seriesWindowFor(DEFAULT_WINDOW_SESSIONS),
+  });
+  const comparatorSeries = useBarSeries({
+    symbol: comparator.symbol,
+    timeframe: timeframeForSessions(DEFAULT_WINDOW_SESSIONS),
+    window: seriesWindowFor(DEFAULT_WINDOW_SESSIONS),
+  });
+
+  const shown = subjectSeries.screen.shown;
+  const drawn = chartSubject(shown);
+  const against = chartSubject(comparatorSeries.screen.shown);
+
+  if (!coversTheSameWindow(drawn, against)) {
+    return <AbsenceSentence sentence={COMPARISON_WINDOWS_DISAGREE} />;
+  }
+
+  return (
+    <ChartAxis view={shown}>
+      <ComparisonChart
+        requested={drawn?.requested ?? null}
+        series={[
+          { symbol: subject, bars: drawn?.bars ?? [] },
+          {
+            symbol: comparator.symbol,
+            bars: against?.bars ?? [],
+            stroke: comparator.stroke,
+          },
+        ]}
+      />
+    </ChartAxis>
+  );
+}
+
+/**
+ * **Do these two answers describe the same window?** (Task 8.5.4, Story 8.5's
+ * AC 4.)
+ *
+ * The question is asked of the **stored coverage** rather than of the bars:
+ * every series on this plot is normalised against its own first drawn close, so
+ * two answers covering different stretches of the same requested window put the
+ * two lines' shared zero at two different instants — and the vertical gap
+ * between them, which is the only quantity this picture exists to show, then
+ * measures partly the divergence and partly the offset, with nothing on screen
+ * saying which.
+ *
+ * ## What is NOT compared, and why each absence is deliberate
+ *
+ * - **A missing bar inside the covered stretch.** `covered` is a range, so a
+ *   minute one security did not trade in does not move it — correctly: both
+ *   lines still start at the same instant and an interior gap is an ordinary
+ *   property of a thin security, not an incomparable basis.
+ * - **An answer either side has not given yet.** `null` on either side is
+ *   `loading`, `refused` or `failed`, and this returns `true` for all of them:
+ *   a refusal flashed between the subject's answer landing and the comparator's
+ *   — two requests settle at two instants — would be a fully-formed claim about
+ *   comparability made before anything had been compared. What is drawn in that
+ *   window is the frame the axis already has, which is the single-series case's
+ *   own behaviour unchanged.
+ * - **The requested window.** Both requests spell it from the same two
+ *   constants, so it cannot differ, and comparing it would be a check on this
+ *   file rather than on the answers.
+ *
+ * The timeframe IS compared even though the same reasoning applies to it,
+ * because a minute series against a daily one is the one disagreement that
+ * would draw two plausible lines at two densities on one axis.
+ */
+function coversTheSameWindow(
+  subject: ChartSubject | null,
+  comparator: ChartSubject | null,
+): boolean {
+  if (subject === null || comparator === null) return true;
+  if (subject.timeframe !== comparator.timeframe) return false;
+
+  const ours = subject.covered;
+  const theirs = comparator.covered;
+  // Both holding nothing is agreement — it is CI's permanent state and this
+  // developer's store's state for any recent window, and a refusal there would
+  // replace `ChartVacancy`'s own account of an empty frame with a claim about
+  // comparability that nothing measured.
+  if (ours === null || theirs === null) return ours === theirs;
+
+  // **`getTime()`, not `===`** — `TimeRange` carries `Date`s, and two `Date`s
+  // for the same instant are two objects. Identity here would have made every
+  // real pair incomparable and the refusal sentence this product's ordinary
+  // state for a comparison, which is the direction that looks like a feature
+  // working.
+  return (
+    ours.start.getTime() === theirs.start.getTime() &&
+    ours.end.getTime() === theirs.end.getTime()
+  );
+}
+
+/**
  * **The region's name: a SUBJECT, stable in every state** (Story 8.5's design
  * work).
  *
@@ -1102,34 +1345,45 @@ export const NO_CLAIM_ON_THIS_STEP =
   "This step has not reported a claim yet, so there is nothing to compare.";
 
 /**
- * **The one temporary string in this region, and the condition that deletes
- * it.**
+ * **This run has not named its security yet** — the one state in which a claim
+ * a chart represents arrives with nothing to draw it for.
  *
- * A claim kind a chart DOES represent, selected on a surface that cannot yet
- * draw that kind.
+ * Unreachable in practice: a claim arrives on a step of a run that has started,
+ * and `INVESTIGATION_STARTED` is what names the subject. Handled rather than
+ * asserted away, and it is a fact about the **run** rather than about the claim
+ * — which is why it is not `NO_CLAIM_ON_THIS_STEP`, whose subject is the
+ * opposite absence.
  *
- * > **Narrowed 2026-12-22 by Task 8.5.3, which is the commit the trigger below
- * > names — and it fired HALFWAY, which is why the constant is still here.**
- * > That task draws the single-series case, so `PRICE_OBSERVATION` and
- * > `PRICE_MOVE` now reach a real chart and no longer reach this sentence. The
- * > two **comparing** kinds still do: `RELATIVE_MOVE` draws the subject against
- * > its sector benchmark and `RETURN_CORRELATION` the correlated pair, and
- * > neither comparator's bars are fetched by anything yet — Task 8.5.4 owns
- * > that read. Deleting the constant now would leave those two kinds drawing a
- * > chart of the subject alone **labelled as a comparison**, which is a
- * > fully-formed picture of the wrong claim and is worse than the sentence.
- *
- * Drawing nothing would be a region that looks broken, and a hatch would claim
- * this is a surface nobody has built, which has been false since a series was
- * first drawn here.
- *
- * **Reversal trigger, a condition rather than a task number:** the first commit
- * that draws a **comparator** series in this region. At that point this
- * constant, its branch and its own test go, and the three remaining sentences
- * are the region's permanent vocabulary.
+ * > **It replaced `COMPARISON_NOT_DRAWN_YET` on 2026-12-22 (Task 8.5.4), whose
+ * > reversal trigger — *the first commit that draws a comparator series in this
+ * > region* — is the commit this constant arrived in.** That sentence (*a chart
+ * > represents this claim, and this surface does not draw one yet*) was the
+ * > region's one temporary string, and it stood in for this state as well as
+ * > for the two comparing kinds; with those drawing, what was left of it was a
+ * > claim about this product's own unfinishedness that had become false.
  */
-export const COMPARISON_NOT_DRAWN_YET =
-  "A chart represents this claim, and this surface does not draw one yet.";
+export const NO_SUBJECT_YET =
+  "This run has not named its security yet, so there is nothing to draw.";
+
+/**
+ * **The two answers do not cover the same window** (Task 8.5.4, Story 8.5's
+ * AC 4) — Story 5.1's refusal rule at the one point in this region where it can
+ * actually be evaluated: after both series have come back.
+ *
+ * `MIXED_BASIS`' register one surface over (*Measured from different closes*),
+ * said at the length this region's other sentences are said at. It names the
+ * **window** rather than the closes because that is what was compared — see
+ * {@link coversTheSameWindow} — and because a reader can act on it: the two
+ * securities' stored history differs, which is a fact about the store rather
+ * than about either claim.
+ *
+ * Distinct from `COMPARISON_REFUSED`, which is about a **tool** that refused
+ * before differencing anything and says so by naming the step's own claim. This
+ * one is about two reads that both succeeded.
+ */
+export const COMPARISON_WINDOWS_DISAGREE =
+  "These two securities’ stored history does not cover the same window, so the" +
+  " two lines would not start from the same close.";
 
 /**
  * **The micro label over the word. Uppercased by the stylesheet, not here.**

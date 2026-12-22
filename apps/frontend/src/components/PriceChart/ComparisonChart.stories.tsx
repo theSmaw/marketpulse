@@ -6,7 +6,9 @@ import type { Simulation } from "../../story-simulation.js";
 import { ColourVisionFilters, SIMULATIONS } from "../../story-simulation.js";
 import type { BarSeriesView } from "../../market/index.js";
 import { ChartAxis } from "./ChartAxis.js";
+import type { ComparatorStroke } from "./chart-geometry.js";
 import { chartSubject } from "./chart-subject.js";
+import type { ComparisonChartProps } from "./ComparisonChart.js";
 import { ComparisonChart } from "./ComparisonChart.js";
 import styles from "./ChartAxis.stories.module.css";
 
@@ -31,9 +33,15 @@ import styles from "./ChartAxis.stories.module.css";
 //  - **Is the subject's line legible against the grid?** It is the only mark
 //    here carrying data, at `--chart-series` against the grid's 1.27:1.
 //  - **Does the legend read as a key rather than as a heading?** It is a ticker
-//    beside a drawn specimen of its own stroke, above the plot — and at this
-//    task it has exactly one entry, which is the state a two-entry legend has to
-//    be reviewed against when Task 8.5.4 adds the second.
+//    beside a drawn specimen of its own stroke, above the plot.
+//  - **Do the two comparator rhythms survive the plot's own point density?**
+//    (Task 8.5.4.) `10 4` is not in doubt; `1 4` is, and it is the one thing on
+//    this page that cannot be settled from the numbers — a dotted line whose
+//    arc length runs vertically at 0.47 px per bar can fill in towards solid.
+//    `DensePair` is the arm for it, and it is drawn over a **second recorded
+//    body** rather than over a scaled copy of the subject's, because a copy
+//    would have the subject's own turning points and the question is about a
+//    real second security's.
 //
 // What this page **cannot** review is the thing the route is actually for: the
 // chart changing subject as a reader's focus moves down the timeline beside it.
@@ -62,12 +70,25 @@ function Plot({
   view,
   width,
   simulation,
+  against,
 }: {
   readonly view: BarSeriesView;
   readonly width: "wide" | "narrow";
   readonly simulation?: Simulation | undefined;
+  /**
+   * The comparator, where this arm draws one — a second recorded body and the
+   * rhythm its claim kind spends (Task 8.5.4).
+   *
+   * Absent for the single-series arms, which is the shape the route is in for
+   * a `PRICE_MOVE` claim, rather than a two-series call with an empty second
+   * entry.
+   */
+  readonly against?:
+    | { readonly view: BarSeriesView; readonly stroke: ComparatorStroke }
+    | undefined;
 }) {
   const subject = chartSubject(view);
+  const comparator = against === undefined ? null : chartSubject(against.view);
 
   return (
     <div
@@ -81,13 +102,43 @@ function Plot({
           <h3 className={styles.heading}>Comparison</h3>
           <ComparisonChart
             requested={subject?.requested ?? null}
-            series={[{ symbol: "NVDA", bars: subject?.bars ?? [] }]}
+            series={
+              against === undefined
+                ? [{ symbol: SUBJECT, bars: subject?.bars ?? [] }]
+                : [
+                    { symbol: SUBJECT, bars: subject?.bars ?? [] },
+                    {
+                      symbol: COMPARATOR,
+                      bars: comparator?.bars ?? [],
+                      stroke: against.stroke,
+                    },
+                  ]
+            }
           />
         </section>
       </ChartAxis>
     </div>
   );
 }
+
+/**
+ * The two tickers these recorded bodies belong to.
+ *
+ * Named constants rather than two literals per story because every arm draws
+ * the same pair and the legend is the one place a reader checks which line is
+ * which — `full` and `untracked` are NVDA and AMD over the same thirty minutes,
+ * and `dense`/`denseComparator` are the same two over the same five sessions.
+ */
+const SUBJECT = "NVDA";
+const COMPARATOR = "AMD";
+
+/** A single-series arm's `args`, which every arm below overrides by rendering.
+ * It is a legal one-entry list rather than `[]`, because `[]` stopped being a
+ * `ComparisonSeriesList` the moment the ceiling became a tuple union. */
+const ONE: ComparisonChartProps = {
+  requested: null,
+  series: [{ symbol: SUBJECT, bars: [] }],
+};
 
 /**
  * **The subject alone, as percent change** — `PRICE_MOVE` and
@@ -99,10 +150,7 @@ function Plot({
  * percentage labels in the gutter.
  */
 export const Subject: Story = {
-  args: {
-    requested: null,
-    series: [],
-  },
+  args: ONE,
   render: () => <Plot view={barSeriesFixtureView("full")} width="wide" />,
 };
 
@@ -115,7 +163,7 @@ export const Subject: Story = {
  * the nice-number step is doing visible work in the gutter.
  */
 export const Dense: Story = {
-  args: { requested: null, series: [] },
+  args: ONE,
   render: () => <Plot view={barSeriesFixtureView("dense")} width="wide" />,
 };
 
@@ -125,7 +173,7 @@ export const Dense: Story = {
  * rather than a minute.
  */
 export const Daily: Story = {
-  args: { requested: null, series: [] },
+  args: ONE,
   render: () => <Plot view={barSeriesFixtureView("daily")} width="wide" />,
 };
 
@@ -140,7 +188,7 @@ export const Daily: Story = {
  * fact about the first bar it holds and stops where the bars do.
  */
 export const Uncovered: Story = {
-  args: { requested: null, series: [] },
+  args: ONE,
   render: () => <Plot view={barSeriesFixtureView("uncovered")} width="wide" />,
 };
 
@@ -154,7 +202,7 @@ export const Uncovered: Story = {
  * per-empty-plot grain, and this region invents no second one.
  */
 export const Empty: Story = {
-  args: { requested: null, series: [] },
+  args: ONE,
   render: () => <Plot view={barSeriesFixtureView("empty")} width="wide" />,
 };
 
@@ -163,8 +211,90 @@ export const Empty: Story = {
  * compact pair — a shorter plot, a narrower gutter and fewer labels in it.
  */
 export const Narrow: Story = {
-  args: { requested: null, series: [] },
+  args: ONE,
   render: () => <Plot view={barSeriesFixtureView("full")} width="narrow" />,
+};
+
+/**
+ * **The comparison case proper, dashed** (Task 8.5.4) — the subject and a
+ * comparator on one normalised track, which is what a `RELATIVE_MOVE` claim
+ * draws.
+ *
+ * Two real recorded bodies over the same thirty minutes: NVDA (`full`) and AMD
+ * (`untracked`, which is a populated 200 for a security the universe stopped
+ * tracking and is the only other body in this directory over this exact
+ * window). The pair is the picture rather than the prop: **both lines leave
+ * zero at the same pixel**, and the vertical gap at any x is the divergence
+ * since — which is the whole claim this plot makes and the one thing a reader
+ * should check here.
+ */
+export const Pair: Story = {
+  args: ONE,
+  render: () => (
+    <Plot
+      against={{ view: barSeriesFixtureView("untracked"), stroke: "dashed" }}
+      view={barSeriesFixtureView("full")}
+      width="wide"
+    />
+  ),
+};
+
+/**
+ * **The same pair, dotted** — what a `RETURN_CORRELATION` claim draws.
+ *
+ * Side by side with `Pair` above, this is the whole of the stroke channel: one
+ * ink, one weight, two rhythms. What to look for is that `1 4` reads as *a
+ * second line* at a glance rather than as a texture on the first — at this
+ * density, 30 bars across the plot, it should be unmistakable.
+ */
+export const PairDotted: Story = {
+  args: ONE,
+  render: () => (
+    <Plot
+      against={{ view: barSeriesFixtureView("untracked"), stroke: "dotted" }}
+      view={barSeriesFixtureView("full")}
+      width="wide"
+    />
+  ),
+};
+
+/**
+ * **The dotted rhythm at the density this product actually opens at** — 1,950
+ * bars a line, 0.47 px per bar, two real securities over the same five
+ * sessions.
+ *
+ * This is the arm Story 8.5's Gate 1 asked for by name, and the reason it
+ * cannot be reasoned about from `1 4` alone: a dash pattern is measured along
+ * the **path's own arc length**, and at sub-pixel bar pitch a minute series
+ * reverses direction constantly, so most of that arc length runs *vertically*.
+ * Enough dots stacked in one pixel column is a solid line with extra steps.
+ *
+ * Both rhythms are drawn here, one above the other, because the question is
+ * comparative: `10 4` is the control, and if the dotted arm has filled in, the
+ * two will look the same.
+ */
+export const DensePair: Story = {
+  args: ONE,
+  render: () => (
+    <div className={styles.stack}>
+      <Plot
+        against={{
+          view: barSeriesFixtureView("denseComparator"),
+          stroke: "dotted",
+        }}
+        view={barSeriesFixtureView("dense")}
+        width="wide"
+      />
+      <Plot
+        against={{
+          view: barSeriesFixtureView("denseComparator"),
+          stroke: "dashed",
+        }}
+        view={barSeriesFixtureView("dense")}
+        width="wide"
+      />
+    </div>
+  ),
 };
 
 /**
@@ -183,10 +313,17 @@ export const Narrow: Story = {
  * could see was wrong (`CHARTING.md` §12.6). **So look at it.**
  */
 export const Greyscale: Story = {
-  args: { requested: null, series: [] },
+  args: ONE,
   render: () => (
     <div className={styles.stack}>
       <Plot
+        against={{ view: barSeriesFixtureView("untracked"), stroke: "dashed" }}
+        view={barSeriesFixtureView("full")}
+        width="wide"
+        simulation="greyscale"
+      />
+      <Plot
+        against={{ view: barSeriesFixtureView("untracked"), stroke: "dotted" }}
         view={barSeriesFixtureView("full")}
         width="wide"
         simulation="greyscale"
@@ -206,7 +343,7 @@ export const Greyscale: Story = {
  * that is the point of running it.
  */
 export const Deuteranopia: Story = {
-  args: { requested: null, series: [] },
+  args: ONE,
   render: () => (
     <div className={styles.stack}>
       <ColourVisionFilters />

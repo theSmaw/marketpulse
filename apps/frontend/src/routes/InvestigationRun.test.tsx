@@ -4,8 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   COMPARISON_REFUSED,
+  FINDING_TYPES,
   NO_CHART_FOR_THIS_CLAIM,
   REQUEST_ID_HEADER,
+  isComparingFindingType,
+  isSingleSeriesFindingType,
   scoreAnomaly,
   toWireAnomalyScore,
 } from "@marketpulse/shared";
@@ -23,8 +26,9 @@ import {
 import { BAND_WORD_ABSENCES, NO_SCORE } from "../market/index.js";
 import {
   BAND_LABEL,
-  COMPARISON_NOT_DRAWN_YET,
+  COMPARATOR_STROKES,
   COMPARISON_STRUCTURE,
+  COMPARISON_WINDOWS_DISAGREE,
   COMPARISON_TITLE,
   InvestigationRun,
   NO_CLAIM_ON_THIS_STEP,
@@ -1308,7 +1312,6 @@ describe("InvestigationRun", () => {
         // is the two-homes defect this product has paid for on this screen
         // already.
         expect(drawnSentence(container)).toBe("");
-        expect(screen.queryByText(COMPARISON_NOT_DRAWN_YET)).toBeNull();
       },
     );
 
@@ -1368,15 +1371,104 @@ describe("InvestigationRun", () => {
       expect(drawnSentence(container)).toBe(COMPARISON_REFUSED);
     });
 
-    it("draws no refusal where the comparison actually named a comparator", async () => {
-      const container = await renderPipeline([
-        { type: "RELATIVE_MOVE", comparedWith: "XLK" },
-      ]);
+    // --- AC 1, the comparison half: two series (Task 8.5.4) ---
+
+    it.each(["RELATIVE_MOVE", "PRICE_MOVE"])(
+      "draws a chart rather than a sentence for a %s claim with a comparator",
+      async (type) => {
+        const container = await renderPipeline([{ type, comparedWith: "XLK" }]);
+
+        focusStep(container, 0);
+        await waitFor(() => {
+          expect(drawnChart(container)).not.toBeNull();
+        });
+
+        // The temporary sentence this region drew for a comparing claim is
+        // retired: `COMPARISON_NOT_DRAWN_YET` has no branch and no export left,
+        // which is its own reversal trigger (*the first commit that draws a
+        // comparator series*) firing whole.
+        expect(drawnSentence(container)).toBe("");
+        expect(drawnSentence(container)).not.toBe(COMPARISON_REFUSED);
+      },
+    );
+
+    it("asks for the comparator's own bars, at the subject's own window", async () => {
+      // **The assertion that catches a chart of one series labelled as two**:
+      // the comparator is fetched, by ticker, and over the same window — which
+      // is what the two lines sharing one axis and one zero rests on. A
+      // comparator drawn from the subject's own answer would draw perfectly and
+      // be the same security twice.
+      const asked: string[] = [];
+      stubFetch(({ url }) => {
+        if (url.includes("/market-data/bars")) asked.push(url);
+        return Promise.resolve(
+          url.includes("/market-data/bars")
+            ? barSeriesFixtureResponse("full")
+            : pipelineResponse([
+                { type: "RELATIVE_MOVE", comparedWith: "XLK" },
+              ]),
+        );
+      });
+
+      const { container } = renderAt(HELD_ID);
+      await screen.findByRole("link", { name: "NVDA" });
+      await waitFor(() => {
+        expect(container.querySelector('li[data-step-key="0"]')).not.toBeNull();
+      });
+
+      focusStep(container, 0);
+      await waitFor(() => {
+        expect(asked.filter((url) => url.includes("XLK"))).not.toHaveLength(0);
+      });
+
+      const subject = asked.find((url) => url.includes("symbol=NVDA")) ?? "";
+      const comparator = asked.find((url) => url.includes("symbol=XLK")) ?? "";
+
+      // Two requests, two securities, and the same window in both — read off
+      // the URLs rather than from this file's own constants, because the thing
+      // under test is that one call site spells both.
+      expect(subject).not.toBe("");
+      expect(comparator).not.toBe("");
+      expect(comparator.replace("symbol=XLK", "symbol=NVDA")).toBe(subject);
+    });
+
+    it("states a refusal where the two answers cover different windows", async () => {
+      // **AC 4, at the one point in this region it can be evaluated**: after
+      // both series have come back. Every series here is normalised against its
+      // own first drawn close, so two answers covering different stretches put
+      // the shared zero at two instants and the gap between the lines stops
+      // being the divergence.
+      //
+      // Two different recorded bodies — `full` is thirty minutes of one morning
+      // and `partial` is an hour of that evening — which is a disagreement the
+      // real route can reach when one security's stored history is shorter than
+      // the other's.
+      stubFetch(({ url }) =>
+        Promise.resolve(
+          !url.includes("/market-data/bars")
+            ? pipelineResponse([{ type: "RELATIVE_MOVE", comparedWith: "XLK" }])
+            : barSeriesFixtureResponse(
+                url.includes("symbol=XLK") ? "partial" : "full",
+              ),
+        ),
+      );
+
+      const { container } = renderAt(HELD_ID);
+      await screen.findByRole("link", { name: "NVDA" });
+      await waitFor(() => {
+        expect(container.querySelector('li[data-step-key="0"]')).not.toBeNull();
+      });
 
       focusStep(container, 0);
 
-      expect(drawnSentence(container)).not.toBe(COMPARISON_REFUSED);
-      expect(drawnSentence(container)).toBe(COMPARISON_NOT_DRAWN_YET);
+      await waitFor(() => {
+        expect(drawnSentence(container)).toBe(COMPARISON_WINDOWS_DISAGREE);
+      });
+
+      // **And no chart under it**, which is AC 4's settled rule: a picture of a
+      // pair beneath a sentence saying the pair cannot be drawn would be two
+      // claims shown at once.
+      expect(drawnChart(container)).toBeNull();
     });
 
     // --- The region tracks focus, with no gesture of its own ---
@@ -1428,6 +1520,31 @@ describe("InvestigationRun", () => {
       // Distinct from *this claim has no chart*: that is a fact about a claim
       // that exists, and this is a fact about the run.
       expect(drawnSentence(container)).toBe(NO_CLAIM_ON_THIS_STEP);
+    });
+
+    it("gives a comparator stroke to exactly the kinds that compare", () => {
+      // **Two records, held against each other rather than by reading both**
+      // (Task 8.5.4). `COMPARATOR_STROKES` decides whether this region draws
+      // one series or two; `packages/shared`' partition decides what the
+      // absence sentence says. A seventh claim kind is a compile error in both
+      // — but a kind moved from one arm to the other in only one of them is
+      // not, and the symptom would be a comparing claim drawn as the subject
+      // alone under a heading that says `Comparison`.
+      for (const type of FINDING_TYPES) {
+        expect(COMPARATOR_STROKES[type] !== undefined).toBe(
+          isComparingFindingType(type),
+        );
+        if (isSingleSeriesFindingType(type)) {
+          expect(COMPARATOR_STROKES[type]).toBeUndefined();
+        }
+      }
+
+      // And the two rhythms are spent one each rather than one of them twice,
+      // which is what leaves no third pattern and is why the ceiling is two.
+      const spent = FINDING_TYPES.map(
+        (type) => COMPARATOR_STROKES[type],
+      ).filter((stroke) => stroke !== undefined);
+      expect(new Set(spent).size).toBe(spent.length);
     });
 
     // --- The static structural sentence (Story 8.5's design work) ---

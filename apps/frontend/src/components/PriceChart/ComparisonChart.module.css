@@ -195,6 +195,78 @@
 }
 
 /*
+ * --- The two comparator rhythms (Task 8.5.4) ---
+ *
+ * **The same ink and the same weight as the subject**, and the pattern is the
+ * entire difference. Story 8.5's design work: hue is spent on nothing here, so
+ * the channel that tells two lines apart has to be one that survives
+ * `grayscale(1)`, and weight already means *chrome against data* on this plot
+ * in the other direction — the seam, the reference rule and the coverage edge
+ * are all 1px where a series is `--chart-series-width`.
+ *
+ * `10 4` and `1 4` are distinct from all three rhythms the plot already spends
+ * (`3 3` the session seam, `2 4` the zero rule, `6 3` the coverage edge), and
+ * the pair is distinct from each other at a glance rather than by measurement:
+ * a 10-unit dash is longer than every chrome dash on the plot and a 1-unit one
+ * is shorter than all of them.
+ *
+ * **Spelled here rather than as two tokens**, which is the house pattern rather
+ * than an omission: all three existing rhythms are literals in these modules,
+ * `tokens.css` carries no dash array at all, and two tokens would make these
+ * the only indirected rhythms on a plot whose other three a reader meets
+ * inline. A rhythm is also not a value the design canvas publishes — `ADR
+ * 0026`'s chain starts there, and the canvas is structurally unreachable (its
+ * own 2026-12-18 amendment), so these come from `VISUAL-LANGUAGE.md`'s
+ * reserved spec and Story 8.5's own Gate 1.
+ *
+ * `composes` from **earlier in this same file**, which is the one overlap
+ * `a-compose-never-carries-an-override` allows and the one place the order is
+ * readable — `.series` is thirty lines above, both rules are in this one
+ * stylesheet, and the composing rule therefore lands after and wins. That
+ * matters here because both rules below DO re-declare one property `.series`
+ * declares: `stroke-linecap`.
+ *
+ * **Both take `butt` caps, and that is measured rather than tidy.** `.series`'
+ * own `round` cap extends every dash by half the stroke width at *each* end, so
+ * at `--chart-series-width` (1.5px) a `1 4` dot renders 2.5px long inside a
+ * 2.5px gap — a 50% duty cycle where the rhythm says 20% — and a `10 4` dash
+ * renders 11.5 inside 2.5, which is 82% where the rhythm says 71%. A dash array
+ * is a ratio and a round cap quietly spends it; `butt` draws what the two
+ * numbers say. The *join* stays `round`, because a join is a corner of the line
+ * rather than an end of a dash and the price line's measured reason for it (a
+ * near-180° miter spike at sub-pixel bar pitch) applies here unchanged.
+ *
+ * **Why that is not a detail: at this plot's own default density the duty cycle
+ * IS the channel.** A dash pattern is measured along the path's own arc length,
+ * and at 0.49 px per bar a minute series reverses direction constantly, so most
+ * of that arc length runs vertically and the alternation happens many times per
+ * horizontal pixel. What survives is average ink. Measured on the real
+ * 1,950-bar pair at 1440 (Task 8.5.4, `DensePair`), as the share of the plot's
+ * 960 x-columns carrying any of that line's ink — the subject is the control at
+ * **91.0%**, and the caps are worth 20 points of separation on the dotted arm:
+ *
+ *   | rhythm | round caps | butt caps |
+ *   | ------ | ---------- | --------- |
+ *   | `10 4` | 74.4%      | **68.6%** |
+ *   | `1 4`  | 62.6%      | **42.8%** |
+ *
+ * Re-measure: `pnpm probe --story market-comparisonchart--dense-pair
+ * --widths 1440`, then count the dark x-columns in each line's own band of
+ * `.probe/1440x900.png`.
+ */
+.dashed {
+  composes: series;
+  stroke-dasharray: 10 4;
+  stroke-linecap: butt;
+}
+
+.dotted {
+  composes: series;
+  stroke-dasharray: 1 4;
+  stroke-linecap: butt;
+}
+
+/*
  * The time axis, with `--chart-filing-lane` reserved above the labels rather
  * than the 6px they need — `VISUAL-LANGUAGE.md` reserves that lane on every
  * plot that hangs on this axis, and a chart that spent it would be the one
