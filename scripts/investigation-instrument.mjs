@@ -94,7 +94,7 @@
 // product data, not synthetic market data) — so it is opt-in, and it is
 // reported separately rather than pooled.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import process from "node:process";
 
@@ -155,6 +155,59 @@ const VIEWPORT = { width: 1440, height: 900 };
 
 const ceilingArgument = flag("ceiling", LOAD_CEILING);
 const wantDeployed = process.argv.includes("--deployed");
+
+/**
+ * Skip the press arm and run only the held-arrow one (Task 8.5.5).
+ *
+ * The press arm reloads the security page 24 times and takes minutes; the
+ * held-arrow arm is about a different surface entirely and iterating on it
+ * through the other one is a quarter of an hour of waiting per change.
+ */
+const onlyHeld = process.argv.includes("--only-held");
+
+/**
+ * Drive the pair with a **fixture feed** rather than no provider (Task 8.5.5).
+ *
+ * ## The either/or this flag exists to make visible
+ *
+ * AC 7 asks for a held arrow key *while a live batch arrives*, and on this
+ * machine those two conditions cannot both hold at once:
+ *
+ *  - A **two-series comparison** needs a claim that carries a comparator,
+ *    which needs tools that read real stored bars — so it needs
+ *    `marketpulse`, the developer's own populated store.
+ *  - A **live batch** needs a provider, and `startProductionPair` refuses any
+ *    provider against `marketpulse` by name, because `index.ts` hangs Story
+ *    3.8's live bar writer off any configured stream and a synthetic bar is
+ *    indistinguishable from a real one once it is stored.
+ *
+ * So this flag takes the second half: `MARKET_DATA_PROVIDER=fixture` against
+ * `marketpulse_bare`, where every tool refuses for want of bars and every
+ * claim therefore draws the subject alone or an honest sentence. It measures
+ * the live channel's own cost under the same held key, and it **writes
+ * synthetic minute bars into `marketpulse_bare`** while it runs —
+ * `pnpm store:bare` rebuilds that store, and the run that takes this arm owes
+ * it.
+ */
+const liveFeed = process.argv.includes("--live-feed");
+
+/** The security the held-arrow arm's investigation is about. */
+const HOLD_SUBJECT = "NVDA";
+
+/**
+ * The two densities the held-arrow arm is taken at.
+ *
+ * **`default` is the real one**: 1,950 minute bars a series is exactly what
+ * this region asks for, because it spells `DEFAULT_WINDOW_SESSIONS` and has no
+ * window control at all. **`cap-synthetic` is not reachable by any reader** —
+ * see {@link barsBody} — and is reported under that name everywhere, because
+ * AC 7 names the 9,750-bar regime and the honest answer is that the route
+ * cannot enter it.
+ */
+const HOLD_SCALES = [
+  ["default", 1],
+  ["cap-synthetic", 5],
+];
 
 // --- The page-side instrument ---------------------------------------------
 
@@ -395,6 +448,84 @@ const pageInstrument = () => `(() => {
       }),
   };
 
+  // --- Channel 3: the press clock, and it is NOT read off the observers ----
+  //
+  // **A third channel with its own plant** (Task 8.5.5). \`long-animation-frame\`
+  // and the gap recorder both answer *was a frame long*; this one answers *how
+  // long did a reader wait between their own key going down and the paint that
+  // answered it*, measured by the page's own clock in a capture-phase listener
+  // that runs before the application's handler and before React's.
+  //
+  // It is deliberately independent of both observers: a channel going quiet and
+  // a cost going away produce the same output, and the one pair in this
+  // repository that has already disagreed (0 of 10 loads on \`longtask\` against
+  // 62.8–77.4 ms on LoAF) is the reason three are reported rather than one.
+  //
+  // Two frames, not one, for the recorder's own reason above: a rAF callback
+  // runs before its own frame's paint, so the figure is stamped on the frame
+  // AFTER the one that first saw the new DOM and is an upper bound.
+  const keyPresses = [];
+  let blockNextKey = 0;
+
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+      const at = performance.now();
+      const press = { key: event.key, repeat: event.repeat === true, at: round(at) };
+
+      // The plant: a block inside the listener, ahead of the application's own
+      // handler, so a working clock cannot fail to recover it.
+      if (blockNextKey > 0) {
+        const until = performance.now() + blockNextKey;
+        blockNextKey = 0;
+        while (performance.now() < until) { /* deliberately blocking */ }
+      }
+
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          press.toPaintedMs = round(performance.now() - at);
+          keyPresses.push(press);
+        }),
+      );
+    },
+    true,
+  );
+
+  globalThis.__mpBlockNextKey = (ms) => { blockNextKey = ms; return true; };
+
+  /** Every \`bars\` frame this page has EVER seen, undrained — so an arm can
+   * wait for the live channel to prove itself before it measures anything. */
+  globalThis.__mpSeenBars = () => barsEver;
+
+  // --- The live channel, counted rather than assumed ----------------------
+  //
+  // The route reads the feed for exactly one word (the subject's band), so
+  // *how many live batches arrived during the hold* is a figure this arm has
+  // to state rather than guess at — and on a pair with no provider the honest
+  // answer is zero, which only a counter can say.
+  const frames = { bars: 0, other: 0, types: {}, sockets: [] };
+  let barsEver = 0;
+  const RealSocket = globalThis.WebSocket;
+  globalThis.WebSocket = function (url, protocols) {
+    const socket = protocols === undefined
+      ? new RealSocket(url)
+      : new RealSocket(url, protocols);
+    frames.sockets.push(String(url));
+    socket.addEventListener("message", (event) => {
+      try {
+        const type = JSON.parse(event.data)?.type ?? "?";
+        frames.types[type] = (frames.types[type] ?? 0) + 1;
+        if (type === "bars") { frames.bars += 1; barsEver += 1; }
+        else frames.other += 1;
+      } catch { frames.other += 1; }
+    });
+    return socket;
+  };
+  globalThis.WebSocket.prototype = RealSocket.prototype;
+  for (const name of ["CONNECTING", "OPEN", "CLOSING", "CLOSED"])
+    globalThis.WebSocket[name] = RealSocket[name];
+
   // --- The calibrator, in its OWN loop ------------------------------------
   let sink = 0;
   const calibrate = () => {
@@ -419,6 +550,26 @@ const pageInstrument = () => `(() => {
     longs: longs.splice(0, longs.length),
     errors: errors.splice(0, errors.length),
     runs: finished.splice(0, finished.length),
+    // **\`splice\` in place, never a rebind** — the 2026-09-25 lesson: the page
+    // wrapper holds these arrays as \`const\`s in this closure, so replacing the
+    // binding would drain once and report silence for ever afterwards.
+    keyPresses: keyPresses.splice(0, keyPresses.length),
+    // **Counted SINCE THE LAST DRAIN, like every other channel here** — the
+    // first draft reported these cumulatively and the per-round figures came
+    // out \`7, 7, 7, 7\` with a pooled total of 28, which reads as 28 frames
+    // and is really seven, counted four times.
+    frames: (() => {
+      const taken = {
+        bars: frames.bars,
+        other: frames.other,
+        types: { ...frames.types },
+        sockets: [...frames.sockets],
+      };
+      frames.bars = 0;
+      frames.other = 0;
+      frames.types = {};
+      return taken;
+    })(),
     support,
     visibility: document.visibilityState,
   });
@@ -676,6 +827,491 @@ async function runArm({ browser, origin, label, presses, plant }) {
   };
 }
 
+// --- The held-arrow arm (Task 8.5.5, Story 8.5's AC 7) ---------------------
+
+/**
+ * How many subject changes a held arrow key makes, and how fast.
+ *
+ * **Six, because that is the whole timeline** — a run has six steps, so a held
+ * `Down` from the first row reaches the last in five presses and the sixth is
+ * the one the clamp refuses. AC 7's own wording (*up to six subject changes at
+ * platform auto-repeat*) is therefore the worst case rather than a sample of
+ * one, and each press that lands on a chartable claim is a new series request.
+ *
+ * **33 ms between presses**, which sits between macOS's own fastest repeat
+ * interval (15 ms) and its default (about 90 ms) — a middle rather than the
+ * harshest case, stated because a faster repeat is a harder test and this
+ * figure does not cover it.
+ */
+const HOLD_PRESSES = 6;
+const HOLD_INTERVAL_MS = 33;
+
+/** How many times the hold is repeated, so the figure is a distribution. */
+const HOLD_ROUNDS = 4;
+
+const FIXTURES = resolve(REPO_ROOT, "apps/frontend/src/fixtures/bar-series");
+
+const fixtureBody = (name) =>
+  JSON.parse(readFileSync(resolve(FIXTURES, `${name}.json`), "utf8"));
+
+/**
+ * A bar-series body for one symbol, at the density this arm is measuring.
+ *
+ * **Recorded bodies, re-pointed at the symbol the route asked for.**
+ * `dense.json` and `dense-comparator.json` are NVDA's and AMD's real 1,950
+ * minute bars over the same five sessions, recorded off this product's own
+ * endpoint — the two fixtures Task 8.5.4 drew the pair over, used here for the
+ * same reason: this machine's store is seventy sessions behind with no
+ * provider, so the real route answers an honest `empty` for every recent
+ * window and a figure taken that way would be a figure about an empty frame.
+ *
+ * **`scale > 1` is SYNTHETIC and is labelled everywhere it is reported.** The
+ * 9,750-bar regime AC 7 names cannot be reached on this route at all — the
+ * region spells `DEFAULT_WINDOW_SESSIONS` and has no window control, so its
+ * ceiling is 1,950 bars a series — and is not reachable through the product's
+ * own window vocabulary either, since `timeframeForSessions` caps the minute
+ * regime at 21 sessions (8,190 bars). Laying the recorded pattern end to end is
+ * the only way to ask *what would the cap cost*, and it is a question about
+ * geometry rather than about the market: the bars are real recorded market
+ * data, and the window they are laid out over is one no reader can ask for.
+ */
+function barsBody(fixture, symbol, scale) {
+  const body = fixtureBody(fixture);
+  const bars = body.series.bars;
+
+  // **At the real density nothing is synthesised at all** — the recorded body
+  // goes out as recorded, with only the symbol re-pointed at whatever the route
+  // asked for, so the default arm's figure is taken over real bytes.
+  if (scale === 1) return { ...body, series: { ...body.series, symbol } };
+
+  const step = 60_000;
+  const first = Date.parse(bars[0].startsAt);
+
+  // **Laid out session by session, not minute after minute**, which the first
+  // draft got wrong and the instrument's own output caught: 9,750 consecutive
+  // wall-clock minutes is 6.8 days of which only about 1,950 fall inside a
+  // trading session, and `placeBars` drops every bar the session-ordinal axis
+  // has no slot for — so the arm reported a 9,750-bar body drawing 1,950 points
+  // a path and looked like a cap measurement that was really a default one.
+  // 390 bars from 13:30Z, then the next weekday.
+  const SESSION_MINUTES = 390;
+  const DAY = 24 * 60 * 60 * 1000;
+
+  const out = [];
+  let day = 0;
+  for (let index = 0; index < bars.length * scale; index += 1) {
+    const minute = index % SESSION_MINUTES;
+    if (index > 0 && minute === 0) {
+      day += 1;
+      // Saturday and Sunday are not sessions, so a bar placed on one has no
+      // slot either — the same drop, one calendar level up.
+      while ([0, 6].includes(new Date(first + day * DAY).getUTCDay())) day += 1;
+    }
+    out.push({
+      ...bars[index % bars.length],
+      startsAt: new Date(first + day * DAY + minute * step).toISOString(),
+    });
+  }
+
+  const end = new Date(
+    Date.parse(out[out.length - 1].startsAt) + step,
+  ).toISOString();
+
+  return {
+    ...body,
+    series: {
+      ...body.series,
+      symbol,
+      bars: out,
+      provenance: {
+        ...body.series.provenance,
+        sources: body.series.provenance.sources.map((one) => ({
+          ...one,
+          barCount: out.length,
+        })),
+      },
+      coverage: {
+        requested: { start: bars[0].startsAt, end },
+        covered: { start: bars[0].startsAt, end },
+      },
+    },
+  };
+}
+
+/** Start a real investigation and return its id. */
+async function startInvestigation(backendOrigin, symbol) {
+  const response = await fetch(`${backendOrigin}/investigations`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ symbol }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const body = await response.json();
+  if (response.status >= 300)
+    throw new Error(
+      `POST /investigations answered ${String(response.status)}: ${JSON.stringify(body)}`,
+    );
+  return body.investigation?.id ?? body.id ?? null;
+}
+
+/**
+ * **A held arrow key on `/investigations/:id`, with a two-series comparison
+ * selected** — Story 8.5's AC 7, and the one regime no figure in this
+ * repository covers.
+ *
+ * Three channels, each proved by one plant: `long-animation-frame`, the rAF-gap
+ * recorder, and the press clock. The arm reports whether the plant landed on
+ * each of them beside every figure it prints, so a channel that has gone quiet
+ * cannot be read as a cost that has gone away.
+ *
+ * @param {{ browser: import("@playwright/test").Browser, origin: string,
+ *   investigationId: string, label: string, scale: number, subject: string,
+ *   viewport: { width: number, height: number } }} options
+ */
+async function runHeldArrowArm({
+  browser,
+  origin,
+  investigationId,
+  label,
+  scale,
+  subject,
+  viewport,
+  waitForBars,
+}) {
+  const context = await browser.newContext({ viewport });
+  await context.addInitScript(pageInstrument());
+
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(String(error)));
+  page.on("console", (message) => {
+    if (message.type() === "error")
+      pageErrors.push(`console: ${message.text()}`);
+  });
+
+  // **The bars, served by the instrument rather than by the store**, and the
+  // symbol is read off the request rather than assumed: the subject is whatever
+  // the run is about and the comparator is whatever the claim compared it
+  // against, which on this store is `SPY`.
+  const asked = [];
+  await page.route("**/market-data/bars*", async (route) => {
+    const symbol = new URL(route.request().url()).searchParams.get("symbol");
+    asked.push(symbol);
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify(
+        barsBody(
+          symbol === subject ? "dense" : "dense-comparator",
+          symbol,
+          scale,
+        ),
+      ),
+    });
+  });
+
+  await page.goto(`${origin}/investigations/${investigationId}`, {
+    waitUntil: "domcontentloaded",
+  });
+  const visibility = await assertVisible(page);
+
+  const rows = page.locator("li[data-step-key]");
+  await rows.first().waitFor({ state: "visible", timeout: 30_000 });
+  const rowCount = await rows.count();
+
+  // --- The plants, before any figure is accepted --------------------------
+
+  await page.waitForTimeout(600);
+  await page.evaluate(() => globalThis.__mpDrain());
+
+  await rows.first().click();
+  await page.evaluate((ms) => globalThis.__mpBlockNextKey(ms), PLANT_BLOCK_MS);
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(700);
+  const planted = await page.evaluate(() => globalThis.__mpDrain());
+
+  const plants = {
+    plantedMs: PLANT_BLOCK_MS,
+    caughtByLoaf: (planted.longs ?? [])
+      .filter((row) => row.entryType === "long-animation-frame")
+      .map((row) => row.ms),
+    caughtByLongtask: (planted.longs ?? [])
+      .filter((row) => row.entryType === "longtask")
+      .map((row) => row.ms),
+    caughtByRafGap: (planted.gaps ?? []).filter(
+      (gap) => gap >= PLANT_BLOCK_MS * 0.8,
+    ),
+    caughtByPressClock: (planted.keyPresses ?? [])
+      .map((press) => press.toPaintedMs)
+      .filter((ms) => ms >= PLANT_BLOCK_MS * 0.8),
+  };
+  plants.proved =
+    plants.caughtByLoaf.length > 0 &&
+    plants.caughtByRafGap.length > 0 &&
+    plants.caughtByPressClock.length > 0;
+
+  say(
+    `  plants (${label}): block ${String(PLANT_BLOCK_MS)} ms — ` +
+      `LoAF ${JSON.stringify(plants.caughtByLoaf)} ` +
+      `longtask ${JSON.stringify(plants.caughtByLongtask)} ` +
+      `rAF-gap ${JSON.stringify(plants.caughtByRafGap)} ` +
+      `press-clock ${JSON.stringify(plants.caughtByPressClock)} ` +
+      `PROVED ${String(plants.proved)}`,
+  );
+
+  // --- The live channel, proved before it is measured --------------------
+  //
+  // **Waited for rather than assumed** (Task 8.5.5). AC 7 asks for a held arrow
+  // key *while a live batch arrives*, and `bars: 0` is the same output whether
+  // the feed is quiet or the counter never attached — so on the arm that has a
+  // provider at all, this waits for the first real `bars` frame and reports how
+  // long it took. On the arm with no provider it is skipped, and the figure
+  // that goes in the record is the honest zero.
+  let liveProvedMs = null;
+  if (waitForBars) {
+    const from = Date.now();
+    try {
+      await page.waitForFunction(
+        () => globalThis.__mpSeenBars() > 0,
+        undefined,
+        {
+          timeout: 120_000,
+        },
+      );
+      liveProvedMs = Date.now() - from;
+    } catch {
+      liveProvedMs = null;
+    }
+    say(
+      `  live channel: first \`bars\` frame after ${String(liveProvedMs)} ms ` +
+        `(null = none inside 120 s)`,
+    );
+  }
+
+  // --- The calibrator's reference, in its own loop and after a settle ------
+
+  await page.waitForTimeout(1_000);
+  const referenceSamples = (
+    await page.evaluate(() => globalThis.__mpCalibrate(30))
+  ).slice(10);
+  const reference = distribution(referenceSamples);
+
+  // --- The holds ----------------------------------------------------------
+
+  const rounds = [];
+
+  for (let round = 1; round <= HOLD_ROUNDS; round += 1) {
+    // Back to the top of the list by a press rather than by a reload: the arm's
+    // whole subject is a reader moving through a timeline that is already on
+    // screen, and a reload would measure a cold load instead.
+    await rows.first().click();
+    await page.waitForTimeout(500);
+    await page.evaluate(() => globalThis.__mpDrain());
+
+    const started = Date.now();
+    await page.keyboard.down("ArrowDown");
+    for (let press = 1; press < HOLD_PRESSES; press += 1) {
+      await page.waitForTimeout(HOLD_INTERVAL_MS);
+      // `press` rather than a second `down`: Playwright sends no auto-repeat of
+      // its own, so the repeat is driven from here at the interval above.
+      await page.keyboard.press("ArrowDown");
+    }
+    await page.keyboard.up("ArrowDown");
+    await page.waitForTimeout(900);
+
+    const drained = await page.evaluate(() => globalThis.__mpDrain());
+    const drawn = await page.evaluate(() => {
+      const chart = globalThis.document.querySelector(
+        '[data-comparison="chart"]',
+      );
+      const paths = [...(chart?.querySelectorAll("path") ?? [])];
+      return {
+        chartWidth:
+          chart === null
+            ? null
+            : Math.round(chart.getBoundingClientRect().width),
+        paths: paths.length,
+        dasharray: paths
+          .map((path) => globalThis.getComputedStyle(path).strokeDasharray)
+          .filter((value) => value !== "none" && value !== ""),
+        pointsPerPath: paths.map(
+          (path) => (path.getAttribute("d") ?? "").split("L").length,
+        ),
+        legend: [...(chart?.querySelectorAll("li") ?? [])].map((entry) =>
+          (entry.textContent ?? "").trim(),
+        ),
+        absence:
+          globalThis.document.querySelector('[data-comparison="absence"]')
+            ?.textContent ?? null,
+        focusedRow:
+          globalThis.document.activeElement?.getAttribute("data-step-key") ??
+          null,
+      };
+    });
+
+    const pressesMs = (drained.keyPresses ?? [])
+      .map((press) => press.toPaintedMs)
+      .filter((ms) => typeof ms === "number");
+    const pressClockMs = distribution(pressesMs);
+
+    rounds.push({
+      round,
+      elapsedMs: Date.now() - started,
+      pressCount: (drained.keyPresses ?? []).length,
+      pressesMs,
+      pressClockMs,
+      gapsMs: distribution(drained.gaps ?? []),
+      worstGapMs: Math.max(...(drained.gaps ?? [0]), 0),
+      loafOver50: (drained.longs ?? [])
+        .filter(
+          (row) => row.entryType === "long-animation-frame" && row.ms > 50,
+        )
+        .map((row) => row.ms),
+      longtaskOver50: (drained.longs ?? [])
+        .filter((row) => row.entryType === "longtask" && row.ms > 50)
+        .map((row) => row.ms),
+      worstLoafMs: Math.max(
+        ...(drained.longs ?? [])
+          .filter((row) => row.entryType === "long-animation-frame")
+          .map((row) => row.ms),
+        0,
+      ),
+      liveBarsFrames: drained.frames?.bars ?? 0,
+      // **Both counters, always** — a `bars` count of zero and a wrapper that
+      // never attached are the same output, and the other count is what tells
+      // them apart.
+      liveOtherFrames: drained.frames?.other ?? 0,
+      liveFrameTypes: drained.frames?.types ?? {},
+      drawn,
+    });
+
+    const last = rounds[rounds.length - 1];
+    say(
+      `  ${label} hold ${String(round)}/${String(HOLD_ROUNDS)} — ` +
+        `press-clock ${JSON.stringify(last.pressClockMs)} ` +
+        `worst rAF gap ${String(last.worstGapMs)} ` +
+        `worst LoAF ${String(last.worstLoafMs)} over50 ${JSON.stringify(last.loafOver50)} ` +
+        `paths ${String(drawn.paths)} ${JSON.stringify(drawn.dasharray)} ` +
+        `points ${JSON.stringify(drawn.pointsPerPath)} ` +
+        `legend ${JSON.stringify(drawn.legend)} ` +
+        `live frames ${JSON.stringify(last.liveFrameTypes)}`,
+    );
+  }
+
+  // --- One long walk, so a live batch lands INSIDE the key activity -------
+  //
+  // **Because four three-second holds against a once-a-minute feed is a
+  // coincidence rather than a measurement.** The arm above proved the channel
+  // and measured the holds, and on every run so far zero batches happened to
+  // land inside one — which says nothing at all about what a batch costs while
+  // a reader is walking the list. This walks `Down`/`Up` continuously until a
+  // real `bars` frame has arrived, and reports the frames of that stretch
+  // alone.
+  let duringLive = null;
+  if (waitForBars) {
+    const before = await page.evaluate(() => globalThis.__mpSeenBars());
+    await rows.first().click();
+    await page.evaluate(() => globalThis.__mpDrain());
+
+    const until = Date.now() + 90_000;
+    let seen = before;
+    let presses = 0;
+    while (Date.now() < until && seen === before) {
+      await page.keyboard.press(presses % 10 < 5 ? "ArrowDown" : "ArrowUp");
+      presses += 1;
+      await page.waitForTimeout(HOLD_INTERVAL_MS);
+      if (presses % 10 === 0)
+        seen = await page.evaluate(() => globalThis.__mpSeenBars());
+    }
+
+    const drained = await page.evaluate(() => globalThis.__mpDrain());
+    duringLive = {
+      presses,
+      barsFramesDuring: seen - before,
+      frameTypes: drained.frames?.types ?? {},
+      pressClockMs: distribution(
+        (drained.keyPresses ?? [])
+          .map((press) => press.toPaintedMs)
+          .filter((ms) => typeof ms === "number"),
+      ),
+      worstGapMs: Math.max(...(drained.gaps ?? [0]), 0),
+      loafOver50: (drained.longs ?? [])
+        .filter(
+          (row) => row.entryType === "long-animation-frame" && row.ms > 50,
+        )
+        .map((row) => row.ms),
+      worstLoafMs: Math.max(
+        ...(drained.longs ?? [])
+          .filter((row) => row.entryType === "long-animation-frame")
+          .map((row) => row.ms),
+        0,
+      ),
+    };
+    say(
+      `  ${label} walk with a live batch — ${String(duringLive.presses)} presses, ` +
+        `bars frames during ${String(duringLive.barsFramesDuring)} ` +
+        `${JSON.stringify(duringLive.frameTypes)} ` +
+        `press-clock ${JSON.stringify(duringLive.pressClockMs)} ` +
+        `worst rAF gap ${String(duringLive.worstGapMs)} ` +
+        `worst LoAF ${String(duringLive.worstLoafMs)} over50 ${JSON.stringify(duringLive.loafOver50)}`,
+    );
+  }
+
+  const calibratorSamples = await page.evaluate(() =>
+    globalThis.__mpCalibrate(20),
+  );
+  const closing = await page.evaluate(() => globalThis.__mpDrain());
+
+  await page.close();
+  await context.close();
+
+  // Pooled over every round, which is the figure AC 7 is about: *no routine
+  // frame* is a claim over all of them rather than over the best one.
+  const everyPress = rounds.flatMap((row) => row.pressesMs);
+
+  return {
+    label,
+    origin,
+    visibility,
+    viewport,
+    scale,
+    barsPerSeries: 1_950 * scale,
+    rowCount,
+    plants,
+    liveProvedMs,
+    duringLive,
+    pageErrors: pageErrors.slice(0, 8),
+    barsRequested: [...new Set(asked)],
+    rounds,
+    worstGapMs: Math.max(...rounds.map((row) => row.worstGapMs), 0),
+    worstLoafMs: Math.max(...rounds.map((row) => row.worstLoafMs), 0),
+    framesOver50: rounds.flatMap((row) => row.loafOver50),
+    pressClockMs: distribution(everyPress),
+    pressClockP50s: rounds.map((row) => row.pressClockMs?.p50 ?? null),
+    pressClockMaxes: rounds.map((row) => row.pressClockMs?.max ?? null),
+    pressCount: rounds.reduce((total, row) => total + row.pressCount, 0),
+    liveBarsFrames: rounds.reduce(
+      (total, row) => total + row.liveBarsFrames,
+      0,
+    ),
+    liveOtherFrames: rounds.reduce(
+      (total, row) => total + row.liveOtherFrames,
+      0,
+    ),
+    sockets: closing.frames?.sockets ?? [],
+    calibratorReference: reference,
+    calibrator: distribution(calibratorSamples),
+    calibratorScreen:
+      reference === null
+        ? null
+        : screen(calibratorSamples, {
+            reference: reference.p50,
+            band: CALIBRATOR_BAND,
+          }),
+  };
+}
+
 // --- 1. The machine, read BEFORE the run and never during ------------------
 
 say("\nThe investigation pipeline, measured — Task 7.7.4\n");
@@ -712,8 +1348,8 @@ say("\n2. The pair");
 // `index.ts` hangs Story 3.8's live bar writer off any configured stream, and
 // `startProductionPair` refuses the unsafe combination by name.
 const pair = await startProductionPair({
-  provider: "none",
-  databaseName: "marketpulse",
+  provider: liveFeed ? "fixture" : "none",
+  databaseName: liveFeed ? "marketpulse_bare" : "marketpulse",
 });
 
 const summary = {
@@ -746,14 +1382,53 @@ try {
       "production build, store `marketpulse`, loopback\n",
   );
 
-  const local = await runArm({
-    browser,
-    origin: pair.frontendOrigin,
-    label: "local",
-    presses: PRESSES,
-    plant: true,
-  });
-  summary.arms.push(local);
+  if (!onlyHeld) {
+    const local = await runArm({
+      browser,
+      origin: pair.frontendOrigin,
+      label: "local",
+      presses: PRESSES,
+      plant: true,
+    });
+    summary.arms.push(local);
+  } else {
+    say("   skipped (--only-held)");
+  }
+
+  // --- 3b. The held arrow key on the workspace route (Task 8.5.5) --------
+
+  say(
+    `\n3b. A held \`Down\` through the timeline on /investigations/:id — ` +
+      `${String(HOLD_ROUNDS)} holds of ${String(HOLD_PRESSES)} presses at ` +
+      `${String(HOLD_INTERVAL_MS)} ms\n`,
+  );
+
+  const investigationId = await startInvestigation(
+    pair.backendOrigin,
+    HOLD_SUBJECT,
+  );
+  say(`   investigation ${String(investigationId)} (${HOLD_SUBJECT})`);
+
+  // Let the six steps finish, so every row carries its own claim and a held
+  // arrow crosses the real mixture of chartable and non-chartable kinds rather
+  // than six rows that have not reported yet.
+  await new Promise((done) => setTimeout(done, 4_000));
+
+  summary.held = [];
+
+  for (const [label, scale] of HOLD_SCALES) {
+    const arm = await runHeldArrowArm({
+      browser,
+      origin: pair.frontendOrigin,
+      investigationId,
+      label,
+      scale,
+      subject: HOLD_SUBJECT,
+      viewport: VIEWPORT,
+      waitForBars: liveFeed,
+    });
+    summary.held.push(arm);
+  }
 
   // --- 4. The deployed arm, if asked for and reachable -------------------
 
@@ -850,6 +1525,39 @@ for (const arm of summary.arms) {
       `discarded ${String(arm.calibratorScreen?.discarded ?? "?")}`,
   );
   say(`  plants proved    ${String(arm.plants.proved ?? false)}`);
+  if (arm.pageErrors.length > 0)
+    say(`  PAGE ERRORS      ${JSON.stringify(arm.pageErrors)}`);
+}
+
+for (const arm of summary.held ?? []) {
+  say(
+    `\nheld-arrow (${arm.label}) — ${String(arm.barsPerSeries)} bars a series, ` +
+      `${String(arm.rowCount)} rows, ${String(arm.pressCount)} presses on ${arm.origin}`,
+  );
+  say(`  press clock ms   ${JSON.stringify(arm.pressClockMs)}`);
+  say(`  per-hold p50s    ${JSON.stringify(arm.pressClockP50s)}`);
+  say(`  per-hold maxima  ${JSON.stringify(arm.pressClockMaxes)}`);
+  say(
+    `  worst rAF gap    ${String(arm.worstGapMs)} ms; worst LoAF ${String(arm.worstLoafMs)} ms; ` +
+      `frames over 50 ms ${JSON.stringify(arm.framesOver50)}`,
+  );
+  say(`  bars requested   ${JSON.stringify(arm.barsRequested)}`);
+  say(
+    `  last drawn       ${JSON.stringify(arm.rounds[arm.rounds.length - 1]?.drawn ?? null)}`,
+  );
+  say(
+    `  live frames      bars ${String(arm.liveBarsFrames)}, other ${String(arm.liveOtherFrames)} ` +
+      `on ${JSON.stringify(arm.sockets)}`,
+  );
+  say(
+    `  calibrator       ref ${JSON.stringify(arm.calibratorReference)} ` +
+      `after ${JSON.stringify(arm.calibrator)} ` +
+      `discarded ${String(arm.calibratorScreen?.discarded ?? "?")}`,
+  );
+  say(
+    `  plants proved    ${String(arm.plants.proved)}; first live bars frame ` +
+      `${String(arm.liveProvedMs)} ms`,
+  );
   if (arm.pageErrors.length > 0)
     say(`  PAGE ERRORS      ${JSON.stringify(arm.pageErrors)}`);
 }
