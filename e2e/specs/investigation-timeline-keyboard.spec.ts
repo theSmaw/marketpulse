@@ -213,11 +213,23 @@ test("the whole keyboard path runs on a real investigation", async ({
   await page.keyboard.press("ArrowUp");
   expect(await focusState(page)).toMatchObject({ tag: "LI", stepKey: "0" });
 
-  // **AC 6, with the new stops in the list** — one named region on this route,
-  // unchanged in count by this story: the timeline added stops INSIDE the
-  // region Story 8.1 already established, never a region of its own.
-  await expectEveryRegionIsATabStop(page, { atLeast: 1 });
-  expect(await page.locator("section[aria-labelledby]").count()).toBe(1);
+  // **AC 6, with the new stops in the list** — ~~one named region on this
+  // route, unchanged in count by this story~~: the timeline added stops INSIDE
+  // the region Story 8.1 already established, never a region of its own.
+  //
+  // **Two since Task 8.5.2**, which added `Comparison` beside the findings — a
+  // titled, `scrollable` `Panel`, so it is in this check's own population
+  // (`section[aria-labelledby]`) and owes the stop. The clause about this
+  // story's own stops is unchanged and is still the point: the rows this test
+  // walks are stops inside a region, never regions.
+  await expectEveryRegionIsATabStop(page, { atLeast: 2 });
+  // **An EXACT count beside the floor**, which is what caught this task rather
+  // than the floor above it: the floor only rises, so a region added without
+  // anybody noticing passes it. This went red on `2` when `Comparison` landed,
+  // which is the assertion working — the rows this test walks must stay stops
+  // inside a region, and a story that turned one into a region of its own
+  // should have to say so here.
+  expect(await page.locator("section[aria-labelledby]").count()).toBe(2);
 
   await expectNothingFailedToRender(page);
 });

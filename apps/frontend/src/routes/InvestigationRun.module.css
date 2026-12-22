@@ -4,15 +4,81 @@
  * sentence when there is no run to draw. The claims themselves are
  * `InvestigationChecklist.module.css`', reused rather than restyled.
  *
- * It is deliberately **not** the workspace layout. Story 8.1's design work owns
- * that — a two-column reading shape at `≥1440px` with findings as the primary
- * column — and inventing it in the task that only has to tell a held id from an
- * unheld one would be scaffolding ahead of the iteration that needs it, and the
- * layout it invented would be wrong.
+ * ~~It is deliberately **not** the workspace layout. Story 8.1's design work
+ * owns that — a two-column reading shape at `≥1440px` with findings as the
+ * primary column — and inventing it in the task that only has to tell a held id
+ * from an unheld one would be scaffolding ahead of the iteration that needs it,
+ * and the layout it invented would be wrong.~~
+ *
+ * **The deferral above expired on 2026-12-22 and this is the task it named**
+ * (Task 8.5.2). Its own conclusion was ratified rather than overruled: Story
+ * 8.1's close moved the layout to Story 8.5, *at the point it has a real chart
+ * to put in the second column*, and `.columns` below is that column arriving
+ * with content rather than as the reserved-but-empty slot Story 8.1's design
+ * work had originally assigned itself. The ownership line in the struck
+ * paragraph is the only part that was wrong.
  *
  * Every declaration reads a token; there is not a literal colour, length or
  * font in this file.
  */
+
+/*
+ * --- The two-column reading shape ---
+ *
+ * **One column everywhere, two at `≥1440px`** (Task 8.5.2, Story 8.5's design
+ * work by way of Story 8.1's close). Findings is the primary column and the
+ * comparison sits beside it; below the breakpoint the two stack with **findings
+ * first**, which is this product's own responsive convention and is also the
+ * reading order a listener gets in every state — the claims are what the page
+ * is about, and the comparison qualifies whichever one a reader is standing on.
+ *
+ * ## Why `90rem` and not a smaller breakpoint
+ *
+ * The four widths this product tests are 1440, 1024, 768 and 390, and three of
+ * them are below this line. That is the decision rather than an oversight: the
+ * chart this column exists for draws a legend above a plot with two series in
+ * it, and splitting 1024 px of page between six claim rows and a plot leaves
+ * neither legible. `MarketOverview.module.css`' own grid collapses for the same
+ * reason at its own two lines, and the figure there is likewise a width at which
+ * a picture stops being a picture of anything.
+ *
+ * `90rem` is `1440px` at this product's own root size, spelled in `rem` like
+ * every other query in this tree so a reader's own text size moves it.
+ *
+ * ## `minmax(0, …)` on both tracks
+ *
+ * A grid item's default `min-width` is `auto`, so a track holding something
+ * wide — a 72-character claim, or a plot — refuses to shrink below its
+ * content and grows the grid past its container instead. That is the exact
+ * defect `CLAUDE.md`'s own grid trap records (`span N` growing implicit
+ * columns, a visibly broken page at every width with every check green), and
+ * `minmax(0, …)` is the one declaration that forbids it.
+ *
+ * The split is `3fr 2fr`: the claims are the subject and take the larger share,
+ * and the comparison takes enough to be a plot rather than a strip. Not a fixed
+ * length, which would leave the page's own `--content-max` and this grid
+ * disagreeing about who owns the remainder.
+ */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-24);
+}
+
+@media (width >= 90rem) {
+  .columns {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    /*
+     * **`start`, so the two panels do not stretch to one another's height.**
+     * The findings panel grows with six rows and six open evidence cards; the
+     * comparison panel holds one sentence today and a plot later. Stretched,
+     * the shorter of the two would draw a tall empty box beneath its content —
+     * a surface claiming room it has nothing to put in, which is the hatch
+     * defect one level down rather than a layout preference.
+     */
+    align-items: start;
+  }
+}
 
 /*
  * --- The subject's own ticker, in the panel's `meta` slot ---
@@ -296,5 +362,41 @@
   font-family: var(--font-sans);
   font-size: var(--font-size-dense);
   font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-dense);
+}
+
+/*
+ * --- What the comparison region says when it draws no chart ---
+ *
+ * Task 8.5.2. One sentence, in the same register and the same ink as every
+ * other honest absence in this product: `--ink-secondary`, the dense size, no
+ * border, no ground, no icon and no colour at all. An absence is a statement a
+ * reader reads, never a warning — `RelativePerformance`' own `.nothingArrived`
+ * and `MarketTopology`'s refusal sentence are the two precedents, and the
+ * declarations are **spelled** rather than `composes:`d from either: those rules
+ * live in other components' modules, and `composes` concatenates class names so
+ * stylesheet order would decide which declaration wins
+ * (`a-compose-never-carries-an-override`, and `.state` above made the identical
+ * call for the identical reason).
+ *
+ * The measure is capped exactly as `.state`'s is, and for its reason: at 1440
+ * this column is wide enough that a sentence of this length set across all of
+ * it would be unreadable. `30rem` rather than `.state`'s `46rem`, because this
+ * column is the narrower of the two by construction.
+ *
+ * **No reserved height and no `min-height`.** The panel is the shorter of two
+ * `align-items: start` grid items with nothing below it on the page, so a
+ * sentence changing length moves nothing a reader is looking at — which is the
+ * opposite of `Movers`' held rows, where seven other regions share a grid and
+ * the lower page steps. Stating that here rather than copying the reservation
+ * is the decision; the condition that reverses it is **the first surface placed
+ * beneath this panel in its own column**.
+ */
+.absence {
+  margin: 0;
+  max-width: 30rem;
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-dense);
   line-height: var(--line-height-dense);
 }

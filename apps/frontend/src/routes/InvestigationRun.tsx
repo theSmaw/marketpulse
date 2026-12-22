@@ -1,15 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { Link, useParams } from "react-router";
 
+import { describeComparisonAbsence } from "@marketpulse/shared";
+
 import { Button } from "../components/Button/Button.js";
 import { InvestigationChecklist } from "../components/InvestigationChecklist/InvestigationChecklist.js";
 import { PageHeader } from "../components/PageHeader/PageHeader.js";
 import { Panel } from "../components/Panel/Panel.js";
 import { cx } from "../cx.js";
 import { useInvestigationReplay } from "../investigations/index.js";
-import type { InvestigationAttachmentFailure } from "../investigations/index.js";
+import type {
+  ChecklistStepView,
+  InvestigationAttachmentFailure,
+} from "../investigations/index.js";
 import { BAND_WORD_ABSENCES, anomalyBandWord } from "../market/index.js";
 import type { AnomalyBandWord, LiveFeedView } from "../market/index.js";
+import a11y from "../styles/a11y.module.css";
 import styles from "./InvestigationRun.module.css";
 import { securityPath } from "./paths.js";
 import routeStyles from "./routes.module.css";
@@ -31,9 +37,24 @@ import routeStyles from "./routes.module.css";
 // first surface that reads this run's own event log rather than only whether
 // this service holds it*, and this file is now that surface.
 //
-// The layout is still deliberately out: Story 8.1's design work owns the
+// ~~The layout is still deliberately out: Story 8.1's design work owns the
 // two-column reading shape, and the chart region beside the findings is Story
-// 8.5's. What is here is one column of claims on one panel.
+// 8.5's. What is here is one column of claims on one panel.~~ — **false since
+// Task 8.5.2**, which is the task that paragraph was waiting for: there are two
+// panels and a two-column grid at `≥1440px`, findings primary. The ownership
+// half of it was already corrected before Story 8.1 closed — the layout is this
+// story's, built at the point it has real content for the second column rather
+// than as a reserved empty slot.
+//
+// ## And since Task 8.5.2 this route has a selection model, which is one number
+//
+// *Selection IS focus* (Story 8.5's Gate 1): the timeline's single roving stop
+// is what the comparison region beside it reads, reported up as a queue
+// position and resolved against the checklist at render. There is no second
+// gesture, no `aria-selected`, and no state here that the checklist does not
+// already own — see {@link InvestigationRun}'s own `focusedStep` and
+// `InvestigationChecklistProps.onFocusedStep` for the two halves of the wiring
+// and why it is a callback rather than a lifted hook.
 //
 // ## One checklist component, two pages, and the one prop that means nothing here
 //
@@ -240,6 +261,36 @@ export function InvestigationRun({
     setLastWord(word);
   const shown = drawn ? word : lastWord;
 
+  /**
+   * **Which step the timeline's single roving stop is on** (Task 8.5.2) — the
+   * whole of this page's selection model, and *selection IS focus* is Story
+   * 8.5's own Gate-1 decision rather than a simplification: there is no second
+   * gesture, no `aria-selected`, and nothing here is clicked.
+   *
+   * ## A queue position, resolved against the checklist at render
+   *
+   * `InvestigationChecklist` reports the position and this route looks the step
+   * up — see that component's `onFocusedStep` for why a primitive travels
+   * rather than the step itself, and why there is no withdrawal. The lookup
+   * being a render-time derivation is what makes a stale position harmless: a
+   * run whose checklist is replaced holds no step at the old position and the
+   * region states its own absence, rather than this route holding a step object
+   * from a run that is gone.
+   *
+   * **`undefined` until a reader has focused a row, which is every first
+   * paint.** The region draws its *no claim selected* sentence there rather
+   * than guessing at the first row — a chart drawn for a step nobody chose is a
+   * claim this surface has not been asked to make, and `useStepStop`'s own
+   * never-nothing rule is about where `Tab` lands rather than about what a
+   * reader has selected.
+   *
+   * The setter is `useState`'s own, stable for the life of this component,
+   * which is what `onFocusedStep`'s effect depends on — `App`'s two feed
+   * setters reaching `SecurityExplorer` are the same arrangement for the same
+   * reason.
+   */
+  const [focusedStep, setFocusedStep] = useState<number | undefined>(undefined);
+
   /** The panel's own box — read by the recovery below and by nothing else. */
   const panel = useRef<HTMLElement | null>(null);
   /**
@@ -381,330 +432,548 @@ export function InvestigationRun({
       />
 
       {/*
-       * **The panel is headed `Findings` except when there is no
-       * investigation at all, and that was found by looking at the rendered
-       * page rather than by any check** (Task 8.1.1, `pnpm probe
-       * /investigations/made-up-id`).
+       * **The two-column reading shape** (Task 8.5.2) — `InvestigationRun
+       * .module.css`' own `.columns`, which carries the breakpoint, the track
+       * split and why both tracks are `minmax(0, …)`.
        *
-       * Titled in every state, a reader following a dead bookmark met a card
-       * headed `Findings` whose body said this service has no such
-       * investigation — a heading promising content the sentence beneath it
-       * then denies. `MarketTopology`'s region-owns-its-own-failure shape is
-       * the precedent and it does not transfer unaltered: that region's name
-       * is its **subject** (*the market topology could not be drawn*), where
-       * `Findings` is a **content type** one level below the thing that is
-       * missing. The failure here is a fact about the whole page.
-       *
-       * So the surface loses its header in that one state and becomes what
-       * `PanelProps.title` already documents as a real case — a plain surface.
-       * `exactOptionalPropertyTypes` is on, so *absent* and *present as
-       * `undefined`* are different types, which is why this is two spellings
-       * of the element rather than a conditional prop value.
+       * It wraps BOTH panels rather than only the new one, because a grid
+       * item's placement is the grid's to decide: the findings panel is the
+       * primary column and `Comparison` is the one beside it, and a shell
+       * around one of them would leave the other outside the layout it is half
+       * of.
        */}
-      <Panel
-        /*
-         * **The box itself, for the dropped-focus backstop above** — `Panel`'s
-         * own `ref`, which exists for exactly this shape of question: a
-         * behaviour belonging to the whole surface rather than to anything on
-         * it. `Region` is the only other caller and takes it for the same
-         * reason.
-         */
-        ref={panel}
-        /*
-         * **A named surface on a route is a keyboard stop, unconditionally**
-         * (ADR 0039, and Story 8.1's AC 8 — found by Task 8.1.4 running the
-         * check rather than by reading the component).
+      <div className={cx(styles.columns)}>
+        {/*
+         * **The panel is headed `Findings` except when there is no
+         * investigation at all, and that was found by looking at the rendered
+         * page rather than by any check** (Task 8.1.1, `pnpm probe
+         * /investigations/made-up-id`).
          *
-         * `expectEveryRegionIsATabStop`'s population is `section[aria-labelledby]`
-         * — every NAMED section in the application, which `Panel` is the only
-         * producer of — and a titled `Panel` without this prop renders
-         * `tabIndex` absent, which `HTMLElement.tabIndex` reports as `-1`. So
-         * this route's one named surface was in that population and was not a
-         * stop: measured at `Findings @ tabIndex -1` against the running pair,
-         * before this prop was passed.
+         * Titled in every state, a reader following a dead bookmark met a card
+         * headed `Findings` whose body said this service has no such
+         * investigation — a heading promising content the sentence beneath it
+         * then denies. `MarketTopology`'s region-owns-its-own-failure shape is
+         * the precedent and it does not transfer unaltered: that region's name
+         * is its **subject** (*the market topology could not be drawn*), where
+         * `Findings` is a **content type** one level below the thing that is
+         * missing. The failure here is a fact about the whole page.
          *
-         * `scrollable` is `overflow: auto` **and** `tabIndex={0}` on one
-         * element, which is the whole of what `Region` adds here — this route
-         * deliberately does not use `Region` itself, whose other two halves (an
-         * error boundary and the deferred-work tag) belong to a dashboard of
-         * independent regions rather than to one page with one subject.
-         *
-         * **The overflow half is inert and that is deliberate, not an
-         * oversight.** This panel's height is `auto` on a page with nothing
-         * below it, so there is no scrollport to scroll; ADR 0039's own rule is
-         * that every region gets the stop rather than only the ones currently
-         * overflowing, because which of them scrolls is a function of the
-         * viewport and of what a later story puts inside — and a tab stop that
-         * appears and disappears under a reader is the failure mode.
-         *
-         * **Passed with the title and never without it** — corrected at this
-         * task's own close, after a first draft passed it unconditionally on
-         * the reasoning that *a stop existing in two of three states is the
-         * thing being refused*.
-         *
-         * That reasoning was right about the two titled states and wrong about
-         * the third. `Panel` derives `aria-labelledby` from the title and has
-         * no `aria-label` of its own, so an untitled panel with `scrollable`
-         * is a `<section tabIndex={0}>` with **no accessible name at all** — a
-         * focusable stop a keyboard reader arrives at and a screen reader
-         * announces as nothing. Giving it a name instead would mean either
-         * putting `Findings` back over a sentence saying there are none (the
-         * defect the title is conditional for, above) or inventing a second,
-         * quieter name for one state, which is a surface renaming itself under
-         * a reader.
-         *
-         * So the untitled state keeps no stop, and nothing is lost by it:
-         * `expectEveryRegionIsATabStop`'s population is
-         * `section[aria-labelledby]` — a NAMED section — and an unnamed one is
-         * not in it, so AC 8 is satisfied in every state rather than evaded in
-         * one. What that state contains is a sentence, a `Try again` button
-         * that is its own tab stop, and a reference; the page's `<h1>` is what
-         * answers *what is this*, which is the same division
-         * `InvestigationRun`'s own title-dropping comment above argues for —
-         * the failure is a fact about the whole page rather than about a
-         * region of it.
-         */
-        {...(replay.state === "failed"
-          ? {}
-          : { title: "Findings", scrollable: true })}
-        /*
-         * **The subject's ticker, as the one anchor this page draws** (Task
-         * 8.1.2, Story 8.1's AC 7 and the *names the subject* half of AC 9).
-         *
-         * ## Resolved at render from the decoded event, never navigated to
-         *
-         * `securityPath(subject)` off the checklist's own `symbol`, which came
-         * off this run's `INVESTIGATION_STARTED`. There is no `navigate()`
-         * anywhere on this route — `one-home-for-imperative-navigation` covers
-         * every shipped file in three trees — and the reason generalises beyond
-         * the check: a destination derived at render cannot be raced by whatever
-         * arrives next on the stream.
-         *
-         * ## In `meta` rather than beside the `<h1>` or in the body
-         *
-         * `Panel`'s `meta` is *anything that qualifies the panel rather than
-         * being its content*, which is what a subject is to a set of findings —
-         * and it is the same slot `/securities/:symbol` puts its own
-         * `Investigate` control in. Beside the heading it would read as a second
-         * spelling of the page's own title, which is exactly what Task 8.1.1's
-         * stable-`<h1>` rule refuses; inside the body it would sit above the
-         * rows as a seventh line of content.
-         *
-         * **It appears when the subject does, which grows a tab stop rather
-         * than swapping one.** ~~Nothing in the `attaching` state is focusable
-         * at all, so no reader is standing on an element this replaces~~ —
-         * **false since Task 8.1.4**, which made the titled states `scrollable`
-         * and so made the `attaching` panel itself a real stop; corrected at
-         * Story 8.1's close, where the same staleness was the whole of a
-         * reproduced defect one state over (see the backstop above).
-         *
-         * What survives the correction is this clause's own conclusion, for a
-         * different reason: `meta` only ever **appears**, and appears in the
-         * one state (`attached`) that this anchor's own subject can be known
-         * in, so there is still nothing here for the failure mode ADR 0039 is
-         * written against to act on — that one needs something to **disappear**
-         * under a reader, which is what the `failed` state does and this does
-         * not.
-         *
-         * `meta` is absent entirely until the subject is known, rather than
-         * present and empty: `exactOptionalPropertyTypes` is on, and `Panel`
-         * draws no `.meta` box for an absent one.
-         */
-        {...(subject === undefined
-          ? {}
-          : {
-              meta: (
-                <>
-                  <Link
-                    className={cx(styles.subject)}
-                    to={securityPath(subject)}
-                  >
-                    {subject}
-                  </Link>
-                  {/*
-                   * **The band, as a word, after the ticker** (Task 8.3.1,
-                   * Story 8.3's AC 1) — a sibling in the same slot rather than
-                   * a second `meta`, because what qualifies this panel is *the
-                   * subject, and how unusual it is today*.
-                   *
-                   * **Never a chip**, which is this story's whole decision: the
-                   * band says how unusual the **security** is today and a
-                   * finding's confidence mark says how well evidenced **one
-                   * claim** is, so the two are put at the levels of the page
-                   * that match rather than drawn side by side. It spends none
-                   * of the amber ramp — `market.css` resolves
-                   * `--anomaly-high`, `--feed-stale`, `--service-degraded` and
-                   * `--provenance-synthetic` all to one hue, and
-                   * `amber-appears-once-in-the-rail` keeps that ramp to its two
-                   * existing readers.
-                   *
-                   * **No live region, no role, no `tabIndex`, no handler.**
-                   * Plain text: this route's one live region is
-                   * `useInvestigationReplay`'s and stays single-writer, and a
-                   * state that persists is something a reader goes and reads
-                   * rather than something announced at them.
-                   */}
-                  <BandWord word={shown} />
-                </>
-              ),
-            })}
-      >
-        {replay.state === "failed" ? (
+         * So the surface loses its header in that one state and becomes what
+         * `PanelProps.title` already documents as a real case — a plain surface.
+         * `exactOptionalPropertyTypes` is on, so *absent* and *present as
+         * `undefined`* are different types, which is why this is two spellings
+         * of the element rather than a conditional prop value.
+         */}
+        <Panel
           /*
-           * **This state survives its own retry**, which is a repair rather
-           * than a detail. A press used to put the page back into `attaching`
-           * — unmounting the control that held focus, with nothing recovering
-           * it, and re-drawing the cover under a panel headed `Findings` over
-           * an empty body. The hook now keeps the failure on screen and flags
-           * it `retrying`, so the same element stays mounted and changes its
-           * own word: `CurrentInvestigationsFailed`'s shape, so a recovery is
-           * not what keeps this reader's place — nothing is removed to recover
-           * from. The backstop above is for the **arrival** at this state
-           * rather than for anything that happens once it is drawn, and the two
-           * do not overlap: a reader on the control is a reader on a connected
-           * element still in the tab order, which that effect's own first
-           * condition leaves alone.
+           * **The box itself, for the dropped-focus backstop above** — `Panel`'s
+           * own `ref`, which exists for exactly this shape of question: a
+           * behaviour belonging to the whole surface rather than to anything on
+           * it. `Region` is the only other caller and takes it for the same
+           * reason.
            */
-          <AttachmentFailed
-            failure={replay.failure}
-            retrying={replay.retrying}
-            onRetry={retry}
-            sentenceRef={recovery}
-          />
-        ) : replay.state === "attached" ? (
+          ref={panel}
           /*
-           * **The six claims, from this run's own event log** (Task 8.1.2) —
-           * the same component `/securities/:symbol` draws, so AC 3's *the
-           * identical six claims both times* is a property of one rendering
-           * rather than of two that agree today.
+           * **A named surface on a route is a keyboard stop, unconditionally**
+           * (ADR 0039, and Story 8.1's AC 8 — found by Task 8.1.4 running the
+           * check rather than by reading the component).
            *
-           * `announcement` is this page's single live-region writer, owned by
-           * `useInvestigationReplay` and speaking exactly one sentence class:
-           * the run's own outcome, or the connection-lost sentence. The
-           * component's own `role="status"` is where it lands — see that hook's
-           * `announcement` docblock for why nothing per-step is ever spoken
-           * here, and Story 8.4 inherits that one region rather than finding it
-           * already has two writers.
+           * `expectEveryRegionIsATabStop`'s population is `section[aria-labelledby]`
+           * — every NAMED section in the application, which `Panel` is the only
+           * producer of — and a titled `Panel` without this prop renders
+           * `tabIndex` absent, which `HTMLElement.tabIndex` reports as `-1`. So
+           * this route's one named surface was in that population and was not a
+           * stop: measured at `Findings @ tabIndex -1` against the running pair,
+           * before this prop was passed.
+           *
+           * `scrollable` is `overflow: auto` **and** `tabIndex={0}` on one
+           * element, which is the whole of what `Region` adds here — this route
+           * deliberately does not use `Region` itself, whose other two halves (an
+           * error boundary and the deferred-work tag) belong to a dashboard of
+           * independent regions rather than to one page with one subject.
+           *
+           * **The overflow half is inert and that is deliberate, not an
+           * oversight.** This panel's height is `auto` on a page with nothing
+           * below it, so there is no scrollport to scroll; ADR 0039's own rule is
+           * that every region gets the stop rather than only the ones currently
+           * overflowing, because which of them scrolls is a function of the
+           * viewport and of what a later story puts inside — and a tab stop that
+           * appears and disappears under a reader is the failure mode.
+           *
+           * **Passed with the title and never without it** — corrected at this
+           * task's own close, after a first draft passed it unconditionally on
+           * the reasoning that *a stop existing in two of three states is the
+           * thing being refused*.
+           *
+           * That reasoning was right about the two titled states and wrong about
+           * the third. `Panel` derives `aria-labelledby` from the title and has
+           * no `aria-label` of its own, so an untitled panel with `scrollable`
+           * is a `<section tabIndex={0}>` with **no accessible name at all** — a
+           * focusable stop a keyboard reader arrives at and a screen reader
+           * announces as nothing. Giving it a name instead would mean either
+           * putting `Findings` back over a sentence saying there are none (the
+           * defect the title is conditional for, above) or inventing a second,
+           * quieter name for one state, which is a surface renaming itself under
+           * a reader.
+           *
+           * So the untitled state keeps no stop, and nothing is lost by it:
+           * `expectEveryRegionIsATabStop`'s population is
+           * `section[aria-labelledby]` — a NAMED section — and an unnamed one is
+           * not in it, so AC 8 is satisfied in every state rather than evaded in
+           * one. What that state contains is a sentence, a `Try again` button
+           * that is its own tab stop, and a reference; the page's `<h1>` is what
+           * answers *what is this*, which is the same division
+           * `InvestigationRun`'s own title-dropping comment above argues for —
+           * the failure is a fact about the whole page rather than about a
+           * region of it.
            */
-          <InvestigationChecklist
-            checklist={replay.checklist}
-            announcement={announcement}
-            pastCoverThreshold={pastCoverThreshold}
-            /*
-             * **`false` here means *this page has read no universe and makes no
-             * claim*, which is not what the prop's name says — so it is said
-             * here instead** (Task 8.1.2).
-             *
-             * The prop is a security-page concern: `SecurityExplorer` holds
-             * `GET /securities`' answer and the symbol off its own address, and
-             * draws a sentence when the subject is one this product has stopped
-             * tracking, because `get_related_securities` refuses such a subject
-             * outright and `/`'s topology then visibly does nothing.
-             *
-             * This route is addressed by an investigation id and fetches no
-             * universe, so it cannot answer the question in either direction.
-             * `false` draws nothing, which is the correct treatment of *we do
-             * not know* under ADR 0029 — a surface may make the confident claim
-             * only once the thing that would license it has been read — and
-             * emphatically **not** an assertion that the subject is tracked.
-             *
-             * It is passed explicitly rather than the prop being made optional
-             * with a default: a required prop is what forces the next surface
-             * that draws this component to take the decision rather than
-             * inherit a silent one.
-             */
-            subjectUntracked={false}
-            /*
-             * **This page IS the workspace link's destination, so it does not
-             * draw the link** (Task 8.1.4).
-             *
-             * Task 8.1.3's `Open investigation` link is keyed on
-             * `investigationId !== undefined`, which was unambiguous while
-             * `/securities/:symbol` was the only surface drawing this
-             * component. Here that condition is **always** true —
-             * `useInvestigationReplay` sets the id from the very run this page
-             * replays — so the link resolved to the address already in the
-             * reader's own bar: measured as
-             * `Open investigation|/investigations/0027f208-…` on the route of
-             * that same id. A link to the current page is not a destination,
-             * and `copy link address`, middle-click and the status bar all
-             * make that visible to a reader rather than only to a reviewer.
-             *
-             * Suppressed rather than the component being made to ask the
-             * question: this component is addressed by nothing and cannot
-             * know which page is drawing it. The caller knows, and
-             * `subjectUntracked` immediately above is the same shape — *the
-             * next surface that draws this component takes the decision
-             * rather than inherits a silent one*.
-             */
-            suppressWorkspaceLink
-            /*
-             * **This is the one surface where a claim's evidence opens** (Task
-             * 8.2.3, Story 8.2's ACs 3–7).
-             *
-             * Settled at this story's own Gate 1: the disclosure belongs to the
-             * workspace route alone. `/securities/:symbol` draws the same
-             * component inside `Abnormal-move indicators`, where the panel is
-             * already 603px before any press and 781px with six rows at
-             * 390×780 — a measurement that put it outside the fit-budget the
-             * Product Owner then withdrew — and six expandable cards there
-             * would grow a region whose subject is the security, not the run.
-             * This page's whole subject is one investigation, so the provenance
-             * of each claim is what a reader came for.
-             *
-             * Passed as a bare flag rather than `showEvidence={true}`, matching
-             * `suppressWorkspaceLink` directly above: both are this caller
-             * answering *which surface am I*, and the security page answers the
-             * same two questions by omitting both.
-             */
-            showEvidence
-            /*
-             * **This page is the investigation TIMELINE** (Task 8.4.1, Story
-             * 8.4's ACs 1–2) — the rows draw in the order the steps actually
-             * started, and the list is one roving-`tabIndex` group.
-             *
-             * The third flag in a row answering *which surface am I*, and it
-             * is the same answer for the same reason: this page's whole
-             * subject is one run, so when each step ran relative to the others
-             * is what a reader came for, and the rows are worth a tab stop
-             * because they **are** the page. On `/securities/:symbol` the same
-             * rows are a progress readout beside a score — re-ordering a list
-             * a reader is watching fill, and six new stops inside a panel
-             * already measured at 781px with six rows at 390×780, are both
-             * costs that surface has nothing to spend them on.
-             */
-            timeline
-          />
-        ) : pastCoverThreshold ? (
+          {...(replay.state === "failed"
+            ? {}
+            : { title: "Findings", scrollable: true })}
           /*
-           * The cover, and only once the wait is worth drawing — see
-           * `use-investigation-replay.ts`' own threshold, which is ADR
-           * 0028's 160 ms. `aria-hidden` because what a listener is handed is
-           * the heading and this panel's own name, which already say what page
-           * this is; a block with no text in it has nothing to add.
+           * **The subject's ticker, as the one anchor this page draws** (Task
+           * 8.1.2, Story 8.1's AC 7 and the *names the subject* half of AC 9).
+           *
+           * ## Resolved at render from the decoded event, never navigated to
+           *
+           * `securityPath(subject)` off the checklist's own `symbol`, which came
+           * off this run's `INVESTIGATION_STARTED`. There is no `navigate()`
+           * anywhere on this route — `one-home-for-imperative-navigation` covers
+           * every shipped file in three trees — and the reason generalises beyond
+           * the check: a destination derived at render cannot be raced by whatever
+           * arrives next on the stream.
+           *
+           * ## In `meta` rather than beside the `<h1>` or in the body
+           *
+           * `Panel`'s `meta` is *anything that qualifies the panel rather than
+           * being its content*, which is what a subject is to a set of findings —
+           * and it is the same slot `/securities/:symbol` puts its own
+           * `Investigate` control in. Beside the heading it would read as a second
+           * spelling of the page's own title, which is exactly what Task 8.1.1's
+           * stable-`<h1>` rule refuses; inside the body it would sit above the
+           * rows as a seventh line of content.
+           *
+           * **It appears when the subject does, which grows a tab stop rather
+           * than swapping one.** ~~Nothing in the `attaching` state is focusable
+           * at all, so no reader is standing on an element this replaces~~ —
+           * **false since Task 8.1.4**, which made the titled states `scrollable`
+           * and so made the `attaching` panel itself a real stop; corrected at
+           * Story 8.1's close, where the same staleness was the whole of a
+           * reproduced defect one state over (see the backstop above).
+           *
+           * What survives the correction is this clause's own conclusion, for a
+           * different reason: `meta` only ever **appears**, and appears in the
+           * one state (`attached`) that this anchor's own subject can be known
+           * in, so there is still nothing here for the failure mode ADR 0039 is
+           * written against to act on — that one needs something to **disappear**
+           * under a reader, which is what the `failed` state does and this does
+           * not.
+           *
+           * `meta` is absent entirely until the subject is known, rather than
+           * present and empty: `exactOptionalPropertyTypes` is on, and `Panel`
+           * draws no `.meta` box for an absent one.
            */
-          <div aria-hidden="true" className={styles.pending} />
-        ) : /*
-         * The first ~160 ms: nothing at all. Not an empty string and not a
-         * sentence — an attach resolves well inside this window in the
-         * ordinary case (Story 7.1 measured a p50 of 52.8 ms
-         * press→stream-confirmed), so anything drawn here is a flash nobody
-         * can read.
+          {...(subject === undefined
+            ? {}
+            : {
+                meta: (
+                  <>
+                    <Link
+                      className={cx(styles.subject)}
+                      to={securityPath(subject)}
+                    >
+                      {subject}
+                    </Link>
+                    {/*
+                     * **The band, as a word, after the ticker** (Task 8.3.1,
+                     * Story 8.3's AC 1) — a sibling in the same slot rather than
+                     * a second `meta`, because what qualifies this panel is *the
+                     * subject, and how unusual it is today*.
+                     *
+                     * **Never a chip**, which is this story's whole decision: the
+                     * band says how unusual the **security** is today and a
+                     * finding's confidence mark says how well evidenced **one
+                     * claim** is, so the two are put at the levels of the page
+                     * that match rather than drawn side by side. It spends none
+                     * of the amber ramp — `market.css` resolves
+                     * `--anomaly-high`, `--feed-stale`, `--service-degraded` and
+                     * `--provenance-synthetic` all to one hue, and
+                     * `amber-appears-once-in-the-rail` keeps that ramp to its two
+                     * existing readers.
+                     *
+                     * **No live region, no role, no `tabIndex`, no handler.**
+                     * Plain text: this route's one live region is
+                     * `useInvestigationReplay`'s and stays single-writer, and a
+                     * state that persists is something a reader goes and reads
+                     * rather than something announced at them.
+                     */}
+                    <BandWord word={shown} />
+                  </>
+                ),
+              })}
+        >
+          {replay.state === "failed" ? (
+            /*
+             * **This state survives its own retry**, which is a repair rather
+             * than a detail. A press used to put the page back into `attaching`
+             * — unmounting the control that held focus, with nothing recovering
+             * it, and re-drawing the cover under a panel headed `Findings` over
+             * an empty body. The hook now keeps the failure on screen and flags
+             * it `retrying`, so the same element stays mounted and changes its
+             * own word: `CurrentInvestigationsFailed`'s shape, so a recovery is
+             * not what keeps this reader's place — nothing is removed to recover
+             * from. The backstop above is for the **arrival** at this state
+             * rather than for anything that happens once it is drawn, and the two
+             * do not overlap: a reader on the control is a reader on a connected
+             * element still in the tab order, which that effect's own first
+             * condition leaves alone.
+             */
+            <AttachmentFailed
+              failure={replay.failure}
+              retrying={replay.retrying}
+              onRetry={retry}
+              sentenceRef={recovery}
+            />
+          ) : replay.state === "attached" ? (
+            /*
+             * **The six claims, from this run's own event log** (Task 8.1.2) —
+             * the same component `/securities/:symbol` draws, so AC 3's *the
+             * identical six claims both times* is a property of one rendering
+             * rather than of two that agree today.
+             *
+             * `announcement` is this page's single live-region writer, owned by
+             * `useInvestigationReplay` and speaking exactly one sentence class:
+             * the run's own outcome, or the connection-lost sentence. The
+             * component's own `role="status"` is where it lands — see that hook's
+             * `announcement` docblock for why nothing per-step is ever spoken
+             * here, and Story 8.4 inherits that one region rather than finding it
+             * already has two writers.
+             */
+            <InvestigationChecklist
+              checklist={replay.checklist}
+              announcement={announcement}
+              pastCoverThreshold={pastCoverThreshold}
+              /*
+               * **`false` here means *this page has read no universe and makes no
+               * claim*, which is not what the prop's name says — so it is said
+               * here instead** (Task 8.1.2).
+               *
+               * The prop is a security-page concern: `SecurityExplorer` holds
+               * `GET /securities`' answer and the symbol off its own address, and
+               * draws a sentence when the subject is one this product has stopped
+               * tracking, because `get_related_securities` refuses such a subject
+               * outright and `/`'s topology then visibly does nothing.
+               *
+               * This route is addressed by an investigation id and fetches no
+               * universe, so it cannot answer the question in either direction.
+               * `false` draws nothing, which is the correct treatment of *we do
+               * not know* under ADR 0029 — a surface may make the confident claim
+               * only once the thing that would license it has been read — and
+               * emphatically **not** an assertion that the subject is tracked.
+               *
+               * It is passed explicitly rather than the prop being made optional
+               * with a default: a required prop is what forces the next surface
+               * that draws this component to take the decision rather than
+               * inherit a silent one.
+               */
+              subjectUntracked={false}
+              /*
+               * **This page IS the workspace link's destination, so it does not
+               * draw the link** (Task 8.1.4).
+               *
+               * Task 8.1.3's `Open investigation` link is keyed on
+               * `investigationId !== undefined`, which was unambiguous while
+               * `/securities/:symbol` was the only surface drawing this
+               * component. Here that condition is **always** true —
+               * `useInvestigationReplay` sets the id from the very run this page
+               * replays — so the link resolved to the address already in the
+               * reader's own bar: measured as
+               * `Open investigation|/investigations/0027f208-…` on the route of
+               * that same id. A link to the current page is not a destination,
+               * and `copy link address`, middle-click and the status bar all
+               * make that visible to a reader rather than only to a reviewer.
+               *
+               * Suppressed rather than the component being made to ask the
+               * question: this component is addressed by nothing and cannot
+               * know which page is drawing it. The caller knows, and
+               * `subjectUntracked` immediately above is the same shape — *the
+               * next surface that draws this component takes the decision
+               * rather than inherits a silent one*.
+               */
+              suppressWorkspaceLink
+              /*
+               * **This is the one surface where a claim's evidence opens** (Task
+               * 8.2.3, Story 8.2's ACs 3–7).
+               *
+               * Settled at this story's own Gate 1: the disclosure belongs to the
+               * workspace route alone. `/securities/:symbol` draws the same
+               * component inside `Abnormal-move indicators`, where the panel is
+               * already 603px before any press and 781px with six rows at
+               * 390×780 — a measurement that put it outside the fit-budget the
+               * Product Owner then withdrew — and six expandable cards there
+               * would grow a region whose subject is the security, not the run.
+               * This page's whole subject is one investigation, so the provenance
+               * of each claim is what a reader came for.
+               *
+               * Passed as a bare flag rather than `showEvidence={true}`, matching
+               * `suppressWorkspaceLink` directly above: both are this caller
+               * answering *which surface am I*, and the security page answers the
+               * same two questions by omitting both.
+               */
+              showEvidence
+              /*
+               * **This page is the investigation TIMELINE** (Task 8.4.1, Story
+               * 8.4's ACs 1–2) — the rows draw in the order the steps actually
+               * started, and the list is one roving-`tabIndex` group.
+               *
+               * The third flag in a row answering *which surface am I*, and it
+               * is the same answer for the same reason: this page's whole
+               * subject is one run, so when each step ran relative to the others
+               * is what a reader came for, and the rows are worth a tab stop
+               * because they **are** the page. On `/securities/:symbol` the same
+               * rows are a progress readout beside a score — re-ordering a list
+               * a reader is watching fill, and six new stops inside a panel
+               * already measured at 781px with six rows at 390×780, are both
+               * costs that surface has nothing to spend them on.
+               */
+              timeline
+              /*
+               * **Which row the reader is standing on, reported upward** (Task
+               * 8.5.2) — the whole of the wiring between the timeline and the
+               * comparison region beside it, and the only prop in this call that
+               * is not a flag answering *which surface am I*.
+               *
+               * Passed only here, and the component reports only on the
+               * timeline: on `/securities/:symbol` no row carries a `tabIndex`,
+               * so there is no stop there to report (that prop's own docblock
+               * carries the full argument).
+               */
+              onFocusedStep={setFocusedStep}
+            />
+          ) : pastCoverThreshold ? (
+            /*
+             * The cover, and only once the wait is worth drawing — see
+             * `use-investigation-replay.ts`' own threshold, which is ADR
+             * 0028's 160 ms. `aria-hidden` because what a listener is handed is
+             * the heading and this panel's own name, which already say what page
+             * this is; a block with no text in it has nothing to add.
+             */
+            <div aria-hidden="true" className={styles.pending} />
+          ) : /*
+           * The first ~160 ms: nothing at all. Not an empty string and not a
+           * sentence — an attach resolves well inside this window in the
+           * ordinary case (Story 7.1 measured a p50 of 52.8 ms
+           * press→stream-confirmed), so anything drawn here is a flash nobody
+           * can read.
+           *
+           * **Drawing nothing is safe here and would not be in a `Region`.**
+           * `Region`'s own `reserved` hatch is keyed on
+           * `children === undefined`, and that hatch has had no reachable call
+           * site on any route since Story 7.6 — reaching for a region in this
+           * state would resurrect a positive control a browser spec retired
+           * and claim this page is one nobody has built. `Panel`'s `reserved`
+           * is an explicit prop, never passed here, so an empty body is an
+           * empty body.
+           */
+          undefined}
+        </Panel>
+
+        {/*
+         * **The comparison region** (Task 8.5.2, Story 8.5's ACs 2 and 4) —
+         * drawn beside the findings at `≥1440px` and beneath them below it.
          *
-         * **Drawing nothing is safe here and would not be in a `Region`.**
-         * `Region`'s own `reserved` hatch is keyed on
-         * `children === undefined`, and that hatch has had no reachable call
-         * site on any route since Story 7.6 — reaching for a region in this
-         * state would resurrect a positive control a browser spec retired
-         * and claim this page is one nobody has built. `Panel`'s `reserved`
-         * is an explicit prop, never passed here, so an empty body is an
-         * empty body.
-         */
-        undefined}
-      </Panel>
+         * ## Rendered in the `attached` state and in no other, which is a
+         * ## reading of *stable in every state* rather than a departure from it
+         *
+         * `STORY.md` requires the title to be stable in every state **including
+         * the no-chart one**, and its reason is that this region's subject —
+         * *the comparison for the step you are on* — exists whether or not a
+         * chart can be drawn for it. That is a statement about the region's own
+         * three content states, and all three keep the title: no-chart,
+         * refused, and (from Task 8.5.3) a drawn chart.
+         *
+         * It is not a statement about the route's attach states, where there is
+         * no run, no step and therefore no subject at all. A region headed
+         * `Comparison` over a page saying this service holds no such
+         * investigation is precisely the header-over-nothing defect Task 8.1.1
+         * found by looking at the rendered page — and the findings panel
+         * directly above drops its own title in that same state for that same
+         * reason. The two surfaces answer the failure the same way rather than
+         * one of them insisting it still has something to say.
+         *
+         * Both `expectEveryRegionIsATabStop(page, { atLeast: 2 })` assertions
+         * are taken in the `attached` state, after a real run, so the floor
+         * they establish is the one this route actually draws.
+         */}
+        {replay.state === "attached" ? (
+          <ComparisonRegion
+            step={
+              focusedStep === undefined
+                ? undefined
+                : replay.checklist.steps[focusedStep]
+            }
+          />
+        ) : null}
+      </div>
     </div>
   );
 }
+
+/**
+ * **What the comparison region says before any chart exists** (Task 8.5.2).
+ *
+ * This task draws **no series at all** — Tasks 8.5.3 and 8.5.4 own the renderer
+ * — and that is deliberate rather than partial: the absence vocabulary is the
+ * one state every gated machine will ever reach, because CI's store has zero
+ * bars and no chart this story builds will ever render there, so it is worth
+ * shipping and proving on its own.
+ *
+ * ## Four sentences, and only two of them are permanent
+ *
+ * The two in `packages/shared`' `describeComparisonAbsence` are the product's
+ * own vocabulary and outlive this task: a claim kind with no chart, and a
+ * comparison that was refused. The two declared below are this surface's own,
+ * and {@link COMPARISON_NOT_DRAWN_YET} is explicitly temporary — see its
+ * docblock for the condition that deletes it.
+ */
+function ComparisonRegion({
+  step,
+}: {
+  /** The step the timeline's stop is on, or `undefined` where a reader has
+   * focused nothing yet or the position no longer resolves to a row. */
+  readonly step: ChecklistStepView | undefined;
+}) {
+  /*
+   * **The kind decides, and the comparator is a separate question** — never
+   * derived from one another, which is `ChecklistStepView.comparedWith`'s own
+   * stated rule: a refused comparison carries a real `findingType` and no
+   * comparator, and four of the six kinds never have one at all.
+   *
+   * A row with no `findingType` has reported no claim yet — queued, running,
+   * `failed`, or a carried-forward row whose stale claim was dropped — and
+   * there is nothing to compare rather than nothing to draw.
+   */
+  const absence =
+    step?.findingType === undefined
+      ? undefined
+      : describeComparisonAbsence(step.findingType, step.comparedWith);
+
+  const sentence =
+    step === undefined
+      ? NO_STEP_SELECTED
+      : step.findingType === undefined
+        ? NO_CLAIM_ON_THIS_STEP
+        : (absence?.sentence ?? COMPARISON_NOT_DRAWN_YET);
+
+  return (
+    <Panel title={COMPARISON_TITLE} scrollable>
+      {/*
+       * **The static structural sentence** (Story 8.5's design work) — the
+       * stroke channel a chart spends has no textual equivalent anywhere on
+       * this page, and this is the half of that repair this task can honestly
+       * make.
+       *
+       * ## Static, and NOT a live region
+       *
+       * `MarketTopology`'s own two-paragraph split, and this is the first of
+       * its two halves: the structural sentence a reader meets on the way in,
+       * never the `role="status"` that speaks on a selection change. This
+       * page's one live region is `useInvestigationReplay`'s and stays
+       * single-writer — a second one here would speak on every arrow press,
+       * which is the cadence question `docs/GAPS.md`' standing screen-reader
+       * section already carries at its extreme for the topology's own cluster
+       * walk.
+       *
+       * ## It names the MECHANISM rather than the content
+       *
+       * What is invisible to a listener is not the sentence below — they are
+       * read that — but the **relationship**: that this region is driven by
+       * where their focus is in a list in the other column, with no gesture of
+       * their own. Restating the drawn sentence here would be one fact with two
+       * homes in one panel, which is the thing ADR 0029 forbids by name. The
+       * content half — which series are drawn and which is the subject —
+       * arrives with the chart in Task 8.5.3.
+       */}
+      <p className={cx(a11y.visuallyHidden)}>{COMPARISON_STRUCTURE}</p>
+      <p className={cx(styles.absence)} data-comparison="absence">
+        {sentence}
+      </p>
+    </Panel>
+  );
+}
+
+/**
+ * **The region's name: a SUBJECT, stable in every state** (Story 8.5's design
+ * work).
+ *
+ * `Comparison` rather than `Comparison chart`, which is a content type one level
+ * below the thing the region is about — the distinction Task 8.1.1 drew when it
+ * dropped `Findings` in the failure state, and the reason that was the right
+ * call there and the wrong one here: *the comparison for the step you are on*
+ * exists whether or not a chart can be drawn for it, so the title never has to
+ * retreat.
+ *
+ * `VISUAL-LANGUAGE.md`' reserved spec names the treatment ("comparison series")
+ * and no region title, so this is settled here rather than taken from it.
+ */
+export const COMPARISON_TITLE = "Comparison";
+
+/**
+ * **What a listener is told about how this region is driven.**
+ *
+ * It names no key, deliberately: `TIMELINE_KEY_HINT` is the list's own
+ * description and already says what `Up`, `Down`, `Enter` and `Escape` do. A
+ * second copy here would be the same fact in two homes, and would be read to a
+ * reader who has not reached the list at all.
+ */
+export const COMPARISON_STRUCTURE =
+  "This region shows the comparison for whichever step currently holds focus" +
+  " in the findings timeline. It is not a separate selection: moving between" +
+  " steps changes what is shown here.";
+
+/**
+ * **No row has been focused yet** — every first paint, since
+ * `InvestigationRun`'s own `focusedStep` deliberately starts at nothing.
+ *
+ * `NO_COMPARISON`'s register: the state, plainly, and what a reader would do
+ * about it. It is the one sentence here that names an action, because it is the
+ * one state a reader's own next gesture resolves.
+ */
+export const NO_STEP_SELECTED =
+  "No step is selected. Move to a step in the findings timeline to see what" +
+  " its claim compares.";
+
+/**
+ * **The focused row has reported no claim yet** — queued, running, `failed`, or
+ * a row whose carried-forward claim was dropped.
+ *
+ * Distinct from the two `describeComparisonAbsence` sentences on purpose: those
+ * say *this claim has no chart*, which is a fact about a claim that exists.
+ * This says there is no claim yet, which is a fact about the **run** — and
+ * collapsing the two would tell a reader a step's claim cannot be drawn when
+ * the step has not produced one.
+ */
+export const NO_CLAIM_ON_THIS_STEP =
+  "This step has not reported a claim yet, so there is nothing to compare.";
+
+/**
+ * **The one temporary string in this region, and the condition that deletes
+ * it.**
+ *
+ * A claim kind a chart DOES represent — a price observation, a price move, a
+ * relative move against a sector benchmark, a correlated pair — selected on a
+ * surface that cannot yet draw one. This task builds no renderer at all, so
+ * saying so plainly is the honest answer; drawing nothing would be a region
+ * that looks broken, and a hatch would claim this is a surface nobody has
+ * built, which is false the moment Task 8.5.3 lands.
+ *
+ * **Reversal trigger, a condition rather than a task number:** the first commit
+ * that draws a series in this region. At that point this constant, its branch
+ * and its own test go, and the three remaining sentences are the region's
+ * permanent vocabulary.
+ */
+export const COMPARISON_NOT_DRAWN_YET =
+  "A chart represents this claim, and this surface does not draw one yet.";
 
 /**
  * **The micro label over the word. Uppercased by the stylesheet, not here.**

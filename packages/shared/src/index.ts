@@ -827,6 +827,23 @@ export {
   NO_EVIDENCE_RECORDED,
   describeEvidenceAbsence,
 } from "./evidence-absence.js";
+// The one home for *why the comparison region is drawing a sentence rather
+// than a chart* (Task 8.5.2) — `describeEvidenceAbsence`'s sibling one level
+// up: that module describes a read that did not happen, this one describes a
+// picture that cannot be drawn for a claim whose read happened perfectly well.
+// Two different absences (a group fact with no subject, a rate measured against
+// a stored statistic) and a refusal, in `NO_COMPARISON`'s own register and with
+// no population literal anywhere.
+export {
+  COMPARING_FINDING_TYPES,
+  COMPARISON_NO_CHART_REASONS,
+  COMPARISON_REFUSED,
+  NO_CHART_FINDING_TYPES,
+  NO_CHART_FOR_THIS_CLAIM,
+  describeComparisonAbsence,
+  isComparingFindingType,
+} from "./comparison-absence.js";
+export type { ComparisonAbsence } from "./comparison-absence.js";
 // The claim's own short grammar (Task 7.3.1) — the half of the claim
 // vocabulary that FAILED Gate 1's per-string test, because the breadth
 // region's own footer is a multi-clause sentence and a claim is one line under

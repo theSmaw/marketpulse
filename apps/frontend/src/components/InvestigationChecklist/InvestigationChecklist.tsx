@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -244,6 +245,50 @@ export interface InvestigationChecklistProps {
    * drawn in an order that is not the one it announces.
    */
   readonly timeline?: boolean;
+  /**
+   * **Report which step a reader's focus is actually on** (Task 8.5.2) —
+   * *selection IS focus*, settled at Story 8.5's own Gate 1, so this is the
+   * whole of the selection mechanism the comparison region reads. There is no
+   * second gesture and no `aria-selected`.
+   *
+   * **`undefined` until a reader has reached this list**, which is
+   * {@link useStepStop}'s own `selected` rather than its `stop`: the two differ
+   * on exactly the first paint, where `Tab` has a row to land on and a reader
+   * has chosen none, and a caller told *row 0* there would draw a claim nobody
+   * selected.
+   *
+   * ## A callback rather than the stop lifted to the route
+   *
+   * The two shapes were weighed and this is the cheaper correct one.
+   * {@link useStepStop}'s state is written from a `focus` event **on the
+   * list**, recovered from a `data-step-key` read off the DOM, and compared
+   * against the rows as last drawn — three things that are facts about this
+   * component's own markup. Lifting it would hand the route a hook that reads
+   * elements the route does not render, and duplicating it would put two
+   * answers to *which row is focused* one component apart, which is the defect
+   * rather than the wiring.
+   *
+   * So this is `SecurityExplorerProps.onLiveFocus`' own shape, deliberately:
+   * `App` passes that one a `useState` setter, stable for the life of the
+   * application, and the effect below runs when the **value** changes. This
+   * route passes the same thing.
+   *
+   * ## It carries a QUEUE POSITION, never a step
+   *
+   * A primitive, for two reasons. A `ChecklistStepView` is a fresh object on
+   * every reducer write, so an effect keyed on one would fire on every live
+   * event rather than on a reader's own press. And a position is resolved
+   * against `ChecklistState.steps` by the caller at **render**, so there is
+   * nothing stale to clear — which is why this callback has no withdrawal and
+   * no cleanup, unlike both of the effects it takes its shape from: a position
+   * pointing at a step that is no longer there resolves to nothing on the next
+   * render, by construction.
+   *
+   * The position is the step's own place in `ChecklistState.steps` — the queue
+   * order, never the drawn order, which on the timeline are different arrays
+   * (see {@link orderRows}).
+   */
+  readonly onFocusedStep?: (queuePosition: number | undefined) => void;
 }
 
 export function InvestigationChecklist({
@@ -254,6 +299,7 @@ export function InvestigationChecklist({
   suppressWorkspaceLink = false,
   showEvidence = false,
   timeline = false,
+  onFocusedStep,
 }: InvestigationChecklistProps) {
   const outcome =
     checklist === undefined ? undefined : describeRunOutcome(checklist);
@@ -279,6 +325,24 @@ export function InvestigationChecklist({
    * the stop it returns ever reaches an `<li>`.
    */
   const stop = useStepStop(rows, timeline);
+
+  /*
+   * **The stop, reported upward once per change** (Task 8.5.2) — see
+   * {@link InvestigationChecklistProps.onFocusedStep} for why this is a
+   * callback carrying a primitive rather than the hook lifted to the route, and
+   * for why it has no cleanup.
+   *
+   * **Gated on `timeline`**, which is the one surface that has a stop at all:
+   * on `/securities/:symbol` no row carries a `tabIndex`, so the value
+   * `useStepStop` resolves there is the first row's position by its own
+   * never-nothing rule rather than anything a reader has focused. Reporting it
+   * would be this component telling a caller a reader had selected a row they
+   * cannot even reach.
+   */
+  useEffect(() => {
+    if (!timeline) return;
+    onFocusedStep?.(stop.selected);
+  }, [timeline, onFocusedStep, stop.selected]);
 
   return (
     <>
@@ -704,10 +768,22 @@ function useStepStop(rows: readonly ChecklistRow[], timeline: boolean) {
   const [focused, setFocused] = useState<number | undefined>(undefined);
 
   const keys = rows.map(({ queuePosition }) => queuePosition);
+  /**
+   * **The row a reader has actually been on**, while it is still a member — and
+   * **nothing at all** before they have reached this list.
+   *
+   * Split out of {@link stop} by Task 8.5.2, and the difference is the whole of
+   * what that task needed: `stop` answers *where does `Tab` land*, which must
+   * never be nothing, and this answers *which row has the reader chosen*, which
+   * on every first paint is nothing. The comparison region reads this one —
+   * drawing a chart for the row `Tab` happens to point at is a claim nobody
+   * asked this surface to make.
+   */
+  const selected = keys.includes(focused ?? -1) ? focused : undefined;
   /** The group's single stop: the remembered row while it is still a member,
    * and the first row otherwise — never nothing while there is a row to hold
    * it, or the list would have no stop for `Tab` to find at all. */
-  const stop = keys.includes(focused ?? -1) ? focused : keys[0];
+  const stop = selected ?? keys[0];
 
   /** The `<ul>`, taken off the focus event rather than from a `ref` —
    * `useRovingStop`'s own reason: the element is only ever read after a focus
@@ -831,7 +907,7 @@ function useStepStop(rows: readonly ChecklistRow[], timeline: boolean) {
   const tabIndexFor = (queuePosition: number): 0 | -1 =>
     timeline && stop === queuePosition ? 0 : -1;
 
-  return { tabIndexFor, onFocus, onKeyDown };
+  return { selected, tabIndexFor, onFocus, onKeyDown };
 }
 
 function Row({
