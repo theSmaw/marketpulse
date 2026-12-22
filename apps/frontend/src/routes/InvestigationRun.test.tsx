@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
+import { createRef } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -24,9 +25,11 @@ import {
   investigationAttachmentSentence,
 } from "../investigations/index.js";
 import { BAND_WORD_ABSENCES, NO_SCORE } from "../market/index.js";
+import type { ComparisonChartHandle } from "./comparison-subject.js";
 import {
   BAND_LABEL,
   COMPARATOR_STROKES,
+  ComparisonRegion,
   COMPARISON_STRUCTURE,
   COMPARISON_WINDOWS_DISAGREE,
   COMPARISON_TITLE,
@@ -1581,5 +1584,130 @@ describe("InvestigationRun", () => {
       // its own title in this same state for this same reason.
       expect(screen.queryByText(COMPARISON_TITLE)).toBeNull();
     });
+  });
+});
+
+// **The comparison region's imperative handle** (Task 8.5.5, Story 8.5's
+// AC 6).
+//
+// Rendered directly rather than through the route, which is the only way to
+// hold the handle at all: the route owns the one real caller and passes its own
+// `useRef`, so a test driving it through `InvestigationRun` would be testing
+// the wiring (which every test in `the comparison region` above already does,
+// by focusing a row) rather than the contract. Both are needed — the wiring is
+// what makes the handle real, and the contract is what a later producer
+// inherits.
+describe("ComparisonChartHandle", () => {
+  /** The region's own drawn sentence, by the attribute it publishes. */
+  const sentenceOf = (container: HTMLElement): string =>
+    container.querySelector('[data-comparison="absence"]')?.textContent ?? "";
+
+  const chartOf = (container: HTMLElement): Element | null =>
+    container.querySelector('[data-comparison="chart"]');
+
+  it("is safe to call while the region draws nothing, and HOLDS what it was told", () => {
+    const handle = createRef<ComparisonChartHandle>();
+    const { container, rerender } = render(
+      <ComparisonRegion attached={false} ref={handle} />,
+    );
+
+    // The route's `attaching` and `failed` states: nothing is drawn, and the
+    // handle is still there to be called — which is the whole reason this
+    // component is mounted in every state rather than rendered conditionally.
+    expect(container.textContent).toBe("");
+    expect(handle.current).not.toBeNull();
+
+    act(() => {
+      handle.current?.setSubject({ kind: "MARKET_BREADTH", symbol: "NVDA" });
+      handle.current?.resetView();
+    });
+    expect(container.textContent).toBe("");
+
+    // **Held, not dropped** — `setHighlight`'s own division one component
+    // over: the first frame this region draws is drawn for the claim it was
+    // told about while there was nothing to draw it on.
+    rerender(<ComparisonRegion attached ref={handle} />);
+    expect(sentenceOf(container)).toContain("market breadth");
+  });
+
+  it("clears with the same method it sets with", async () => {
+    stubFetch(() => Promise.resolve(barSeriesFixtureResponse("full")));
+    const handle = createRef<ComparisonChartHandle>();
+    const { container } = render(<ComparisonRegion attached ref={handle} />);
+
+    // Every first paint: nothing selected, and the region says so rather than
+    // guessing at a row.
+    expect(sentenceOf(container)).toBe(NO_STEP_SELECTED);
+
+    act(() => {
+      handle.current?.setSubject({ kind: "PRICE_MOVE", symbol: "NVDA" });
+    });
+    await waitFor(() => {
+      expect(chartOf(container)).not.toBeNull();
+    });
+
+    // **One nullable argument rather than a pair**: the path that clears is the
+    // path that sets, which is what stops the clearing being the one that gets
+    // forgotten.
+    act(() => {
+      handle.current?.setSubject(null);
+    });
+    expect(chartOf(container)).toBeNull();
+    expect(sentenceOf(container)).toBe(NO_STEP_SELECTED);
+  });
+
+  it("re-mounts the drawn picture on resetView, and leaves a sentence alone", async () => {
+    stubFetch(() => Promise.resolve(barSeriesFixtureResponse("full")));
+    const handle = createRef<ComparisonChartHandle>();
+    const { container } = render(<ComparisonRegion attached ref={handle} />);
+
+    act(() => {
+      handle.current?.setSubject({ kind: "PRICE_MOVE", symbol: "NVDA" });
+    });
+    await waitFor(() => {
+      expect(chartOf(container)).not.toBeNull();
+    });
+    const before = chartOf(container);
+
+    act(() => {
+      handle.current?.resetView();
+    });
+    await waitFor(() => {
+      expect(chartOf(container)).not.toBeNull();
+    });
+
+    // **A different element, which is the whole mechanism**: the drawn subtree
+    // is re-keyed, so the component holding the request re-mounts and the held
+    // (`stale`) answer on screen is dropped. There is no pan and no zoom on
+    // this plot to reset — see the method's own docblock.
+    expect(chartOf(container)).not.toBe(before);
+
+    // And it is scoped to the picture: a state drawing a sentence has no view
+    // to reset, and pressing it there changes nothing at all.
+    act(() => {
+      handle.current?.setSubject({ kind: "MARKET_BREADTH", symbol: "NVDA" });
+    });
+    const sentence = sentenceOf(container);
+    act(() => {
+      handle.current?.resetView();
+    });
+    expect(sentenceOf(container)).toBe(sentence);
+  });
+
+  it("takes a typed value rather than a finding or an id", () => {
+    const handle = createRef<ComparisonChartHandle>();
+    render(<ComparisonRegion attached ref={handle} />);
+
+    // Story 8.5's Gate 1 decision 5, as a compile error rather than as prose:
+    // a handle taking a finding id would have to reach into the route's own
+    // event log to resolve it, and a handle taking a `WireFinding` would make
+    // this region a decoder. Declared and never called — `finding.test.ts`'
+    // own convention, where the assertion IS that `tsc -b` fails on the line
+    // the directive marks.
+    const refused = () => {
+      // @ts-expect-error — a finding id is not a comparison subject.
+      handle.current?.setSubject("finding-3");
+    };
+    expect(typeof refused).toBe("function");
   });
 });

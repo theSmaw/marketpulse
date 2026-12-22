@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
 import { Link, useParams } from "react-router";
 
 import { describeComparisonAbsence } from "@marketpulse/shared";
@@ -17,10 +24,7 @@ import { chartSubject } from "../components/PriceChart/chart-subject.js";
 import { ComparisonChart } from "../components/PriceChart/ComparisonChart.js";
 import { cx } from "../cx.js";
 import { useInvestigationReplay } from "../investigations/index.js";
-import type {
-  ChecklistStepView,
-  InvestigationAttachmentFailure,
-} from "../investigations/index.js";
+import type { InvestigationAttachmentFailure } from "../investigations/index.js";
 import {
   BAND_WORD_ABSENCES,
   DEFAULT_WINDOW_SESSIONS,
@@ -31,6 +35,11 @@ import {
 } from "../market/index.js";
 import type { AnomalyBandWord, LiveFeedView } from "../market/index.js";
 import a11y from "../styles/a11y.module.css";
+import type {
+  ComparisonChartHandle,
+  ComparisonSubject,
+} from "./comparison-subject.js";
+import { comparisonSubjectFor } from "./comparison-subject.js";
 import styles from "./InvestigationRun.module.css";
 import { securityPath } from "./paths.js";
 import routeStyles from "./routes.module.css";
@@ -305,6 +314,74 @@ export function InvestigationRun({
    * reason.
    */
   const [focusedStep, setFocusedStep] = useState<number | undefined>(undefined);
+
+  /**
+   * **The comparison region's own handle** (Task 8.5.5, Story 8.5's AC 6) —
+   * `MarketTopologyHandle`'s shape at a second surface, and the only route in
+   * this product that holds two imperative handles is not this one: there is
+   * exactly one here.
+   *
+   * See {@link ComparisonChartHandle} for what the two methods promise, why
+   * `setSubject` takes one nullable argument rather than being a pair, and why
+   * the handle exists at all — the justification is this story's own selection
+   * wiring, the effect directly below, rather than a hypothetical later
+   * producer.
+   */
+  const comparison = useRef<ComparisonChartHandle | null>(null);
+
+  /*
+   * **The step a reader is standing on, pushed into the chart through the
+   * handle** (Task 8.5.5) — the whole of this route's selection-to-chart
+   * wiring, and the handle's one real caller.
+   *
+   * ## Three primitives rather than the step, which is Task 8.5.2's own
+   * ## finding re-used
+   *
+   * A `ChecklistStepView` is a fresh object on every reducer write, so an
+   * effect keyed on one would fire on every live event of a running run rather
+   * than on a reader's press. What this effect depends on is *is a row focused*
+   * and the three fields the picture is a function of —
+   * {@link comparisonSubjectFor} is where they become the value, so this effect
+   * holds no shape decisions of its own.
+   *
+   * `attached` is in the deps because the region is not rendered in the other
+   * two states: on an attach resolving, the region mounts with nothing told to
+   * it, and this effect re-running is what gives its first frame the claim the
+   * reader is actually on.
+   *
+   * ## `useLayoutEffect`, and the reason is a frame a reader would see
+   *
+   * A `useEffect` runs after the paint, so the commit that draws the newly
+   * focused row would paint the *previous* claim's chart beside it and repair
+   * it one frame later — at a held arrow key's auto-repeat that is a picture
+   * running a press behind the list, which is the defect rather than the fix.
+   * A layout effect's own `setState` re-renders before the browser paints
+   * anything, which is the same reason the band word above is adjusted during
+   * render rather than in an effect.
+   */
+  const focused =
+    replay.state === "attached" && focusedStep !== undefined
+      ? replay.checklist.steps[focusedStep]
+      : undefined;
+  const focusedKind = focused?.findingType;
+  const focusedComparator = focused?.comparedWith;
+  const hasFocusedStep = focused !== undefined;
+  const attached = replay.state === "attached";
+
+  useLayoutEffect(() => {
+    comparison.current?.setSubject(
+      comparisonSubjectFor({
+        focused: hasFocusedStep,
+        kind: focusedKind,
+        comparedWith: focusedComparator,
+        symbol: subject,
+      }),
+    );
+    // Four primitives and a boolean, which is every input the value has — so
+    // two presses that land on rows the chart cannot tell apart (two
+    // `PRICE_MOVE` claims about one security) correctly push nothing, and the
+    // picture is not re-mounted for a picture that would be identical.
+  }, [attached, hasFocusedStep, focusedKind, focusedComparator, subject]);
 
   /** The panel's own box — read by the recovery below and by nothing else. */
   const panel = useRef<HTMLElement | null>(null);
@@ -820,16 +897,24 @@ export function InvestigationRun({
          * are taken in the `attached` state, after a real run, so the floor
          * they establish is the one this route actually draws.
          */}
-        {replay.state === "attached" ? (
-          <ComparisonRegion
-            step={
-              focusedStep === undefined
-                ? undefined
-                : replay.checklist.steps[focusedStep]
-            }
-            subject={subject}
-          />
-        ) : null}
+        {/*
+         * **Rendered unconditionally since Task 8.5.5, and it draws nothing in
+         * the two states it drew nothing in before.**
+         *
+         * The condition moved *into* the component rather than away: the
+         * region holds the handle above, and a component conditionally
+         * rendered has a `null` ref in the states it is not in — so a subject
+         * pushed while an attach is outstanding would be dropped rather than
+         * held, which is the one thing
+         * {@link ComparisonChartHandle.setSubject}'s contract promises not to
+         * do. `MarketTopologyHandle.setHighlight` draws the same division for
+         * the same reason: a command that arrives before there is anything to
+         * draw it on is applied to the first drawn frame.
+         */}
+        <ComparisonRegion
+          attached={replay.state === "attached"}
+          ref={comparison}
+        />
       </div>
     </div>
   );
@@ -840,34 +925,128 @@ export function InvestigationRun({
  * the sentence saying why there is none** (Task 8.5.2, drawing since Task
  * 8.5.3).
  *
- * ## Four sentences, and only three of them are permanent
+ * ## Five sentences, and all five of them are permanent
+ *
+ * > **Corrected 2026-12-22 by Task 8.5.5's own holistic read of this file.**
+ * > This paragraph said *four sentences, and only three of them are permanent*
+ * > and named `COMPARISON_NOT_DRAWN_YET` as the temporary one — a constant
+ * > Task 8.5.4 **deleted** in the commit that drew the first comparator,
+ * > exactly as that constant's own reversal trigger said it would. A docblock
+ * > naming a mechanism that is gone reads identically to one naming a
+ * > mechanism that is there, which is the shape this repository's own rule
+ * > about claims-with-no-mechanism exists to catch.
  *
  * The two in `packages/shared`' `describeComparisonAbsence` are the product's
  * own vocabulary: a claim kind with no chart, and a comparison that was
- * refused. The three declared below are this surface's own, and
- * {@link COMPARISON_NOT_DRAWN_YET} is **the one that is still temporary** —
- * narrowed by Task 8.5.3 from *every* chartable kind to the two comparing ones,
- * because that task's own reversal trigger (*the first commit that draws a
- * series in this region*) is the commit this paragraph is in. See its docblock
- * for the condition that deletes the rest of it.
+ * refused. The three declared below are this surface's own — no step selected,
+ * no claim on this step, and the run not having named its security — and since
+ * Task 8.5.4 a fourth of this surface's own,
+ * {@link COMPARISON_WINDOWS_DISAGREE}, which is AC 4's refusal and is
+ * reachable only once both series have come back.
+ *
+ * ## What it owns since Task 8.5.5, which is the handle
+ *
+ * This component is mounted in every one of the route's three states and draws
+ * in one of them, so that {@link ComparisonChartHandle}'s two methods are safe
+ * to call at any time and a subject pushed early is held rather than dropped.
+ * The drawing is {@link ComparisonPanel}'s.
  */
-function ComparisonRegion({
-  step,
-  subject,
+export function ComparisonRegion({
+  attached,
+  ref,
 }: {
-  /** The step the timeline's stop is on, or `undefined` where a reader has
-   * focused nothing yet or the position no longer resolves to a row. */
-  readonly step: ChecklistStepView | undefined;
   /**
-   * The security this run is about, once an event has named it.
+   * Is there a run to draw a comparison for?
    *
-   * `undefined` until `INVESTIGATION_STARTED` has been decoded, which is the
-   * one state in which a chartable claim could arrive with nothing to draw it
-   * for — unreachable in practice, since a claim arrives on a step of a run
-   * that has started, and handled rather than asserted away.
+   * `false` in the route's `attaching` and `failed` states, where this returns
+   * `null` — the same two states it drew nothing in before Task 8.5.5, for the
+   * reason the call site above carries: a region headed `Comparison` over a
+   * page saying this service holds no such investigation is the
+   * header-over-nothing defect Task 8.1.1 found by looking at a rendered page.
+   *
+   * It is a prop rather than a third thing the handle is told, because it is
+   * **state a parent holds and re-passes** — `MarketTopologyProps.filter`'s own
+   * recorded division from `setBands`, drawn for the same reason: a handle
+   * method here would be a second home for a fact whose one home is the
+   * route's own replay state.
    */
-  readonly subject: string | undefined;
+  readonly attached: boolean;
+  /** See {@link ComparisonChartHandle}. */
+  readonly ref?: Ref<ComparisonChartHandle>;
 }) {
+  /**
+   * **What this region is about, told to it imperatively** (Task 8.5.5) —
+   * `null` until a reader has focused a row, which is every first paint.
+   *
+   * State rather than a prop, which is the whole of AC 6 at this call site:
+   * the route pushes it through {@link ComparisonChartHandle.setSubject} from
+   * its own layout effect, so this region's subject has one writer and a later
+   * producer (Epic 10's agent) reaches it through the same call rather than
+   * through a second prop nobody has designed yet.
+   */
+  const [subjectOf, setSubjectOf] = useState<ComparisonSubject | null>(null);
+
+  /**
+   * **Which generation of the drawn picture this is** —
+   * {@link ComparisonChartHandle.resetView}'s whole mechanism, and the one
+   * thing on this surface that answers to the word *view*.
+   *
+   * Bumping it re-keys the drawn subtree, which re-mounts the component that
+   * holds the request and so drops the held (`stale`) answer the region is
+   * currently showing. There is no pan and no zoom here to reset — see that
+   * method's docblock for why this is what the word has to mean on a plot a
+   * reader cannot move.
+   */
+  const [generation, setGeneration] = useState(0);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      setSubject: (next: ComparisonSubject | null) => {
+        setSubjectOf(next);
+      },
+      resetView: () => {
+        setGeneration((previous) => previous + 1);
+      },
+    }),
+    [],
+  );
+
+  // **The hooks run in every state and the drawing stops here**, which is what
+  // makes both handle methods safe to call at any time: a subject pushed while
+  // an attach is outstanding is held in the state above and drawn by the first
+  // frame this region paints.
+  if (!attached) return null;
+
+  return <ComparisonPanel generation={generation} subjectOf={subjectOf} />;
+}
+
+/**
+ * **The region's drawn half** — the panel, the structural sentence, and either
+ * a chart or the one sentence saying why there is none.
+ *
+ * Split from {@link ComparisonRegion} by Task 8.5.5 for one reason: that
+ * component owns the handle and so must run its hooks in every state including
+ * the two that draw nothing, and the derivations below are only meaningful
+ * once there is something to draw. Two components rather than an early return
+ * with five dead `const`s above it.
+ */
+function ComparisonPanel({
+  subjectOf,
+  generation,
+}: {
+  readonly subjectOf: ComparisonSubject | null;
+  readonly generation: number;
+}) {
+  /*
+   * **The value the route pushed, read back as the three questions this region
+   * has always asked of a step.** `step` and `subject` were two props until
+   * Task 8.5.5; they are now three fields on one typed value with one writer,
+   * and nothing below this line changed with them.
+   */
+  const step = subjectOf;
+  const subject = subjectOf?.symbol;
+
   /*
    * **The kind decides, and the comparator is a separate question** — never
    * derived from one another, which is `ChecklistStepView.comparedWith`'s own
@@ -879,14 +1058,14 @@ function ComparisonRegion({
    * there is nothing to compare rather than nothing to draw.
    */
   const absence =
-    step?.findingType === undefined
+    step?.kind === undefined
       ? undefined
-      : describeComparisonAbsence(step.findingType, step.comparedWith);
+      : describeComparisonAbsence(step.kind, step.comparedWith);
 
   const sentence =
-    step === undefined
+    step === null
       ? NO_STEP_SELECTED
-      : step.findingType === undefined
+      : step.kind === undefined
         ? NO_CLAIM_ON_THIS_STEP
         : absence !== undefined
           ? absence.sentence
@@ -911,9 +1090,7 @@ function ComparisonRegion({
    * for a series at all.
    */
   const drawsASeries =
-    step?.findingType !== undefined &&
-    absence === undefined &&
-    subject !== undefined;
+    step?.kind !== undefined && absence === undefined && subject !== undefined;
 
   /*
    * **Which comparator, and which rhythm it is drawn with** — `undefined` for
@@ -928,9 +1105,9 @@ function ComparisonRegion({
    * a test rather than by anybody reading both.
    */
   const comparator =
-    step?.findingType === undefined || step.comparedWith === undefined
+    step?.kind === undefined || step.comparedWith === undefined
       ? undefined
-      : comparatorFor(step.findingType, step.comparedWith);
+      : comparatorFor(step.kind, step.comparedWith);
 
   return (
     <Panel title={COMPARISON_TITLE} scrollable>
@@ -986,10 +1163,22 @@ function ComparisonRegion({
          * two that are not, and `series-cache.ts` answers the re-ask from
          * memory in the first commit.
          */
+        /*
+         * **`key` is the generation**, which is
+         * {@link ComparisonChartHandle.resetView}'s whole implementation: a new
+         * key re-mounts whichever of these two holds the request, so the held
+         * (`stale`) answer currently on screen is dropped and the next paint
+         * draws only what has actually been answered. It changes on nothing
+         * else — a selection change is a prop change, not a re-key.
+         */
         comparator === undefined ? (
-          <ComparisonSubject subject={subject} />
+          <SubjectSeries key={generation} subject={subject} />
         ) : (
-          <ComparisonPair comparator={comparator} subject={subject} />
+          <ComparisonPair
+            comparator={comparator}
+            key={generation}
+            subject={subject}
+          />
         )
       ) : (
         <AbsenceSentence sentence={sentence} />
@@ -1101,7 +1290,7 @@ function comparatorFor(
  * rather than an oversight: this region has no window affordance, and a URL
  * parameter a reader cannot see or change is a feature with no way in.
  */
-function ComparisonSubject({ subject }: { readonly subject: string }) {
+function SubjectSeries({ subject }: { readonly subject: string }) {
   // The request is a fresh object literal every render **and that is the
   // intended call shape** — `useBarSeries` keys on `barSeriesQuery(request)`
   // rather than on object identity, precisely so a caller can build one inline
@@ -1194,7 +1383,7 @@ function ComparisonPair({
 }) {
   // Two hook calls, each keyed on its own symbol by `barSeriesQuery`, and the
   // three live arguments deliberately passed to neither — see
-  // {@link ComparisonSubject} for why a run's picture does not extend itself.
+  // {@link SubjectSeries} for why a run's picture does not extend itself.
   const subjectSeries = useBarSeries({
     symbol: subject,
     timeframe: timeframeForSessions(DEFAULT_WINDOW_SESSIONS),
