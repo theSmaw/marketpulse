@@ -407,3 +407,104 @@ walk. `docs/GAPS.md`'s standing screen-reader section already owns
 this route and gained no new entry, since nothing new is claimed about
 what this story announces. Epic 8 still has no `LIVE-REHEARSAL.md`
 row.
+
+## 9. Story 8.5 (The Comparison Chart): the workspace gets a second column, and it draws
+
+`/investigations/:id` is two columns at `≥90rem` (one below, findings
+first). The second holds a persistent `Comparison` region that redraws
+to match whichever finding the reader's keyboard focus is on: the
+subject alone for a price claim, the subject against its sector
+benchmark for a relative-move claim (comparator **dashed**, `10 4`),
+the correlated pair for a correlation claim (comparator **dotted**,
+`1 4`) — two securities' percent change on one zero-anchored track,
+legend above the plot naming each by ticker beside a drawn sample of
+its own stroke. Where no single chart can represent the claim
+(breadth, volume rate) or the two legs are not comparable, the region
+says which, in `NO_COMPARISON`'s own register.
+
+**Selection is focus, and that was settled at Gate 1 against inventing
+a second concept.** Story 8.4 had just shipped a complete keyboard
+model (arrows move, `Enter` opens evidence, `Escape` closes it), and
+the obvious third gesture would have needed its own visible encoding,
+its own grid area and its own `aria-selected` — on `<li>`s in a plain
+`<ul>` where the attribute is invalid without roles that would destroy
+the browse-mode reading Story 7.3 bought. What ships instead reports
+the timeline's own selection up through one callback. A real
+distinction surfaced building it: `useStepStop`'s single stop answers
+_where does `Tab` land_, never _which row has the reader chosen_, and
+the two differ on every first paint — the hook was split rather than
+the region taught to ignore it.
+
+**The largest Gate-1 correction was about data that does not exist.**
+AC 1 asked for three series on a relative-move claim (subject, sector
+benchmark, market); `compare_securities` reads only the first two, so
+a third line would have been a tool widening or a figure with no
+evidence behind it. Corrected to two series with a reversal trigger
+(_the first tool that measures a subject against the broad market
+directly_). And the comparator's own ticker turned out not to be on the
+wire **at all** — it existed only in claim prose and an
+`Evidence.rawData` reference, neither of which this product parses — so
+the story's first task was a real backend widening (`comparedWith`) that
+nothing in the original story had named.
+
+**The stroke channel's own measurement inverted the prediction Gate 1
+made about it.** Measured as the share of the plot's 960 x-columns
+carrying each line's ink, on a real 1,950-bar pair: solid subject
+**91.0%**, `10 4` dashed **68.6%**, `1 4` dotted **42.8%**. The dotted
+rhythm Gate 1 flagged as the one that might degenerate towards solid is
+the one that survives best — and what had been spending the difference
+was not the rhythm but `stroke-linecap: round`, which extends every
+dash by the stroke width and turned a stated 20% duty cycle into 62.6%.
+Fixed with `butt` caps: Gate 1's values honoured rather than changed.
+`grayscale(1)` is a **no-op** on this plot by construction (max chroma
+spread anywhere in the region is 12/255, and that 12 is the page
+ground), so the density measurement rather than the greyscale one is
+the real test of AC 3.
+
+**The normalisation basis is each series' own first PLACED close, and
+it is deliberately not the datum 600 lines above it in the same file.**
+`directionalArea` anchors at the first bar's `open` because
+`series-facts.ts` states `(lastClose − firstOpen)/firstOpen` and
+picture and figure must be one fact. A comparison states no such figure
+and owes something else: that two lines **leave zero together**. Against
+the first open each line would start at its own intraday change — a
+different number per security and an anchor that is not shared. Placed
+first, normalised second, because `placeBars` drops bars the axis has
+no slot for and normalising against one of those anchors a visible line
+at an invisible price.
+
+**AC 7 measured, no breach, and its own named regime is unreachable.**
+Press→paint p50 **24.9 ms** at the default window, **25.8 ms** at a
+synthesised 9,750-bar cap, **25.5 ms** with a live batch arriving,
+**0 frames over 50 ms** in all three arms, three channels each proved by
+a 120 ms plant (and a new press clock measuring key-down to the paint
+that answered it). The cap AC 7 names cannot occur here: the region
+spells `DEFAULT_WINDOW_SESSIONS` with no window control, so its real
+ceiling is 1,950 bars a series, and `timeframeForSessions` caps the
+whole minute regime at 8,190 anyway. 4.8× the drawn points cost
+**+0.9 ms** at the median.
+
+**Two mechanical guards and one honest piece of scaffolding.**
+`one-chart-axis-per-route` (four clauses, two breaks) holds AC 5's
+"scoped to this route" as a check rather than a sentence — the lift
+plant it catches passes `tsc -b`, 45 route tests and 36 `App` tests
+while being wrong. The typed ceiling is a tuple union, so a third
+series and a `.map`-built list are both compile errors. And
+`ComparisonChartHandle.resetView` is real, tested, and called by
+nothing — the one piece built ahead of a caller, kept rather than
+struck because it is three lines behind an interface that already
+exists, with its own condition and its own `docs/GAPS.md` entry.
+
+**What no machine and no person has seen**: any of this drawn against a
+deployment. Every drawn pair exists over recorded bodies in Storybook —
+this store is 70 sessions behind with no provider, CI's has zero bars —
+and because `RELATIVE_MOVE` refuses on every machine this product has
+(a refusal mints no comparator), **the dashed rhythm has never been
+drawn on a real route at all**, which leaves Task 8.5.4's own
+hardest-case question (a pair that hugs its benchmark for most of the
+window) with no picture to answer it. A two-series comparison and a
+live batch cannot be co-observed on any machine here by construction.
+No real screen reader has heard the two-series sentence — the
+seventeenth standing entry, and the first that names a drawn series and
+has therefore never rendered at all. Epic 8 still has no
+`LIVE-REHEARSAL.md` row.

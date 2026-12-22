@@ -9069,6 +9069,121 @@ announcements.
 **Owner: the same person with the same screen reader**, before Epic 11
 hands any of this surface to an agent.
 
+## A SEVENTEENTH entry for the standing screen-reader item — the comparison chart's own two-series sentence
+
+**Added 2026-12-22 by Story 8.5's own Phase 3 close.** The comparison
+chart's second channel is **stroke pattern**, which is not in a DOM, an
+axe pass or a screenshot — so `comparison-alternative.ts` builds one
+static, visually-hidden paragraph naming how many series are drawn,
+which is the subject, how each is drawn, where each finishes and what
+the value axis measures. It is deliberately not a live region (this
+page has one, and it stays single-writer) and it is deliberately
+distinct from the region's own structural sentence, which names the
+mechanism rather than the picture.
+
+**Every word of it is proved structurally and none of it has been
+heard.** Worse than the sixteen entries above it in one specific way:
+the sentence names a drawn series, so it has **never rendered at all
+on a real route** — this store is 70 sessions behind with no provider
+and CI's has zero bars, so the only machine that has ever produced the
+two-series form is Storybook over recorded bodies.
+
+**Re-measure:** with a real screen reader running, against a
+deployment (the one machine that can draw a pair), focus a
+`RETURN_CORRELATION` finding and listen to whether the sentence reads
+as a description of a picture or as a list of facts about nothing —
+and specifically whether "drawn dotted" means anything to a listener
+who cannot see the stroke it names.
+
+**Owner: the same person with the same screen reader**, before Epic 11
+hands any of this surface to an agent.
+
+## The dashed comparator rhythm has been drawn nowhere but the workshop, and the one picture that would test it hardest does not exist
+
+**Added 2026-12-22 by Story 8.5's own Phase 3 close**, carrying forward
+a condition Task 8.5.4 named and Task 8.5.5 answered only in part.
+
+Task 8.5.4 measured the stroke channel's own duty cycle as the share
+of the plot's 960 x-columns carrying each line's ink, on a real
+1,950-bar pair: solid subject **91.0%**, `10 4` dashed **68.6%**,
+`1 4` dotted **42.8%** (with `butt` caps — `round` caps had inflated
+the dotted rhythm to 62.6%, which is the defect that measurement
+found). Task 8.5.5 then looked at the real picture and judged:
+**separable where the two lines are apart, marginal where they
+cross.**
+
+**The case the picture does not contain is the one that matters.** A
+`RELATIVE_MOVE` pair that hugs its sector benchmark for most of the
+window is exactly where a 68.6% rhythm would be hardest to tell from
+a 91.0% one — and `RELATIVE_MOVE` **refuses on every machine this
+product has** (it mints no comparator when refused), so the dashed
+rhythm has been drawn only in Storybook, never once on a real route.
+The dotted rhythm is unmistakable and is not in question.
+
+**Re-measure:** against a populated store or a deployment, open a
+`RELATIVE_MOVE` finding whose subject tracked its benchmark closely
+over the window, and say plainly whether the dashed comparator reads
+as a separate line or as a slightly broken copy of the subject. If it
+does not, the lever is the rhythm (a longer gap), not the ink —
+colour is spent nowhere on this plot by decision.
+
+**Owner: the first person who sees a `RELATIVE_MOVE` comparison drawn
+against a populated store.**
+
+## A two-series comparison and a live batch cannot be co-observed on any machine this product has
+
+**Added 2026-12-22 by Task 8.5.5's own performance run.** AC 7's figures
+are real and show no breach — press→paint p50 **24.9 ms** at the
+default window, **25.8 ms** at a synthesised 9,750-bar cap, **25.5 ms**
+with a live batch arriving, **0 frames over 50 ms** in all three arms,
+three channels each proved by a 120 ms plant. But the three arms are
+three runs, not one.
+
+**The reason is structural rather than an oversight.** A drawn
+comparator needs the populated local store; a live batch needs a
+provider; and `startProductionPair` refuses any provider against that
+store **by name**, because it would write synthetic bars into the
+developer's own store. So "a reader holding an arrow key while a batch
+lands on a two-series chart" — the one arm that would exercise both
+costs at once — was measured as two halves and never as itself. The
+live half ran 1,480 and 1,500 consecutive presses with a real `bars`
+frame landing inside them.
+
+**Re-measure:** against a deployment, where a populated store and a
+real provider coexist by construction. Run the kept instrument's
+held-arrow arm with a `RETURN_CORRELATION` finding selected during a
+session, and compare against the 25.5 ms live-half figure above.
+
+**Owner: the first deployed run of `scripts/investigation-instrument.mjs`'s
+held-arrow arm.**
+
+## `ComparisonChartHandle.resetView` is implemented, tested, and called by nothing
+
+**Added 2026-12-22 by Task 8.5.5, which built it and said so in its own
+docblock rather than leaving a reader to find out.** This story's own
+Gate 1 corrected AC 6's justification away from "a handle a future
+caller could drive" and toward "a handle this story's own selection
+wiring actually calls" — and `setSubject` is exactly that, reached by
+all 53 of the route's own focus tests and by a real `ArrowDown` on a
+real route. `resetView` is the half that is not: it is real (it
+re-keys the drawn subtree, dropping the held `stale` answer, since
+this plot has no pan or zoom for the topology's meaning of the word to
+transfer to) and nothing in the application calls it.
+
+**It is a smaller instance of the shape Story 8.1's reserved chart
+slot was struck for**, kept rather than struck because it is three
+lines behind an interface that already exists rather than a layout
+built four tasks early — but it is the same question and is recorded
+as such rather than argued away.
+
+**Re-measure:** `grep -rn "resetView" apps/frontend/src --include="*.tsx"
+--include="*.ts" | grep -v MarketTopology`. If the only hits remain its
+own definition and its own test, this entry stands.
+
+**Owner: the first control or producer that asks this region to show
+only what it has been answered** — a window control on this route, or
+Epic 10's agent clearing a comparison it placed.
+
 ## `EvidenceLedger`'s `stale` rendering has no reachable call site on any route, and only a holistic look at three tasks together shows it
 
 **Added 2026-12-15 by Task 8.2.4's own final pass**, which is the check

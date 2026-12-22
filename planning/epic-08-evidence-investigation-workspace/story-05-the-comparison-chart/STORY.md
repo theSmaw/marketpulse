@@ -1,6 +1,14 @@
 # Story 8.5 — The Comparison Chart
 
-**Status:** Not started
+**Status:** All five tasks shipped (8.5.1–8.5.5, PRs #771–#776), plus
+three documentation corrections (#770, #775, and this story's own Phase
+3 sweep). 7 of 7 acceptance criteria met — four of them corrected at
+Gate 1 before any code was written, the largest being AC 1's third
+series, which no tool produces data for. AC 7 measured with no breach,
+and its own named 9,750-bar regime found to be structurally unreachable
+on this route (the region has no window control), so the arm
+synthesised it: +0.9 ms at the median for 4.8× the drawn points.
+[`WORKSPACE.md`](../WORKSPACE.md) §9 is this story's own account.
 **Epic:** [Epic 8 — Evidence & Investigation Workspace](../EPIC.md)
 **Depends on:** 8.2
 **Epic scope covered:** Comparison charts, Evidence-to-chart linking

@@ -1202,6 +1202,68 @@ has heard none of this — the keyboard-hint placement, the evidence
 card's `role="group"` name, the live region's own silence across a
 keyboard walk.
 
+**Story 8.5 (The Comparison Chart) closed 2026-12-22 — `/investigations/:id`
+has a second column, and it draws.** A persistent `Comparison` region
+beside the findings panel at `≥90rem` redraws to match whichever
+finding the reader's keyboard focus is on: the subject alone for a
+price claim, the subject against its sector benchmark for a
+relative-move claim (comparator dashed), the correlated pair for a
+correlation claim (comparator dotted) — two securities' percent change
+on one zero-anchored track, with a legend naming each by ticker beside
+a drawn sample of its own stroke. Where no single chart can represent
+a claim (breadth, volume rate) or the two legs are not comparable, the
+region states which, in `NO_COMPARISON`'s own register. **Selection is
+focus** — no second gesture, settled at Gate 1 against inventing one
+on top of Story 8.4's already-complete keyboard model.
+
+**Four of the story's own seven acceptance criteria were corrected
+before any code was written, and the largest correction was about data
+that does not exist.** AC 1 asked for three series on a relative-move
+claim; `compare_securities` only ever reads the subject against its
+sector benchmark, so the third line would have been either a tool
+widening or a figure with no evidence behind it — corrected to two
+series with a reversal trigger. The comparator's ticker turned out not
+to be on the wire **at all** (it lived only in claim prose and an
+`Evidence.rawData` reference, neither of which this product parses),
+so the story's first task was a real backend widening nobody had
+named. AC 4 was settled to blank-on-refusal, AC 6's handle
+justification corrected from a hypothetical future caller to this
+story's own real one.
+
+**The stroke channel's own measurement inverted Gate 1's prediction.**
+`1 4` dotted was flagged as the rhythm that might degenerate towards
+solid at real point density; measured as the share of the plot's 960
+x-columns carrying ink, it is the one that survives best (**42.8%**
+against the solid subject's **91.0%**) and `10 4` dashed is the closer
+of the two at **68.6%** — and what had been spending the difference
+was not the rhythm at all but `stroke-linecap: round`, which extends
+every dash by the stroke width and quietly turned a stated 20% duty
+cycle into 62.6%. Fixed with `butt` caps, honouring Gate 1's values
+rather than changing them.
+
+**AC 7 measured, no breach, and its own named regime turned out to be
+unreachable.** Press→paint p50 **24.9 ms** at the default window,
+**25.8 ms** at a synthesised 9,750-bar cap, **25.5 ms** with a live
+batch arriving, **0 frames over 50 ms** in all three arms, three
+channels each proved by a 120 ms plant. The cap AC 7 names cannot
+occur on this route at all — the region spells `DEFAULT_WINDOW_SESSIONS`
+and has no window control, so its real ceiling is 1,950 bars a series
+— so the arm synthesised it, and 4.8× the drawn points cost +0.9 ms at
+the median. [`WORKSPACE.md`](planning/epic-08-evidence-investigation-workspace/WORKSPACE.md)
+§9 is this story's own account.
+
+**What no machine and no person has ever seen**: any of it drawn
+against a deployment. Every drawn pair in this story exists over
+recorded bodies in Storybook — this developer's store is 70 sessions
+behind with no provider and CI's has zero bars — and because
+`RELATIVE_MOVE` refuses on every machine this product has, **the
+dashed rhythm has never been drawn on a real route at all**. A
+two-series comparison and a live batch cannot be co-observed on any
+machine here by construction (a comparator needs the populated store,
+a feed needs a provider, and the production pair refuses the two
+together by name). `docs/GAPS.md` carries all of it, with the
+seventeenth standing screen-reader entry beside them.
+
 ### What a user can see today
 
 Five routes, a **one-row masthead** carrying the navigation and the market
@@ -2284,7 +2346,7 @@ in one line here and argued in full where the table below points:
 
 ### What is open, with a named owner rather than a story number
 
-- **A listening pass with a real screen reader — ONE item.** ~~SIX entries since 2026-09-24~~ — **stale, corrected 2026-11-06 by Task 6.4.4: ELEVEN entries since 2026-09-24, found while shaping that task rather than carried forward.** ~~ELEVEN entries~~ — **stale again, corrected 2026-12-14 at Story 8.1's own close: FIFTEEN entries** ~~FIFTEEN entries~~ — **stale again, corrected 2026-12-15 at Story 8.2's own close: SIXTEEN entries.** Three landed between the two earlier corrections without this line being swept (the twelfth, Story 7.3's transcript-to-summary change; the thirteenth, Story 7.4's false Gate-1 premise about peer names; the fourteenth, Story 7.5's new run-level sentences), Story 8.1 itself added the fifteenth — a focus-recovery sentence and a replay's own live region, neither heard by a real listener — and Story 8.2 added the sixteenth, in the same change that carried this correction: the evidence disclosure's toggle label, per-item caption and `<dl>` structure, proved structurally and by axe but never by a person listening to the sequence. The substance below this line predates all four and is otherwise unchanged; only the count was wrong, again, in the exact shape this file's own rule about measuring rather than citing exists to catch. `docs/GAPS.md` gained a ninth (Task 4.6.7, 2026-10-09, a client-side route change with no announced title) and a tenth (Task 5.2.4, 2026-10-14, `Abnormal-move indicators`' unprompted figure) after this line was last true, and Task 6.4.4 itself added the eleventh in the same change that carried this correction: the market topology's selection announcement — the **first region in this product that speaks on purpose** rather than one deliberately silent, and the first whose cadence is set by **how long an arrow key is held** rather than by a feed, which is entry one's queues-or-replaces question at its extreme (83 cluster members at a platform auto-repeat rate). The substance below is unchanged; only the count was wrong. The sixth is the first that is not the chart's: the market-feed cell announces a **degradation** and nothing else (Task 3.10.6), and since Task 3.10.5 that cell is the only surface on a security page that says the feed stopped — so whether a `role="status"` region empty on mount and later filled is spoken **at all** is a listener's whole notice, and it is unanswerable from a DOM. The fifth is the first that does not need a key pressed at all: since the chart extends on its own (Task 3.9.2), a **revision of the bar under the crosshair** rewrites the reading's polite region unprompted — measured, and rare at **0.1%** of bars, and arguably the one case where speaking is right because the number under the reader's cursor has just changed. What nobody can say is whether an unprompted polite update **queues behind a sentence in progress or replaces it**, which is the same unanswerable as the entry below arriving by a new route (Task 3.9.6). The spoken bar sentence is 25
+- **A listening pass with a real screen reader — ONE item.** ~~SIX entries since 2026-09-24~~ — **stale, corrected 2026-11-06 by Task 6.4.4: ELEVEN entries since 2026-09-24, found while shaping that task rather than carried forward.** ~~ELEVEN entries~~ — **stale again, corrected 2026-12-14 at Story 8.1's own close: FIFTEEN entries** ~~FIFTEEN entries~~ — **stale again, corrected 2026-12-15 at Story 8.2's own close: SIXTEEN entries** ~~SIXTEEN entries~~ — **SEVENTEEN since 2026-12-22, at Story 8.5's own close: the comparison chart's two-series sentence, which is worse than the sixteen before it in one specific way — it names a drawn series, so it has never rendered at all on a real route.** Three landed between the two earlier corrections without this line being swept (the twelfth, Story 7.3's transcript-to-summary change; the thirteenth, Story 7.4's false Gate-1 premise about peer names; the fourteenth, Story 7.5's new run-level sentences), Story 8.1 itself added the fifteenth — a focus-recovery sentence and a replay's own live region, neither heard by a real listener — and Story 8.2 added the sixteenth, in the same change that carried this correction: the evidence disclosure's toggle label, per-item caption and `<dl>` structure, proved structurally and by axe but never by a person listening to the sequence. The substance below this line predates all four and is otherwise unchanged; only the count was wrong, again, in the exact shape this file's own rule about measuring rather than citing exists to catch. `docs/GAPS.md` gained a ninth (Task 4.6.7, 2026-10-09, a client-side route change with no announced title) and a tenth (Task 5.2.4, 2026-10-14, `Abnormal-move indicators`' unprompted figure) after this line was last true, and Task 6.4.4 itself added the eleventh in the same change that carried this correction: the market topology's selection announcement — the **first region in this product that speaks on purpose** rather than one deliberately silent, and the first whose cadence is set by **how long an arrow key is held** rather than by a feed, which is entry one's queues-or-replaces question at its extreme (83 cluster members at a platform auto-repeat rate). The substance below is unchanged; only the count was wrong. The sixth is the first that is not the chart's: the market-feed cell announces a **degradation** and nothing else (Task 3.10.6), and since Task 3.10.5 that cell is the only surface on a security page that says the feed stopped — so whether a `role="status"` region empty on mount and later filled is spoken **at all** is a listener's whole notice, and it is unanswerable from a DOM. The fifth is the first that does not need a key pressed at all: since the chart extends on its own (Task 3.9.2), a **revision of the bar under the crosshair** rewrites the reading's polite region unprompted — measured, and rare at **0.1%** of bars, and arguably the one case where speaking is right because the number under the reader's cursor has just changed. What nobody can say is whether an unprompted polite update **queues behind a sentence in progress or replaces it**, which is the same unanswerable as the entry below arriving by a new route (Task 3.9.6). The spoken bar sentence is 25
   words against a 1,500 ms pacing floor, and whether a region changing every
   477 ms queues or replaces is readable from neither the DOM nor a timing nor by
   an agent. The repair is designed and unshipped. Owner: a person with a screen
