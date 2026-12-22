@@ -3,6 +3,8 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  COMPARISON_REFUSED,
+  NO_CHART_FOR_THIS_CLAIM,
   REQUEST_ID_HEADER,
   scoreAnomaly,
   toWireAnomalyScore,
@@ -19,7 +21,15 @@ import {
   investigationAttachmentSentence,
 } from "../investigations/index.js";
 import { BAND_WORD_ABSENCES, NO_SCORE } from "../market/index.js";
-import { BAND_LABEL, InvestigationRun } from "./InvestigationRun.js";
+import {
+  BAND_LABEL,
+  COMPARISON_NOT_DRAWN_YET,
+  COMPARISON_STRUCTURE,
+  COMPARISON_TITLE,
+  InvestigationRun,
+  NO_CLAIM_ON_THIS_STEP,
+  NO_STEP_SELECTED,
+} from "./InvestigationRun.js";
 import runStyles from "./InvestigationRun.module.css";
 import { investigationPath, ROUTE_PATTERNS, securityPath } from "./paths.js";
 
@@ -1047,6 +1057,317 @@ describe("InvestigationRun", () => {
       expect(header?.querySelectorAll(MARK)).toHaveLength(0);
       expect(body?.querySelectorAll(BAND)).toHaveLength(0);
       expect(container.querySelectorAll(BADGE)).toHaveLength(0);
+    });
+  });
+
+  // --- The comparison region (Task 8.5.2, Story 8.5's ACs 2 and 4) ---
+
+  describe("the comparison region", () => {
+    /**
+     * **A real pipeline on the wire**, one `STEP_STARTED` and one
+     * `FINDING_CREATED` per entry, so each row gets its own `stepId` and the
+     * findings land on the rows they belong to.
+     *
+     * The `STEP_STARTED` is not optional furniture: `updateStep` matches
+     * `step.id === stepId || step.id === undefined`, so a finding arriving for
+     * a row that has never started lands on the **earliest** row still holding
+     * room — which means six findings with no steps between them would all land
+     * on row 0 and this helper would be testing one row six times.
+     *
+     * Fewer entries than `INVESTIGATION_STEP_COUNT` leaves the remaining seeded
+     * rows `queued`, which is deliberate: a row with no claim at all is one of
+     * the four states the region has a sentence for.
+     */
+    function pipelineResponse(
+      findings: readonly {
+        readonly type: string;
+        readonly comparedWith?: string;
+      }[],
+    ): Response {
+      const encoder = new TextEncoder();
+      const frame = (type: string, body: object) =>
+        encoder.encode(
+          `event: ${type}\ndata: ${JSON.stringify({
+            type,
+            investigationId: "inv-1",
+            ...body,
+          })}\n\n`,
+        );
+
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            frame("INVESTIGATION_STARTED", {
+              seq: 1,
+              investigation: {
+                id: "inv-1",
+                title: "Investigate NVDA",
+                subjectSymbols: ["NVDA"],
+              },
+            }),
+          );
+
+          findings.forEach(({ type, comparedWith }, index) => {
+            // `String(index)` rather than a bare interpolation:
+            // `restrict-template-expressions` refuses a number in a template,
+            // deliberately, and these are identifiers rather than figures.
+            const at = String(index);
+            const stepId = `step-${at}`;
+            controller.enqueue(
+              frame("STEP_STARTED", {
+                seq: index * 2 + 2,
+                stepId,
+                description: `Step ${at}`,
+                tool: "get_security_snapshot",
+                startedAt: `2026-12-16T18:0${at}:00.000Z`,
+              }),
+            );
+            controller.enqueue(
+              frame("FINDING_CREATED", {
+                seq: index * 2 + 3,
+                finding:
+                  comparedWith === undefined
+                    ? {
+                        evidenced: false,
+                        id: `finding-${at}`,
+                        stepId,
+                        type,
+                        claim: `Claim ${at}`,
+                        confidence: "UNKNOWN",
+                        because: "nothing-observed",
+                      }
+                    : {
+                        // The **evidenced** arm, because a comparator only ever
+                        // exists on one: a refusal mints none, which is the
+                        // whole signal AC 4's own sentence is keyed on
+                        // (`createUnevidencedFinding`'s own docblock).
+                        evidenced: true,
+                        id: `finding-${at}`,
+                        stepId,
+                        type,
+                        comparedWith,
+                        claim: `Claim ${at}`,
+                        confidence: "SUPPORTED",
+                        evidence: [
+                          {
+                            evidenceId: `finding-${at}:0`,
+                            kind: "calculated_metric",
+                            source: "alpaca:sip",
+                            retrievedAt: "2026-12-16T18:10:00.000Z",
+                            method: "excessMove",
+                            rawData: "return_baselines:NVDA",
+                          },
+                        ],
+                      },
+              }),
+            );
+          });
+
+          // A terminal event, so the hook does not replace the last row with
+          // its dropped-stream sentence — that row carries no step key and is
+          // not one a reader can stand on.
+          controller.enqueue(
+            frame("INVESTIGATION_COMPLETED", {
+              seq: findings.length * 2 + 2,
+              status: "completed",
+              completedAt: "2026-12-16T18:10:00.000Z",
+              stepCount: findings.length,
+            }),
+          );
+          controller.close();
+        },
+      });
+
+      return new Response(stream, {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      });
+    }
+
+    /** The region's own drawn sentence, by the attribute the region publishes
+     * rather than by a class a CSS-module stub decides the value of. */
+    const drawnSentence = (container: HTMLElement): string =>
+      container.querySelector('[data-comparison="absence"]')?.textContent ?? "";
+
+    /**
+     * **Focus a row, which IS the selection** — no click, no second gesture.
+     * The rows are `<li>`s carrying `data-step-key`, which is the queue
+     * position the checklist reports upward.
+     */
+    const focusStep = (container: HTMLElement, queuePosition: number) => {
+      const at = String(queuePosition);
+      const row = container.querySelector<HTMLElement>(
+        `li[data-step-key="${at}"]`,
+      );
+      if (row === null) throw new Error(`no row at queue position ${at}`);
+      // **Synchronous**: a `focus()` is a real DOM event, the reporting effect
+      // and the route's own re-render both land inside this `act`, and an
+      // `async` body here would be an `await` with nothing to wait for.
+      act(() => {
+        row.focus();
+      });
+    };
+
+    const renderPipeline = async (
+      findings: readonly {
+        readonly type: string;
+        readonly comparedWith?: string;
+      }[],
+    ) => {
+      stubFetch(() => Promise.resolve(pipelineResponse(findings)));
+      const { container } = renderAt(HELD_ID);
+      await screen.findByRole("link", { name: "NVDA" });
+      await waitFor(() => {
+        expect(container.querySelector('li[data-step-key="0"]')).not.toBeNull();
+      });
+      return container;
+    };
+
+    it("is a named surface in every state this route draws it in", async () => {
+      const container = await renderPipeline([{ type: "MARKET_BREADTH" }]);
+
+      // The title is a SUBJECT and is stable: it does not retreat when no chart
+      // can be drawn, which is the whole difference from `Findings`' own
+      // conditional title one column over.
+      expect(screen.getByText(COMPARISON_TITLE)).toBeDefined();
+      expect(drawnSentence(container)).not.toBe("");
+    });
+
+    it("says no step is selected before a reader has focused a row", async () => {
+      const container = await renderPipeline([{ type: "MARKET_BREADTH" }]);
+
+      // **The absence of a guess is the assertion.** `useStepStop` resolves a
+      // stop for `Tab` to find on the first paint, and that is not a selection
+      // — a chart drawn for a step nobody chose is a claim this surface has not
+      // been asked to make.
+      expect(drawnSentence(container)).toBe(NO_STEP_SELECTED);
+    });
+
+    // --- AC 2: two no-chart kinds, two sentences ---
+
+    it("says a breadth claim has no subject to draw", async () => {
+      const container = await renderPipeline([{ type: "MARKET_BREADTH" }]);
+
+      focusStep(container, 0);
+
+      expect(drawnSentence(container)).toContain(NO_CHART_FOR_THIS_CLAIM);
+      expect(drawnSentence(container)).toContain("no subject security");
+    });
+
+    it("says a volume-rate claim has a subject and no second series", async () => {
+      const container = await renderPipeline([{ type: "VOLUME_RATE" }]);
+
+      focusStep(container, 0);
+
+      expect(drawnSentence(container)).toContain(NO_CHART_FOR_THIS_CLAIM);
+      expect(drawnSentence(container)).toContain("not against a second series");
+    });
+
+    // --- AC 4: a refused comparison ---
+
+    it("states the refusal where a comparison carries no comparator", async () => {
+      const container = await renderPipeline([{ type: "RELATIVE_MOVE" }]);
+
+      focusStep(container, 0);
+
+      expect(drawnSentence(container)).toBe(COMPARISON_REFUSED);
+    });
+
+    it("draws no refusal where the comparison actually named a comparator", async () => {
+      const container = await renderPipeline([
+        { type: "RELATIVE_MOVE", comparedWith: "XLK" },
+      ]);
+
+      focusStep(container, 0);
+
+      expect(drawnSentence(container)).not.toBe(COMPARISON_REFUSED);
+      expect(drawnSentence(container)).toBe(COMPARISON_NOT_DRAWN_YET);
+    });
+
+    // --- The region tracks focus, with no gesture of its own ---
+
+    it("changes its sentence as focus moves between steps", async () => {
+      const container = await renderPipeline([
+        { type: "MARKET_BREADTH" },
+        { type: "VOLUME_RATE" },
+        { type: "RELATIVE_MOVE" },
+        { type: "RELATIVE_MOVE", comparedWith: "XLK" },
+      ]);
+
+      focusStep(container, 0);
+      const breadth = drawnSentence(container);
+
+      focusStep(container, 1);
+      const volume = drawnSentence(container);
+
+      focusStep(container, 2);
+      const refused = drawnSentence(container);
+
+      focusStep(container, 3);
+      const drawable = drawnSentence(container);
+
+      // **Four selections, four distinct sentences, and no gesture but focus.**
+      // The one failure this catches that each individual assertion above does
+      // not: a region that answered the first selection and then held it.
+      expect(new Set([breadth, volume, refused, drawable]).size).toBe(4);
+
+      // And it goes BACK — a held picture under a later selection is exactly
+      // what AC 4 refuses, and the sentence is this task's own stand-in for it.
+      focusStep(container, 0);
+      expect(drawnSentence(container)).toBe(breadth);
+    });
+
+    it("says there is nothing to compare on a step with no claim yet", async () => {
+      // Four findings against six seeded rows, so rows 4 and 5 are still
+      // `queued` — every gated machine's own first paint, and a real state on
+      // any run a reader opens while it is still going.
+      const container = await renderPipeline([
+        { type: "MARKET_BREADTH" },
+        { type: "VOLUME_RATE" },
+        { type: "RELATIVE_MOVE" },
+        { type: "PRICE_MOVE" },
+      ]);
+
+      focusStep(container, INVESTIGATION_STEP_COUNT - 1);
+
+      // Distinct from *this claim has no chart*: that is a fact about a claim
+      // that exists, and this is a fact about the run.
+      expect(drawnSentence(container)).toBe(NO_CLAIM_ON_THIS_STEP);
+    });
+
+    // --- The static structural sentence (Story 8.5's design work) ---
+
+    it("carries a static structural sentence that is not a live region", async () => {
+      const container = await renderPipeline([{ type: "MARKET_BREADTH" }]);
+
+      const structure = screen.getByText(COMPARISON_STRUCTURE);
+      expect(structure).toBeDefined();
+      // **Not a second live region**: this page's one `role="status"` is
+      // `useInvestigationReplay`'s and stays single-writer, and a region that
+      // spoke on every arrow press is the cadence defect `docs/GAPS.md`'
+      // standing screen-reader section already carries for the topology's walk.
+      expect(structure.getAttribute("role")).toBeNull();
+      expect(structure.getAttribute("aria-live")).toBeNull();
+      expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);
+
+      // It names the mechanism rather than restating the drawn sentence — one
+      // fact, one home, in one panel.
+      expect(COMPARISON_STRUCTURE).not.toContain(NO_CHART_FOR_THIS_CLAIM);
+    });
+
+    // --- And the state where there is no subject at all ---
+
+    it("draws no comparison region where there is no run to compare", async () => {
+      stubFetch(() => Promise.resolve(notFoundResponse("req-not-held")));
+
+      renderAt("made-up-id");
+
+      await screen.findByText(investigationAttachmentSentence("not-held"));
+      // A region headed `Comparison` over a page saying this service holds no
+      // such investigation is the header-over-nothing defect Task 8.1.1 found
+      // by looking at the rendered page — the findings panel beside it drops
+      // its own title in this same state for this same reason.
+      expect(screen.queryByText(COMPARISON_TITLE)).toBeNull();
     });
   });
 });

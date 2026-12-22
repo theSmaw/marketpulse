@@ -32,10 +32,24 @@ never per step.
 Three states exist: _attaching_ (a cover after 160ms), _failed_ (an id
 this service does not hold, or a genuine service failure — two
 different sentences, only the second offering a retry), and _attached_
-(the real six claims). There is **no two-column layout** — the whole
+(the real six claims). ~~There is **no two-column layout** — the whole
 page is single-column at every width, and the two-column shape with a
 reserved slot for a chart is Story 8.5's to build, at the point it has
-a real chart to put in it, not before.
+a real chart to put in it, not before.~~
+
+**False since 2026-12-22 (Task 8.5.2), and the clause about WHO builds
+it and WHEN is the half that held.** There are two columns at
+`≥90rem` — `minmax(0, 3fr) minmax(0, 2fr)`, `align-items: start`,
+findings primary — and one column, findings first, at the three
+narrower widths this product tests. It was built by Story 8.5 at the
+point it had real content for the second column, which is what that
+sentence asked for; what it did not build is a reserved slot, because
+the region ships holding the comparison vocabulary rather than an empty
+box. The region is `Comparison`, a titled `scrollable` `Panel`, and
+this route now has **two** named surfaces rather than one — both e2e
+specs' own `expectEveryRegionIsATabStop` floors moved from `atLeast: 1`
+to `atLeast: 2`, and `investigation-timeline-keyboard.spec.ts`' exact
+count beside it from `1` to `2`.
 
 ## 2. Three real defects found, each only visible once the pieces were combined
 
@@ -105,7 +119,13 @@ were insufficient.
   capping the attached state's measure the way the failure state's own
   `max-width: 46rem` does. Expected, given the two-column shape is
   deliberately deferred — named so Story 8.5 inherits it as a known
-  condition rather than a surprise.
+  condition rather than a surprise. **Half-answered 2026-12-22 (Task
+  8.5.2):** the second column exists and the page at 1440 is two panels
+  rather than one wide one, which is the shape this entry was waiting
+  for. The attached state's own **measure** is still uncapped — the
+  findings panel resolves to 821px and nothing bounds the claim line
+  inside it — so the entry stays open on that half, owned by the first
+  task that draws a series beside it.
 - **No real screen reader has heard any of this.** The focus-recovery
   sentence, the live region, the failure states — all built and tested
   at the unit and real-browser level, none heard by a person using

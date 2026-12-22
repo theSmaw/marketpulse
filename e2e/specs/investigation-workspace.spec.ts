@@ -482,10 +482,16 @@ test("every named region on the workspace route is a keyboard stop", async ({
     timeout: 10_000,
   });
 
-  // **One, and the floor is what makes the per-element assertion mean
-  // anything** — an empty population satisfies "every region is a stop"
-  // vacuously, which is the one way this check passes wrongly. This route
-  // draws a single named surface, `Findings`; `/`'s seven and
-  // `/securities/:symbol`'s eight are the other two call sites.
-  await expectEveryRegionIsATabStop(page, { atLeast: 1 });
+  // **Two since Task 8.5.2, and the floor is what makes the per-element
+  // assertion mean anything** — an empty population satisfies "every region is
+  // a stop" vacuously, which is the one way this check passes wrongly. This
+  // route draws `Findings` and, beside or beneath it, `Comparison`; `/`'s seven
+  // and `/securities/:symbol`'s eight are the other two call sites.
+  //
+  // The floor is raised rather than the assertion widened: `Comparison` is a
+  // titled, `scrollable` `Panel`, so it joins this check's own population
+  // (`section[aria-labelledby]`) by construction — and a region that joined the
+  // population without joining the tab order is exactly what this check exists
+  // to catch, which a stale `atLeast: 1` would have let through silently.
+  await expectEveryRegionIsATabStop(page, { atLeast: 2 });
 });
