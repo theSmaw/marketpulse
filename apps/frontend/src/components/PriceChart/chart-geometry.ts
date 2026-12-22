@@ -13,6 +13,8 @@ import type {
   TimeTickOptions,
 } from "../../market/index.js";
 import {
+  PRICE_DOMAIN_PAD,
+  formatChangePercent,
   linearScale,
   placeBars,
   positionOfInstant,
@@ -530,6 +532,263 @@ function emptyTimeFrame(width: number, density: ChartDensity): TimeFrame {
 }
 
 /**
+ * One series the comparison plot is asked to draw, as the caller holds it.
+ *
+ * **The ticker travels with the bars** rather than being a parallel array,
+ * because the legend, the accessible sentence and the paths all have to agree
+ * about which line is which — and a second list indexed alongside this one is
+ * the shape in which they come to disagree.
+ */
+export interface ComparisonSeriesInput {
+  readonly symbol: string;
+  readonly bars: readonly Bar[];
+}
+
+/**
+ * One drawn series: its ticker, its path, and what it did over the window.
+ *
+ * `path` is `null` on the same condition {@link PricePlot.series} is — fewer
+ * than two placed bars, which draws nothing at all — so a caller never has to
+ * ask whether a series it was handed reached the picture.
+ */
+export interface ComparisonSeries {
+  readonly symbol: string;
+  readonly path: string | null;
+  /**
+   * The last drawn point's own percent change from this series' basis, or
+   * `null` where nothing was drawn.
+   *
+   * On the frame rather than re-derived by the accessible sentence: the number
+   * a listener is told must be the number the line finishes at, and two
+   * derivations of it are two chances for the sentence to describe a different
+   * picture from the one on screen.
+   */
+  readonly change: number | null;
+}
+
+/**
+ * **What the comparison plot draws** (Task 8.5.3) — `n` normalised series on a
+ * zero-anchored value axis, and no directional wash.
+ *
+ * ## Why this is not `PricePlot` with a list on it
+ *
+ * `VISUAL-LANGUAGE.md`'s own reserved spec — *Epic 8's comparison series* —
+ * says the comparison **displaces the wash**: one filled area cannot serve more
+ * than one series, so {@link DirectionalArea} is a single-series treatment and
+ * has no meaning here. That is the whole reason this is a sibling value rather
+ * than a widening: a type with an optional wash on it is a type in which the
+ * wash can be drawn under two series, and a renderer that did so would be a
+ * picture claiming one of them is the subject's direction.
+ *
+ * What replaces it is {@link zero}, which is the same kind of mark doing a
+ * different job: a datum every line is measured against rather than one line's
+ * own opening price.
+ */
+export interface ComparisonPlot {
+  /** Horizontal rules, labelled in **percent** rather than in price. */
+  readonly gridlines: readonly GridLine[];
+  /**
+   * The zero rule's y — *no change since this window's first close* — or
+   * `null` before there is a value scale.
+   *
+   * Always inside the frame rather than clamped into it: {@link percentDomain}
+   * anchors the domain at zero by construction, so a window in which every
+   * series fell still draws its zero at the top of the plot rather than off it.
+   */
+  readonly zero: number | null;
+  /** One per input, in the order they were handed over — subject first. */
+  readonly series: readonly ComparisonSeries[];
+}
+
+const EMPTY_COMPARISON_PLOT: ComparisonPlot = {
+  gridlines: [],
+  zero: null,
+  series: [],
+};
+
+/**
+ * The half-height of the value axis given a window in which nothing moved, in
+ * **percentage points**.
+ *
+ * {@link FLAT_DOMAIN_FRACTION}'s case, one unit along, and the reason it is a
+ * constant here where that one is a fraction: a normalised series is already
+ * scale-free, so there is no price to take a fraction of. Half a point puts a
+ * flat line across the middle of a plot whose gridlines say how little
+ * happened — and the alternative is a zero-height domain, which divides by zero
+ * and paints `NaN` into every coordinate, which SVG draws as **nothing at all**.
+ */
+const FLAT_PERCENT_HALF_EXTENT = 0.5;
+
+/**
+ * **The comparison plot: `n` series as percent change, on one zero-anchored
+ * scale** (Task 8.5.3).
+ *
+ * Takes a {@link TimeFrame} and a height and no window, which is the same half
+ * of the one-axis property {@link priceFrame} and {@link volumeFrame} have:
+ * there is nothing here to call `timeAxis` with, so this plot hangs on whatever
+ * axis it is given rather than deriving one of its own. On
+ * `/investigations/:id` that axis belongs to **this route's own**
+ * `<ChartAxis>` — Story 8.5's AC 5, which is a property of where the provider
+ * is rendered rather than of anything in this file.
+ *
+ * ## What each series is normalised against, and why it is the first CLOSE
+ *
+ * **The first bar this answer holds, and its `close`** — which is deliberately
+ * not {@link directionalArea}'s datum, a few hundred lines above, and the
+ * difference is the whole point of a comparison. That rule sits at the first
+ * bar's **open** so the picture and `series-facts.ts`' own stated figure are
+ * the same fact; this surface states no such figure, and what it owes instead
+ * is that two series **start together**. Normalised against each line's own
+ * first close, every series leaves zero at the same pixel and the gap between
+ * them at any x is the divergence since — which is the thing a reader came for
+ * (Story 5.1's *the gap rather than three lengths to subtract by eye*).
+ * Against the first open they would each start at their own first bar's
+ * intraday change instead, which is a different, smaller number per security
+ * and an anchor that is not shared.
+ *
+ * A basis of **zero** draws nothing for that series rather than dividing by it,
+ * for `directionalArea`'s stated reason: no equity closes at zero, so a bar
+ * that says so is corrupt rather than cheap.
+ *
+ * ## Why the domain is anchored at zero rather than taken from the data
+ *
+ * `RelativePerformance`'s own idiom, which this story's design work says to
+ * take: zero is the comparison's datum, so it is on the plot in every window,
+ * including one in which every series fell for the whole of it. A domain taken
+ * from the extremes alone would push the rule off the frame exactly when the
+ * reader most needs it, and the picture would then be `n` lines with no stated
+ * relationship to anything.
+ */
+export function comparisonFrame(
+  time: TimeFrame,
+  height: number,
+  series: readonly ComparisonSeriesInput[],
+): ComparisonPlot {
+  if (!(height > 0)) return EMPTY_COMPARISON_PLOT;
+
+  const unscaled = {
+    ...EMPTY_COMPARISON_PLOT,
+    gridlines: unscaledGridlines(height, time.density),
+  };
+
+  const { axis, slots: x } = time;
+  if (axis === null || x === null) return unscaled;
+
+  // **Placed first and normalised second**, in that order, because the basis is
+  // *the first bar that reached the picture* rather than the first bar in the
+  // array: a bar the axis has no slot for is dropped by `placeBars` (a security
+  // listed mid-window, a bar outside the requested range), and normalising
+  // against one of those would anchor a visible line at an invisible price.
+  const placed = series.map(({ symbol, bars }) => {
+    const points = placeBars(axis, bars);
+    const basis = points[0]?.bar.close;
+
+    if (basis === undefined || basis === 0) {
+      return { symbol, values: [] as readonly PercentPoint[] };
+    }
+
+    return {
+      symbol,
+      values: points.map(({ bar, slot }) => ({
+        slot,
+        percent: ((bar.close - basis) / basis) * 100,
+      })),
+    };
+  });
+
+  const percents = placed.flatMap(({ values }) =>
+    values.map(({ percent }) => percent),
+  );
+  if (percents.length === 0) {
+    return { ...unscaled, series: placed.map(noSeries) };
+  }
+
+  const domain = percentDomain(percents);
+  // `[height, 0]` for `priceFrame`'s reason: SVG's y grows downwards, so the
+  // domain's high belongs at pixel zero and no renderer spells `height - y`.
+  const y = linearScale(domain, [height, 0]);
+
+  return {
+    // **`valueTicks` relabelled rather than a second nice-number rule.** The
+    // 1/2/5-times-a-power-of-ten step is the piece `CHARTING.md` §1 called "the
+    // one genuinely fiddly piece" and declined a library for; a second copy of
+    // it that happened to agree is the two-homes trap with an axis in it. What
+    // differs here is the **label**, because the values are percentages, and
+    // `formatChangePercent` is this product's one spelling of one of those —
+    // sign included, which is what makes a negative gridline read as one.
+    gridlines: valueTicks(domain, time.density.valueTicks).map((tick) => ({
+      y: round(scaleValue(y, tick.value)),
+      label: formatChangePercent(tick.value),
+    })),
+    zero: round(scaleValue(y, 0)),
+    series: placed.map(({ symbol, values }) => {
+      // **The last point, bound before the object literal** — which is a
+      // readability repair that `pnpm invariants` insisted on and was right to:
+      // `change: values[values.length - 1]?.percent` puts the words *change*
+      // and *percent* either side of a ` - `, which is exactly the shape
+      // `one-comparator-for-the-order-of-a-move` greps for. Not a real ordering
+      // — nothing here compares two moves — but a line a reader has to parse
+      // twice to be sure of that is a line worth splitting.
+      const last = values[values.length - 1];
+
+      return {
+        symbol,
+        path: linePath(
+          values.map(({ slot, percent }) => ({
+            x: round(scaleSlot(x, slot)),
+            y: round(scaleValue(y, percent)),
+          })),
+        ),
+        change: last?.percent ?? null,
+      };
+    }),
+  };
+}
+
+/** A placed bar's slot and what it did, before anything has been scaled. */
+interface PercentPoint {
+  readonly slot: number;
+  readonly percent: number;
+}
+
+/** A series that reached no picture — named, so the legend still has it. */
+function noSeries({ symbol }: { readonly symbol: string }): ComparisonSeries {
+  return { symbol, path: null, change: null };
+}
+
+/**
+ * The value axis for `n` normalised series: the extremes across all of them,
+ * **with zero always in it**, padded.
+ *
+ * One domain for every series rather than one each, which is the whole of what
+ * makes this a comparison: two lines on two scales are two charts drawn on top
+ * of each other, and they would cross wherever the scales happened to meet.
+ *
+ * The pad is {@link PRICE_DOMAIN_PAD}, reused rather than re-chosen — a line
+ * that touches its own frame reads as clipped whatever the axis is measuring,
+ * and the top half of that pad is already reserved for Epic 5's anomaly lane on
+ * every plot that shares this geometry.
+ */
+function percentDomain(values: readonly number[]): readonly [number, number] {
+  let low = 0;
+  let high = 0;
+
+  for (const value of values) {
+    if (value < low) low = value;
+    if (value > high) high = value;
+  }
+
+  if (high > low) {
+    const pad = (high - low) * PRICE_DOMAIN_PAD;
+    return [low - pad, high + pad];
+  }
+
+  // Every drawn point is exactly its own basis — one bar, or a window in which
+  // nothing traded away from its first close. See FLAT_PERCENT_HALF_EXTENT.
+  return [-FLAT_PERCENT_HALF_EXTENT, FLAT_PERCENT_HALF_EXTENT];
+}
+
+/**
  * What the **volume** plot draws, given a {@link TimeFrame} and a height.
  *
  * One path and one stroke width, at every window from 11.5 px per bar to
@@ -1006,8 +1265,18 @@ function unscaledGridlines(
  * real request and an SVG path of one point draws **nothing at all**, which
  * would be a silently empty plot rather than a visible answer. The dot that
  * case deserves is the crosshair's disc, and that is Task 2.12.6's.
+ *
+ * **It takes two coordinates rather than a {@link ChartPoint}** since Task
+ * 8.5.3, which is a widening rather than a second builder: the comparison plot
+ * draws `n` lines whose y is a percentage rather than a price, so it has no bar
+ * to hand over at the point the string is built, and a second `M`/`L` walk
+ * beside this one is two spellings of the coordinate order — the thing
+ * `priceFrame`'s own *scaled once, here* note already refuses one level up.
+ * A `ChartPoint[]` still satisfies it, so the price plot's call is unchanged.
  */
-function linePath(points: readonly ChartPoint[]): string | null {
+function linePath(
+  points: readonly { readonly x: number; readonly y: number }[],
+): string | null {
   if (points.length < 2) return null;
 
   return points

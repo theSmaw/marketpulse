@@ -22,7 +22,12 @@ import { changePercent, seriesPrices } from "../BarSeriesPanel/series-facts.js";
 import type { ChartSubject } from "./chart-geometry.js";
 import type { ChartDensity } from "../../market/index.js";
 import type { PlotBox } from "./chart-geometry.js";
-import { priceFrame, timeFrame, volumeFrame } from "./chart-geometry.js";
+import {
+  comparisonFrame,
+  priceFrame,
+  timeFrame,
+  volumeFrame,
+} from "./chart-geometry.js";
 
 // **Acceptance criterion 1 is checked here and nowhere else** (Task 2.12.4).
 //
@@ -1063,5 +1068,188 @@ describe("the volume columns, at both ends of the density range", () => {
     // still real.
     expect(volume.columns).toBeNull();
     expect(volume.peak).toBeNull();
+  });
+});
+
+// **The comparison plot** (Task 8.5.3) — `n` series as percent change on one
+// zero-anchored scale, which is the first picture `/investigations/:id` draws.
+//
+// Verified against the same **recorded** bodies for `chart-geometry.test.ts`'
+// own stated reason: nothing below `pnpm e2e` computes a layout, so this is the
+// only level that can see a coordinate at all, and a hand-written series whose
+// coverage disagrees with its bars is a state the layer cannot reach.
+describe("the comparison plot", () => {
+  /** The axis and the comparison plot together, as the component composes them. */
+  function comparison(subject: ChartSubject, symbol = "NVDA") {
+    const time = timeFrame(PLOT.width, DENSITY, subject);
+    return {
+      time,
+      plot: comparisonFrame(time, PLOT.height, [
+        { symbol, bars: subject.bars },
+      ]),
+    };
+  }
+
+  it("normalises the series against its own first close", () => {
+    const subject = subjectOf("full");
+    const { plot } = comparison(subject);
+    const drawn = points(plot.series[0]?.path ?? "");
+
+    expect(drawn).toHaveLength(subject.bars.length);
+
+    // **The first point is at zero, exactly**, which is the whole of what makes
+    // this a comparison rather than two charts stacked: every series leaves the
+    // same pixel and the gap between them at any x is the divergence since.
+    // Normalised against the first bar's OPEN — the datum the price plot's own
+    // reference rule takes — each line would instead start at its own first
+    // bar's intraday change, which is a different number per security and an
+    // anchor that is not shared.
+    const first = drawn[0];
+    const zero = plot.zero;
+    if (first === undefined || zero === null)
+      throw new Error("nothing was drawn");
+    expect(first[1]).toBe(zero);
+
+    // And the stated finishing figure is the real one: the last close against
+    // the first, in percent. Computed here from the recorded bars rather than
+    // read back off the frame, which is what makes this a verification.
+    const closes = subject.bars.map((bar) => bar.close);
+    const basis = closes[0] ?? 0;
+    const last = closes[closes.length - 1] ?? 0;
+    expect(plot.series[0]?.change).toBeCloseTo(
+      ((last - basis) / basis) * 100,
+      10,
+    );
+  });
+
+  it("puts each point where the percent scale says that bar's change is", () => {
+    const subject = subjectOf("full");
+    const { plot } = comparison(subject);
+    const drawn = points(plot.series[0]?.path ?? "");
+
+    // The assertion that catches an inverted range, which every length check
+    // passes: SVG's y grows downwards, so the bar that rose furthest above the
+    // basis must be the **smallest** y and the one that fell furthest the
+    // largest. A scale built `[0, height]` draws a plausible chart of the
+    // window turned upside down.
+    const closes = subject.bars.map((bar) => bar.close);
+    const highest = closes.indexOf(Math.max(...closes));
+    const lowest = closes.indexOf(Math.min(...closes));
+
+    const top = drawn[highest];
+    const bottom = drawn[lowest];
+    if (top === undefined || bottom === undefined)
+      throw new Error("the path is shorter than the series");
+
+    expect(top[1]).toBeLessThan(bottom[1]);
+    expect(Math.min(...drawn.map(([, y]) => y))).toBe(top[1]);
+    expect(Math.max(...drawn.map(([, y]) => y))).toBe(bottom[1]);
+  });
+
+  it("keeps zero on the plot for a window that only ever fell", () => {
+    const subject = subjectOf("full");
+    // Every close strictly below the first, so the data's own extent excludes
+    // zero entirely. A domain taken from the extremes alone would put the rule
+    // off the top of the frame exactly when a reader most needs it — and the
+    // picture would then be a line with no stated relationship to anything.
+    const falling = subject.bars.map((bar, index) => ({
+      ...bar,
+      close: index === 0 ? bar.close : bar.close * 0.9,
+    }));
+
+    const time = timeFrame(PLOT.width, DENSITY, subject);
+    const plot = comparisonFrame(time, PLOT.height, [
+      { symbol: "NVDA", bars: falling },
+    ]);
+
+    if (plot.zero === null) throw new Error("no value scale");
+    expect(plot.zero).toBeGreaterThanOrEqual(0);
+    expect(plot.zero).toBeLessThanOrEqual(PLOT.height);
+
+    // And it is at the TOP of the picture, because nothing rose above it.
+    const drawn = points(plot.series[0]?.path ?? "");
+    expect(Math.min(...drawn.map(([, y]) => y))).toBeGreaterThanOrEqual(
+      plot.zero,
+    );
+  });
+
+  it("labels its gridlines as signed percentages, not as prices", () => {
+    const { plot } = comparison(subjectOf("full"));
+
+    expect(plot.gridlines.length).toBeGreaterThan(0);
+    for (const gridline of plot.gridlines) {
+      // A price label (`231.40`) and a percent one (`+1.20%`) are both numbers
+      // in a gutter, and nothing but this tells them apart — which is the whole
+      // of what switching the value axis means.
+      expect(gridline.label).toMatch(/^[+−]?\d+(\.\d+)?%$/u);
+    }
+
+    // No two gridlines carry the same label, which is what the step floor buys:
+    // two rules at two heights reading `0.00%` is a chart that appears to have
+    // drawn one value twice.
+    const labels = plot.gridlines.map((gridline) => gridline.label);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+
+  it("draws one line per series, on one shared scale", () => {
+    const subject = subjectOf("full");
+    const halved = subject.bars.map((bar) => ({
+      ...bar,
+      close: bar.close / 2,
+    }));
+
+    const time = timeFrame(PLOT.width, DENSITY, subject);
+    const plot = comparisonFrame(time, PLOT.height, [
+      { symbol: "NVDA", bars: subject.bars },
+      { symbol: "XLK", bars: halved },
+    ]);
+
+    expect(plot.series.map((one) => one.symbol)).toEqual(["NVDA", "XLK"]);
+
+    // **Halving every close changes no percentage**, so the two series are
+    // drawn as the identical path — which is the property one shared domain
+    // guarantees and two per-series domains would also produce here. What it
+    // proves is the normalisation: a plot drawing absolute prices would put
+    // these two a long way apart.
+    expect(plot.series[1]?.path).toBe(plot.series[0]?.path);
+  });
+
+  it("draws no line, and claims no figure, for an answer with no bars", () => {
+    const view = barSeriesFixtureView("empty");
+    if (view.state !== "empty")
+      throw new Error("the empty fixture is not empty");
+
+    const subject: ChartSubject = {
+      requested: view.series.coverage.requested,
+      covered: view.series.coverage.covered,
+      timeframe: view.series.timeframe,
+      bars: view.series.bars,
+      feeds: distinctSeriesFeeds(view.series.provenance),
+    };
+    const { plot } = comparison(subject);
+
+    // The state every gated machine is permanently in, and this developer's own
+    // store's state for any recent window. The frame still draws — the window
+    // is real — and the series is named so the legend still has it, with no
+    // path and no figure: `0.00%` here would be a claim rather than an absence.
+    expect(plot.series).toHaveLength(1);
+    expect(plot.series[0]?.symbol).toBe("NVDA");
+    expect(plot.series[0]?.path).toBeNull();
+    expect(plot.series[0]?.change).toBeNull();
+    expect(plot.zero).toBeNull();
+  });
+
+  it("draws a real scale with nothing on it before the box is measured", () => {
+    const subject = subjectOf("full");
+    // jsdom's permanent state, and a browser's first frame: the element reports
+    // zero before it has been laid out. The frame-first rule says this draws a
+    // scale rather than a box.
+    const plot = comparisonFrame(timeFrame(PLOT.width, DENSITY, subject), 0, [
+      { symbol: "NVDA", bars: subject.bars },
+    ]);
+
+    expect(plot.series).toHaveLength(0);
+    expect(plot.zero).toBeNull();
+    expect(plot.gridlines).toHaveLength(0);
   });
 });

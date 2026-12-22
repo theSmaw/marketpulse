@@ -1,19 +1,32 @@
 import { useEffect, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { Link, useParams } from "react-router";
 
-import { describeComparisonAbsence } from "@marketpulse/shared";
+import {
+  describeComparisonAbsence,
+  isSingleSeriesFindingType,
+} from "@marketpulse/shared";
 
 import { Button } from "../components/Button/Button.js";
 import { InvestigationChecklist } from "../components/InvestigationChecklist/InvestigationChecklist.js";
 import { PageHeader } from "../components/PageHeader/PageHeader.js";
 import { Panel } from "../components/Panel/Panel.js";
+import { ChartAxis } from "../components/PriceChart/ChartAxis.js";
+import { chartSubject } from "../components/PriceChart/chart-subject.js";
+import { ComparisonChart } from "../components/PriceChart/ComparisonChart.js";
 import { cx } from "../cx.js";
 import { useInvestigationReplay } from "../investigations/index.js";
 import type {
   ChecklistStepView,
   InvestigationAttachmentFailure,
 } from "../investigations/index.js";
-import { BAND_WORD_ABSENCES, anomalyBandWord } from "../market/index.js";
+import {
+  BAND_WORD_ABSENCES,
+  DEFAULT_WINDOW_SESSIONS,
+  anomalyBandWord,
+  seriesWindowFor,
+  timeframeForSessions,
+  useBarSeries,
+} from "../market/index.js";
 import type { AnomalyBandWord, LiveFeedView } from "../market/index.js";
 import a11y from "../styles/a11y.module.css";
 import styles from "./InvestigationRun.module.css";
@@ -812,6 +825,7 @@ export function InvestigationRun({
                 ? undefined
                 : replay.checklist.steps[focusedStep]
             }
+            subject={subject}
           />
         ) : null}
       </div>
@@ -820,28 +834,37 @@ export function InvestigationRun({
 }
 
 /**
- * **What the comparison region says before any chart exists** (Task 8.5.2).
+ * **The comparison region: a chart for the claim a reader is standing on, or
+ * the sentence saying why there is none** (Task 8.5.2, drawing since Task
+ * 8.5.3).
  *
- * This task draws **no series at all** — Tasks 8.5.3 and 8.5.4 own the renderer
- * — and that is deliberate rather than partial: the absence vocabulary is the
- * one state every gated machine will ever reach, because CI's store has zero
- * bars and no chart this story builds will ever render there, so it is worth
- * shipping and proving on its own.
- *
- * ## Four sentences, and only two of them are permanent
+ * ## Four sentences, and only three of them are permanent
  *
  * The two in `packages/shared`' `describeComparisonAbsence` are the product's
- * own vocabulary and outlive this task: a claim kind with no chart, and a
- * comparison that was refused. The two declared below are this surface's own,
- * and {@link COMPARISON_NOT_DRAWN_YET} is explicitly temporary — see its
- * docblock for the condition that deletes it.
+ * own vocabulary: a claim kind with no chart, and a comparison that was
+ * refused. The three declared below are this surface's own, and
+ * {@link COMPARISON_NOT_DRAWN_YET} is **the one that is still temporary** —
+ * narrowed by Task 8.5.3 from *every* chartable kind to the two comparing ones,
+ * because that task's own reversal trigger (*the first commit that draws a
+ * series in this region*) is the commit this paragraph is in. See its docblock
+ * for the condition that deletes the rest of it.
  */
 function ComparisonRegion({
   step,
+  subject,
 }: {
   /** The step the timeline's stop is on, or `undefined` where a reader has
    * focused nothing yet or the position no longer resolves to a row. */
   readonly step: ChecklistStepView | undefined;
+  /**
+   * The security this run is about, once an event has named it.
+   *
+   * `undefined` until `INVESTIGATION_STARTED` has been decoded, which is the
+   * one state in which a chartable claim could arrive with nothing to draw it
+   * for — unreachable in practice, since a claim arrives on a step of a run
+   * that has started, and handled rather than asserted away.
+   */
+  readonly subject: string | undefined;
 }) {
   /*
    * **The kind decides, and the comparator is a separate question** — never
@@ -864,6 +887,26 @@ function ComparisonRegion({
       : step.findingType === undefined
         ? NO_CLAIM_ON_THIS_STEP
         : (absence?.sentence ?? COMPARISON_NOT_DRAWN_YET);
+
+  /*
+   * **Which claims this surface draws a chart for, as of Task 8.5.3: the two
+   * that compare nothing.**
+   *
+   * `isSingleSeriesFindingType` is derived in `packages/shared` from the two
+   * records that already answer *which kinds have no chart* and *which kinds
+   * name a comparator*, rather than spelled as a pair of names here — see that
+   * function's own docblock for why a literal at this call site is the version
+   * that goes quietly wrong when a seventh claim kind arrives.
+   *
+   * The subject is checked beside it rather than folded into it: *this claim is
+   * drawable* and *this run has told us its subject* are different questions,
+   * and the second is the one `ChartAxis` needs an answer to before it can ask
+   * for a series at all.
+   */
+  const drawsASeries =
+    step?.findingType !== undefined &&
+    isSingleSeriesFindingType(step.findingType) &&
+    subject !== undefined;
 
   return (
     <Panel title={COMPARISON_TITLE} scrollable>
@@ -892,13 +935,115 @@ function ComparisonRegion({
        * their own. Restating the drawn sentence here would be one fact with two
        * homes in one panel, which is the thing ADR 0029 forbids by name. The
        * content half — which series are drawn and which is the subject —
-       * arrives with the chart in Task 8.5.3.
+       * arrives with the chart in Task 8.5.3 — `comparison-alternative.ts`,
+       * rendered inside the chart itself, which is where its own subject is.
        */}
       <p className={cx(a11y.visuallyHidden)}>{COMPARISON_STRUCTURE}</p>
-      <p className={cx(styles.absence)} data-comparison="absence">
-        {sentence}
-      </p>
+      {/*
+       * **`drawsASeries` alone narrows `subject` to a `string` here**, which is
+       * TypeScript's aliased-condition narrowing doing real work rather than a
+       * missing guard: the `const` above is a conjunction ending in
+       * `subject !== undefined`, so the compiler carries that fact to every
+       * branch the alias opens. A second `subject !== undefined` beside this one
+       * is `no-unnecessary-condition`, and the lint rule saying so is the reason
+       * this comment exists rather than the belt-and-braces version.
+       */}
+      {drawsASeries ? (
+        <ComparisonSubject subject={subject} />
+      ) : (
+        <p className={cx(styles.absence)} data-comparison="absence">
+          {sentence}
+        </p>
+      )}
     </Panel>
+  );
+}
+
+/**
+ * **The subject's own bars, fetched and drawn** (Task 8.5.3) — the data half of
+ * the single-series case, which is deliberately not in {@link ComparisonChart}.
+ *
+ * ## Why the request lives here and not in the component
+ *
+ * `PriceChart` is a renderer of a value and takes its series as a prop, which
+ * is `chart-geometry.ts`' own stated reason — Epic 11 opens charts from an
+ * agent command, and a component that fetched its own subject could not be
+ * handed one. The comparison chart keeps that boundary: it is handed `n` series
+ * and a window, and **who read them** is the caller's business. Task 8.5.4 adds
+ * a second read beside this one without touching the renderer.
+ *
+ * ## Why it is a component rather than a hook call in the region above
+ *
+ * So that the request is made only while a chart is actually drawn. The hook
+ * cannot be called conditionally, and calling it in the region would mean a run
+ * whose reader never leaves a `MARKET_BREADTH` row still fetches a series
+ * nothing draws. The cost of the other direction is a remount — and therefore a
+ * fresh request — each time a reader's focus crosses between a chartable claim
+ * and one of the four that are not; `series-cache.ts` answers that from memory
+ * in the first commit, which is the same mechanism that makes a window change
+ * on the security page paint before its answer lands.
+ *
+ * ## The window is the product's own default and is not read from the address
+ *
+ * `DEFAULT_WINDOW_SESSIONS` — the five sessions `time-window.ts` holds for the
+ * three surfaces that have to agree about it, and now a fourth. Five is a
+ * measured choice rather than a taste one (a named window reaches to the
+ * current session's close and the store is caught up nightly, so one and two
+ * sessions are both correctly `empty`), and the reason to take it here rather
+ * than pick a span of this region's own is that the ticker beside this panel's
+ * title opens `/securities/:symbol`, whose chart draws **this** window: two
+ * pictures of *recently* that disagreed would be the product disagreeing with
+ * itself one click apart.
+ *
+ * There is **no control and no `?sessions=` read**, which is a scope line
+ * rather than an oversight: this region has no window affordance, and a URL
+ * parameter a reader cannot see or change is a feature with no way in.
+ */
+function ComparisonSubject({ subject }: { readonly subject: string }) {
+  // The request is a fresh object literal every render **and that is the
+  // intended call shape** — `useBarSeries` keys on `barSeriesQuery(request)`
+  // rather than on object identity, precisely so a caller can build one inline
+  // without a `useMemo` that would be load-bearing and look decorative.
+  //
+  // Three arguments this route deliberately does not pass: the live bar, the
+  // resume count and the live tape. This surface draws a **run** — a fact about
+  // a past investigation — and a picture that extended itself minute by minute
+  // under a claim measured at a fixed instant would be two different times on
+  // one screen. The route's one live read stays the single band word in the
+  // header beside it.
+  const series = useBarSeries({
+    symbol: subject,
+    timeframe: timeframeForSessions(DEFAULT_WINDOW_SESSIONS),
+    window: seriesWindowFor(DEFAULT_WINDOW_SESSIONS),
+  });
+
+  // `screen.shown` rather than `view`: the answer currently **on screen**,
+  // which on a re-ask is the previous one rather than a blank — `held-series.ts`
+  // owns that rule and both the price and volume plots read the same field.
+  const shown = series.screen.shown;
+  const drawn = chartSubject(shown);
+
+  return (
+    /*
+     * **This route's own `<ChartAxis>`**, which is the whole of Story 8.5's
+     * AC 5 at this call site: the axis state is a plain React context with no
+     * module-level value (`chart-axis-context.ts`' own docblock, confirmed by a
+     * technical-architect pass at this story's Gate 1), so a second provider is
+     * a second, isolated frame **by construction** rather than by arrangement.
+     * `/securities/:symbol` renders its own and neither can reach the other.
+     *
+     * That is exactly why AC 5 is also held mechanically rather than only here:
+     * *scoped to this route* reads identically whether the scoping is there or
+     * not, and the day somebody lifts this provider up to `App` to "share the
+     * window" nothing on either screen looks wrong until two charts fight over
+     * one width. `one-chart-axis-per-route` in `pnpm invariants` is that check.
+     */
+    <ChartAxis view={shown}>
+      <ComparisonChart
+        requested={drawn?.requested ?? null}
+        series={[{ symbol: subject, bars: drawn?.bars ?? [] }]}
+      />
+    </ChartAxis>
   );
 }
 
@@ -960,17 +1105,28 @@ export const NO_CLAIM_ON_THIS_STEP =
  * **The one temporary string in this region, and the condition that deletes
  * it.**
  *
- * A claim kind a chart DOES represent — a price observation, a price move, a
- * relative move against a sector benchmark, a correlated pair — selected on a
- * surface that cannot yet draw one. This task builds no renderer at all, so
- * saying so plainly is the honest answer; drawing nothing would be a region
- * that looks broken, and a hatch would claim this is a surface nobody has
- * built, which is false the moment Task 8.5.3 lands.
+ * A claim kind a chart DOES represent, selected on a surface that cannot yet
+ * draw that kind.
+ *
+ * > **Narrowed 2026-12-22 by Task 8.5.3, which is the commit the trigger below
+ * > names — and it fired HALFWAY, which is why the constant is still here.**
+ * > That task draws the single-series case, so `PRICE_OBSERVATION` and
+ * > `PRICE_MOVE` now reach a real chart and no longer reach this sentence. The
+ * > two **comparing** kinds still do: `RELATIVE_MOVE` draws the subject against
+ * > its sector benchmark and `RETURN_CORRELATION` the correlated pair, and
+ * > neither comparator's bars are fetched by anything yet — Task 8.5.4 owns
+ * > that read. Deleting the constant now would leave those two kinds drawing a
+ * > chart of the subject alone **labelled as a comparison**, which is a
+ * > fully-formed picture of the wrong claim and is worse than the sentence.
+ *
+ * Drawing nothing would be a region that looks broken, and a hatch would claim
+ * this is a surface nobody has built, which has been false since a series was
+ * first drawn here.
  *
  * **Reversal trigger, a condition rather than a task number:** the first commit
- * that draws a series in this region. At that point this constant, its branch
- * and its own test go, and the three remaining sentences are the region's
- * permanent vocabulary.
+ * that draws a **comparator** series in this region. At that point this
+ * constant, its branch and its own test go, and the three remaining sentences
+ * are the region's permanent vocabulary.
  */
 export const COMPARISON_NOT_DRAWN_YET =
   "A chart represents this claim, and this surface does not draw one yet.";

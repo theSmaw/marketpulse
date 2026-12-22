@@ -3399,6 +3399,32 @@ const INVARIANTS = [
           path: "apps/backend/src/five-minute-return.ts",
           why: "a minute bar's close against another minute bar's close, five minutes apart on one live tape",
         },
+        {
+          // **Added 2026-12-22 by Task 8.5.3, on the same reasoning and found
+          // the same way** — by this clause going red on the commit that
+          // introduced it, which is this check working rather than this check
+          // being in the way.
+          //
+          // `comparisonFrame` normalises every bar in a window against **the
+          // first bar of that same window**, so both operands are closes out of
+          // one fetched series on one tape and no stored session close is read
+          // anywhere in the module. `changeFromClose` cannot express it: its
+          // whole body is *which session's close is the basis*, and a
+          // first-bar-to-every-bar normalisation inside one window has no
+          // session basis to choose. The ≈0.00% failure this clause exists to
+          // catch — the store's last session meeting a live bar — is
+          // structurally unreachable here.
+          //
+          // It fired because the denominator is bound to a local called
+          // `basis`, exactly as `five-minute-return.ts`' did; spelled
+          // `points[0].bar.close` it would not have matched at all. So, for
+          // that entry's stated reason, this is a decision on the record rather
+          // than a property of a local's name — and the shape half still binds:
+          // the exemption lapses the moment this module reads anything from the
+          // closes side.
+          path: "apps/frontend/src/components/PriceChart/chart-geometry.ts",
+          why: "every bar's close against the FIRST bar's close of the same fetched window, for a normalised comparison series",
+        },
       ];
 
       // The anchor: a named exemption whose file no longer divides by a close
@@ -13984,6 +14010,160 @@ const INVARIANTS = [
             "renumbering check and reading pass. Write the escape sequence " +
             "instead (`\\0`, `\\u0001`): the runtime string is identical and " +
             "the file stays plain UTF-8 text.",
+        );
+      }
+    },
+  },
+  {
+    id: "one-chart-axis-per-route",
+    claim:
+      "Every `<ChartAxis>` the frontend ships is rendered inside one route's " +
+      "own subtree — `/securities/:symbol`'s and `/investigations/:id`'s each " +
+      "construct their own — no route reaches the axis context directly, and " +
+      "`chart-axis-context.ts` holds no module-level value, so two charts on " +
+      "two routes are two isolated frames by construction.",
+    check() {
+      // **Task 8.5.3, Story 8.5's AC 5.** That criterion is *the chart's
+      // `ChartAxisProvider` is scoped to this route; a change on
+      // `/securities/:symbol`'s chart does not affect this one and vice versa*
+      // — and the criterion itself says why it needs a check rather than only a
+      // browser assertion: **"scoped to this route" reads identically whether
+      // the scoping is there or not.**
+      //
+      // ## What is actually at risk
+      //
+      // Not the context. `chart-axis-context.ts` is a plain `createContext`
+      // with no module-level value, confirmed by a dedicated pass at this
+      // story's own Gate 1, so two `<ChartAxis>` instances cannot collide —
+      // clause 3 below is what keeps that true rather than what discovers it.
+      //
+      // What is at risk is **where the provider is rendered**. The defect is
+      // the locally-sensible one: two routes now draw a chart, a reader moving
+      // between them loses the window they had picked, and the obvious repair
+      // is to lift one `<ChartAxis>` into `App.tsx` so both routes share it.
+      // Nothing looks wrong afterwards. `ChartAxis` renders its children
+      // through untouched, the frame memo still hits, every component test
+      // passes (none of them mounts two routes), and `pnpm e2e` visits one
+      // route at a time. What breaks is a thing only a person with both
+      // screens open sees: two plots of different widths reporting into one
+      // `price` slot, so the measured width is whichever route rendered last
+      // and one chart draws its marks at the other's pixels.
+      //
+      // ## Why the sites rather than the imports
+      //
+      // Importing `ChartAxis` is fine and `SecurityExplorer` has done it since
+      // Task 2.13.4; what matters is the **element**, which is why clause 2
+      // greps for the open tag. `<ChartAxis ` with the trailing space is the
+      // JSX tag with props on it — the prose spelling `<ChartAxis>` appears in
+      // several docblocks and is not a render.
+      const CHART_AXIS_CONTEXT = resolve(CHART_DIR, "chart-axis-context.ts");
+      const ROUTES_DIR = resolve(REPO_ROOT, "apps/frontend/src/routes");
+      const OWNER = "apps/frontend/src/routes/InvestigationRun.tsx";
+
+      const context = readAnchored(CHART_AXIS_CONTEXT);
+
+      // Clause 1, the anchor: the context is still a React context. A file that
+      // had become something else entirely would make clauses 2 and 3 pass
+      // vacuously about a mechanism that is no longer there.
+      if (!context.includes("createContext<ChartAxisValue | null>")) {
+        throw new InvariantFailure(
+          "`chart-axis-context.ts` no longer declares " +
+            "`createContext<ChartAxisValue | null>`. Every clause of this " +
+            "check is about a React context; if the axis is held some other " +
+            "way now, this check is describing a mechanism that has gone.",
+        );
+      }
+
+      // **Shipped files only.** A story and a test each render their own
+      // `<ChartAxis>` on purpose — `BarSeriesPanel`'s do, and `ChartAxis`'
+      // own stories exist to review two plots hanging on one — and neither is
+      // a route.
+      const shipped = sourceFilesUnder(
+        resolve(REPO_ROOT, "apps/frontend/src"),
+      ).filter(
+        ({ path }) =>
+          !path.endsWith(".stories.tsx") && !path.endsWith(".test.tsx"),
+      );
+
+      const rendered = shipped
+        .filter(({ text }) => text.includes("<ChartAxis "))
+        .map(({ path }) => relative(REPO_ROOT, path));
+
+      // The collapse anchor. Zero sites is this check passing over a product
+      // that draws no chart at all, which is the one outcome that must not
+      // read as a pass.
+      if (rendered.length < 2) {
+        throw new InvariantFailure(
+          `Only ${String(rendered.length)} shipped file(s) render a ` +
+            "`<ChartAxis >`, and this product draws a chart on two routes. " +
+            "Either the element is spelled differently now or one of the two " +
+            "charts has gone — both make the rest of this check vacuous.",
+        );
+      }
+
+      const offenders = rendered
+        .filter((path) => dirname(path) !== relative(REPO_ROOT, ROUTES_DIR))
+        .map((path) => `${path}  renders <ChartAxis> outside a route`);
+
+      // Clause 2b: the route this criterion is about still renders one of its
+      // own. Named rather than derived, because the claim is specifically that
+      // `/investigations/:id` does not borrow `/securities/:symbol`'s — and a
+      // route that stopped rendering one while still drawing a comparison
+      // chart would be reaching for somebody else's provider, which is the
+      // criterion failing in the exact direction it was written against.
+      if (!rendered.includes(OWNER)) {
+        offenders.push(
+          `${OWNER}  draws a comparison chart and renders no <ChartAxis> of ` +
+            "its own",
+        );
+      }
+
+      // Clause 3: no route reaches the context directly. A route that imported
+      // `ChartAxisProvider` would be assembling its own provider beside the
+      // component that owns one — two homes for the axis — and one that
+      // imported `useChartAxis` would be reading a frame from outside the
+      // subtree that owns it.
+      //
+      // **The specifier, not the words** — corrected by this check's own first
+      // run, which reported `InvestigationRun.tsx` as importing the context
+      // because its docblock *names* `chart-axis-context.ts` while explaining
+      // why it does not reach it. An import must spell the emitted filename
+      // (`.js`, `nodenext`'s own rule), and prose names the source file, so the
+      // extension is what tells a reference from a reach.
+      for (const { path, text } of sourceFilesUnder(ROUTES_DIR)) {
+        if (!text.includes("chart-axis-context.js")) continue;
+        offenders.push(
+          `${relative(REPO_ROOT, path)}  imports the axis context directly`,
+        );
+      }
+
+      // Clause 4: the context holds no module-level value. A `let` at module
+      // scope in that file is the escape hatch that would make two providers
+      // one — the thing Gate 1 confirmed is absent, kept absent.
+      if (/^let /mu.test(context)) {
+        offenders.push(
+          `${relative(REPO_ROOT, CHART_AXIS_CONTEXT)}  declares a ` +
+            "module-level `let`, which two providers would share",
+        );
+      }
+
+      if (offenders.length > 0) {
+        throw new InvariantFailure(
+          `${String(offenders.length)} site(s) break the one-axis-per-route ` +
+            "rule:\n      " +
+            offenders.join("\n      ") +
+            "\n    Story 8.5's AC 5: each route that draws a chart owns its " +
+            "own frame. The isolation is structural — a second `<ChartAxis>` " +
+            "is a second React context instance — but only while the " +
+            "providers stay inside the routes. Lifted into `App.tsx` or into " +
+            "a shared shell, two plots of different widths report into one " +
+            "`price` slot and the shared width becomes whichever route " +
+            "rendered last, which nothing below a person with both screens " +
+            "open can see. If two surfaces genuinely need to agree about a " +
+            "window, that is `FRONTEND-STATE.md` §1's own reversal trigger " +
+            "(*the first piece of state two features must agree about that " +
+            "neither owns*) and a decision to escalate, not a provider moved " +
+            "up a level.",
         );
       }
     },

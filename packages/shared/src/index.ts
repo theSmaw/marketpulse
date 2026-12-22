@@ -842,6 +842,7 @@ export {
   NO_CHART_FOR_THIS_CLAIM,
   describeComparisonAbsence,
   isComparingFindingType,
+  isSingleSeriesFindingType,
 } from "./comparison-absence.js";
 export type { ComparisonAbsence } from "./comparison-absence.js";
 // The claim's own short grammar (Task 7.3.1) — the half of the claim

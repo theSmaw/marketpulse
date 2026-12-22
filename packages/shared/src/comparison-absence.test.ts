@@ -7,6 +7,8 @@ import {
   NO_CHART_FINDING_TYPES,
   NO_CHART_FOR_THIS_CLAIM,
   describeComparisonAbsence,
+  isComparingFindingType,
+  isSingleSeriesFindingType,
 } from "./comparison-absence.js";
 import { FINDING_TYPES } from "./finding.js";
 
@@ -108,6 +110,34 @@ describe("the register", () => {
 
     for (const sentence of sentences) {
       expect(sentence).not.toMatch(/live|stale|disconnect|feed/iu);
+    }
+  });
+});
+
+// **Which kinds a chart draws as the subject alone** (Task 8.5.3) — the
+// predicate `/investigations/:id`'s comparison region keys its chart on.
+describe("the single-series kinds", () => {
+  it("is the two whose tools compare nothing", () => {
+    expect(FINDING_TYPES.filter(isSingleSeriesFindingType)).toEqual([
+      "PRICE_OBSERVATION",
+      "PRICE_MOVE",
+    ]);
+  });
+
+  it("partitions the vocabulary with the other two answers, exactly", () => {
+    // **The property, rather than the list.** Every claim kind is in exactly one
+    // of three sets — no chart, a comparison, or the subject alone — and it is
+    // the *exactly* that matters: a seventh kind absent from all three would
+    // reach a reader as a region drawing nothing with nothing said, and one in
+    // two of them would draw a chart under a sentence saying it cannot.
+    for (const type of FINDING_TYPES) {
+      const answers = [
+        COMPARISON_NO_CHART_REASONS[type] !== undefined,
+        isComparingFindingType(type),
+        isSingleSeriesFindingType(type),
+      ].filter(Boolean);
+
+      expect(answers).toHaveLength(1);
     }
   });
 });

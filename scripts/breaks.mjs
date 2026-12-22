@@ -7723,4 +7723,83 @@ export const BREAKS = [
     command: ["node", "scripts/check-invariants.mjs"],
     expect: "a-source-file-stays-greppable",
   },
+
+  // **Two entries for one check, because two different authors write the two
+  // clauses** — `CLAUDE.md`'s own *write the defect somebody ELSE will write*
+  // rule. The lift is written by somebody making two routes agree about a
+  // window; the direct context import is written by somebody who has already
+  // met the component and reaches past it for the frame. A break on one proves
+  // nothing about the other.
+  {
+    name: "a-chart-axis-lifted-above-the-routes",
+    proves:
+      "`one-chart-axis-per-route` goes red on a `<ChartAxis>` rendered " +
+      "outside any route — Story 8.5's AC 5 (*the chart's " +
+      "`ChartAxisProvider` is scoped to this route*), which that criterion " +
+      "itself says cannot be left to a browser assertion because *scoped to " +
+      "this route* reads identically whether the scoping is there or not.\n\n" +
+      "**The plant is the repair somebody would actually make.** Since Task " +
+      "8.5.3 two routes draw a chart, and a reader moving from " +
+      "`/securities/NVDA?sessions=21` to that run's workspace loses the " +
+      "window they picked. One `<ChartAxis>` in `App.tsx`, above `<Routes>`, " +
+      "is the obvious fix: it is where `AppHeader` and the one market socket " +
+      "already live, for stated reasons, so the file reads as the right " +
+      "home.\n\n" +
+      "**Nothing else sees it.** `tsc -b` is clean — the element typechecks " +
+      "wherever it is rendered. Every component test passes: none of them " +
+      "mounts two routes, and `renderAt` puts one route under a " +
+      "`MemoryRouter` with no `App` above it. `pnpm e2e` passes because a " +
+      "browser visits one route at a time. What breaks is visible only to a " +
+      "person moving between both screens — two plots of different widths " +
+      "reporting into one `price` slot, so the shared width is whichever " +
+      "route rendered last and one chart draws its marks at the other's " +
+      "pixels.\n\n" +
+      "**The plant KEEPS the found line and appends beside it** " +
+      "(2026-10-16's rule), so the registry's own `find` survives its own " +
+      "break and the red that follows is the clause rather than a missing " +
+      "anchor.",
+    file: "apps/frontend/src/App.tsx",
+    find: "            <Routes>",
+    replace:
+      "            <Routes>\n" +
+      "            {/* pnpm break: reverted automatically */}\n" +
+      '            {void (<ChartAxis view={{ state: "loading" }} />)}',
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "one-chart-axis-per-route",
+  },
+
+  {
+    name: "a-route-reaching-the-axis-context",
+    proves:
+      "`one-chart-axis-per-route`'s THIRD clause goes red on a route " +
+      "importing the axis context itself rather than rendering the component " +
+      "that owns it — which is the cheaper way to the same defect and needs " +
+      "no second provider at all.\n\n" +
+      "**The plant is what an author reaches for when they want the frame " +
+      "rather than the wrapper**: `useChartAxis()` in the route, to read the " +
+      "window for a sentence beside the chart, or `ChartAxisProvider` to " +
+      "assemble a value of its own with something extra on it. The first " +
+      "throws outside a provider — loudly, and only at runtime on a surface " +
+      "whose own tests mount it inside one — and the second is a second home " +
+      "for the axis that looks like one line of wiring.\n\n" +
+      "**It is spelled with the `.js` extension on purpose**, because the " +
+      "clause keys on the specifier rather than on the words: this route's " +
+      "own docblock NAMES `chart-axis-context.ts` while explaining why it " +
+      "does not reach it, and the check's first run reported that prose as a " +
+      "defect. An import must spell the emitted filename (`nodenext`'s own " +
+      "rule), so the extension is what tells a reference from a reach — and " +
+      "a break that planted the bare words would go red for the wrong reason, " +
+      "which reads exactly like proof.\n\n" +
+      "**The plant KEEPS the found line and appends beside it** " +
+      "(2026-10-16's rule).",
+    file: "apps/frontend/src/routes/InvestigationRun.tsx",
+    find: 'import { ChartAxis } from "../components/PriceChart/ChartAxis.js";',
+    replace:
+      'import { ChartAxis } from "../components/PriceChart/ChartAxis.js";\n' +
+      "// pnpm break: reverted automatically\n" +
+      "import { useChartAxis } from " +
+      '"../components/PriceChart/chart-axis-context.js";',
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "one-chart-axis-per-route",
+  },
 ];
