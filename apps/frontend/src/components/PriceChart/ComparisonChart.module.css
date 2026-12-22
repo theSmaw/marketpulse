@@ -1,0 +1,260 @@
+/*
+ * **The comparison plot's own box** (Task 8.5.3) — a legend, a plot, a time
+ * axis and a value gutter, on one small grid.
+ *
+ * `PriceChart.module.css`' arrangement with one row added above it, and the
+ * inversion that file records holds here too: the component does not read
+ * `--chart-height` and hand it to a scale, it sets a density class and measures
+ * the element this stylesheet sized. So the 600px breakpoint is spelled once,
+ * in `chart-density.ts`, and there is no media query here to disagree with it.
+ *
+ * The one thing that is **not** here is any position of any mark. Coordinates
+ * come from `chart-geometry.ts` as inline `top` / `left`, because a computed
+ * pixel is data rather than design.
+ *
+ * **Nothing here is `composes:`d from `PriceChart.module.css`.** The marks the
+ * two plots genuinely share live in `chart-marks.module.css`, which is a
+ * `composes:` target by design; that file is not, and reaching into it would
+ * make which declaration wins a function of stylesheet order
+ * (`a-compose-never-carries-an-override`). What is spelled below rather than
+ * shared is the plot box, the gridline, the gutter label and the series —
+ * because each of them means something different here: the gridline is a
+ * percentage, the gutter writes one, and the series is one of `n` rather than
+ * the only line on the plot.
+ */
+
+.chart {
+  /*
+   * The density pair, indirected once, exactly as the price plot does it — so
+   * `.compact` swaps two values rather than restating the rules that read them.
+   *
+   * **The plot is the price plot's own height rather than a shorter one of its
+   * own.** This region is the narrower of the two columns on this route, and a
+   * plot that was also shorter would compress a percent axis whose whole
+   * subject is the vertical distance between two lines.
+   */
+  --plot-height: var(--chart-height);
+  --value-gutter: var(--chart-gutter);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--value-gutter);
+  /*
+   * Four rows: the legend, the plot, the time axis, and the alternative — which
+   * takes no room, being visually hidden, and is in the flow rather than
+   * absolutely positioned so that reading order and document order are the same
+   * thing.
+   */
+  grid-template-rows: auto auto auto auto;
+}
+
+.compact {
+  --plot-height: var(--chart-height-compact);
+  --value-gutter: var(--chart-gutter-compact);
+}
+
+/*
+ * --- The legend, above the plot ---
+ *
+ * `VISUAL-LANGUAGE.md`'s reserved spec puts it there, beside the reading on the
+ * surface that has one. This route has no reading — there is no crosshair on
+ * this plot — so the legend has the row to itself.
+ *
+ * A real list, because it is one: `n` series, named. It spans both columns so
+ * that a two- or three-entry legend is not squeezed by the value gutter, which
+ * is empty in this row.
+ */
+.legend {
+  display: flex;
+  grid-row: 1;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: var(--space-12);
+  margin: 0 0 var(--space-8);
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * The ticker in `--font-data`, like every other ticker in this product: an
+ * identifier a reader carries out of the screen and reads back. The micro
+ * label's size and ink are adopted and its uppercase is not — a ticker is
+ * already uppercase and `text-transform` on one is a no-op that the next author
+ * has to check.
+ */
+.entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  color: var(--ink-primary);
+  font-family: var(--font-data);
+  font-size: var(--font-size-micro);
+  letter-spacing: var(--letter-spacing-micro);
+  /*
+   * **`--line-height-micro`, not `1`** — measured rather than chosen, and the
+   * first draft had `1` for the tick labels' reason. `pnpm probe` reported
+   * `legend 1019×11 ⚠ scrolls 11/12 (+1)` at every width: an 11px line box is
+   * tighter than this face's own content area at 11px, so the row's
+   * `scrollHeight` exceeded its `clientHeight` by a pixel and carried the
+   * chart's own box with it (`chart 1019×325 ⚠ scrolls 325/326`). The tick
+   * labels get away with `1` because they are absolutely positioned and clip
+   * nothing; this row is in the flow, inside a `scrollable` `Panel`, which is
+   * exactly the shape Task 5.4.1 found a shipped region scrolling its own
+   * placeholder sentence in.
+   */
+  line-height: var(--line-height-micro);
+}
+
+/*
+ * The drawn specimen. `overflow: visible` so a stroke sitting on the box's own
+ * centre line is not clipped by a half pixel at fractional device ratios.
+ */
+.specimen {
+  display: block;
+  overflow: visible;
+}
+
+/*
+ * **One rule, along the bottom** — the price plot's frame, restated for its
+ * reason rather than shared: a four-sided box is the single most
+ * default-looking thing a chart can do, and this language's structural hairline
+ * does the same job under the chrome and over a group band.
+ */
+.plot {
+  position: relative;
+  grid-row: 2;
+  grid-column: 1;
+  height: var(--plot-height);
+  border-bottom: 1px solid var(--chart-axis);
+}
+
+.canvas {
+  composes: canvas from "./chart-marks.module.css";
+}
+
+.seam {
+  composes: seam from "./chart-marks.module.css";
+}
+
+.uncovered {
+  composes: uncovered from "./chart-marks.module.css";
+}
+
+.coverageEdge {
+  composes: coverageEdge from "./chart-marks.module.css";
+}
+
+/*
+ * The value gridline. Quieter than everything it sits behind, at 1.27:1 — the
+ * same ink the price plot spends, because it is doing the identical job on a
+ * different quantity.
+ */
+.gridline {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+}
+
+/*
+ * **The zero rule: no change at all since the window's first close.**
+ *
+ * `--chart-reference` and `2 4`, which is the price plot's own reference rule —
+ * the same ink and the same rhythm, because it is the same kind of mark: a
+ * dashed chrome-weight horizontal the data is read against. Story 8.5's design
+ * work allocates the two NEW rhythms (`10 4`, `1 4`) to comparator series and
+ * says why a fourth would be a channel spent on nothing.
+ *
+ * Louder than a gridline (4.48:1 against 1.27:1) for that rule's own reason: it
+ * carries the whole comparison, and a reader who cannot find zero cannot read
+ * which side of it a line is on.
+ */
+.zero {
+  stroke: var(--chart-reference);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+/*
+ * **The subject's line: solid, achromatic, at the series weight.**
+ *
+ * Story 8.5's design work: every series on this plot is the same ink
+ * (`--chart-series`) and the same weight, and what distinguishes them is the
+ * **stroke pattern** — which is the channel that survives `grayscale(1)` where
+ * `n` hues do not. This task draws the subject only, which is the solid one;
+ * the two comparator rhythms arrive with the series they are for.
+ *
+ * `round` joins and caps rather than the default miter, for the price line's
+ * measured reason: at 0.47px per bar a minute series reverses direction
+ * constantly and a miter join on a near-180° turn projects a spike several
+ * pixels long.
+ */
+.series {
+  fill: none;
+  stroke: var(--chart-series);
+  stroke-width: var(--chart-series-width);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/*
+ * The time axis, with `--chart-filing-lane` reserved above the labels rather
+ * than the 6px they need — `VISUAL-LANGUAGE.md` reserves that lane on every
+ * plot that hangs on this axis, and a chart that spent it would be the one
+ * place a filing marker has nowhere to go.
+ */
+.axis {
+  position: relative;
+  grid-row: 3;
+  grid-column: 1;
+  height: var(--font-size-micro);
+  margin-top: var(--chart-filing-lane);
+}
+
+.timeLabel {
+  composes: timeLabel from "./chart-marks.module.css";
+}
+
+.sessionLabel {
+  composes: sessionLabel from "./chart-marks.module.css";
+}
+
+.firstLabel {
+  composes: firstLabel from "./chart-marks.module.css";
+}
+
+/*
+ * The value scale, on the right, because right is where the window's own last
+ * point is — the same argument the price plot makes, and the reason both charts
+ * spend the same gutter token even though this one writes percentages into it.
+ */
+.gutter {
+  position: relative;
+  grid-row: 2;
+  grid-column: 2;
+}
+
+/*
+ * Every figure is `--font-data` and therefore tabular by construction. A value
+ * scale that shimmers as its labels change width is the cheapest way to make a
+ * live chart feel broken — and these labels carry a sign, which is exactly the
+ * glyph a proportional face sets narrowest.
+ */
+.valueLabel {
+  position: absolute;
+  right: 0;
+  left: var(--space-8);
+  font-family: var(--font-data);
+  font-size: var(--font-size-micro);
+  line-height: 1;
+  color: var(--ink-secondary);
+  text-align: right;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+/*
+ * The text alternative. Off screen and in the accessibility tree, which is the
+ * whole of what it is for — see `comparison-alternative.ts` for why the sentence
+ * is a sibling of the picture rather than a name on it.
+ */
+.visuallyHidden {
+  composes: visuallyHidden from "../../styles/a11y.module.css";
+}

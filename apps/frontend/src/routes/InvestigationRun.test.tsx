@@ -14,7 +14,7 @@ import badgeStyles from "../components/AnomalyBadge/AnomalyBadge.module.css";
 import confidenceStyles from "../components/ConfidenceMark/ConfidenceMark.module.css";
 import { OPEN_INVESTIGATION_LABEL } from "../components/InvestigationChecklist/InvestigationChecklist.js";
 import panelStyles from "../components/Panel/Panel.module.css";
-import { stubFetch } from "../fixtures/stub-fetch.js";
+import { barSeriesFixtureResponse, stubFetch } from "../fixtures/stub-fetch.js";
 import {
   CONNECTION_LOST_SENTENCE,
   INVESTIGATION_STEP_COUNT,
@@ -1214,7 +1214,21 @@ describe("InvestigationRun", () => {
         readonly comparedWith?: string;
       }[],
     ) => {
-      stubFetch(() => Promise.resolve(pipelineResponse(findings)));
+      // **Two endpoints since Task 8.5.3, and the branch is load-bearing.**
+      // The comparison region fetches the subject's own bars the moment a
+      // chartable claim is focused, and a stub answering every URL with the
+      // event stream hands that request an SSE body — which parses as
+      // `unreadable-body`, renders as a failure, and would make every chart
+      // assertion below an assertion about a broken fetch. `barSeriesFixtureResponse`
+      // is a body recorded off the real endpoint, so what the chart draws here
+      // is a real answer rather than one somebody typed.
+      stubFetch(({ url }) =>
+        Promise.resolve(
+          url.includes("/market-data/bars")
+            ? barSeriesFixtureResponse("full")
+            : pipelineResponse(findings),
+        ),
+      );
       const { container } = renderAt(HELD_ID);
       await screen.findByRole("link", { name: "NVDA" });
       await waitFor(() => {
@@ -1261,6 +1275,87 @@ describe("InvestigationRun", () => {
 
       expect(drawnSentence(container)).toContain(NO_CHART_FOR_THIS_CLAIM);
       expect(drawnSentence(container)).toContain("not against a second series");
+    });
+
+    // --- AC 1, the single-series half: a price claim draws the subject alone
+    // --- (Task 8.5.3) ---
+
+    /**
+     * The drawn picture, by the attribute the chart publishes.
+     *
+     * **Not `querySelector("svg")`**, which was the first draft and was wrong
+     * in the quiet direction: every `Icon` in this product is an `<svg>`, and
+     * the findings column beside this region is full of them — so that query
+     * found a chevron on a step row and reported a chart in a state that draws
+     * none. Found by this test's own run rather than by reading it.
+     */
+    const drawnChart = (container: HTMLElement): Element | null =>
+      container.querySelector('[data-comparison="chart"]');
+
+    it.each(["PRICE_MOVE", "PRICE_OBSERVATION"])(
+      "draws a chart rather than a sentence for a %s claim",
+      async (type) => {
+        const container = await renderPipeline([{ type }]);
+
+        focusStep(container, 0);
+        // The series arrives on its own request, which lands after the focus.
+        await waitFor(() => {
+          expect(drawnChart(container)).not.toBeNull();
+        });
+
+        // **The absence sentence is GONE, not merely accompanied.** A region
+        // holding both would be saying there is no chart above a chart, which
+        // is the two-homes defect this product has paid for on this screen
+        // already.
+        expect(drawnSentence(container)).toBe("");
+        expect(screen.queryByText(COMPARISON_NOT_DRAWN_YET)).toBeNull();
+      },
+    );
+
+    it("keeps one structural sentence when the chart arrives", async () => {
+      const container = await renderPipeline([{ type: "PRICE_MOVE" }]);
+
+      focusStep(container, 0);
+      await waitFor(() => {
+        expect(drawnChart(container)).not.toBeNull();
+      });
+
+      // **Two visually-hidden paragraphs, saying different things, and the
+      // region's own one is not duplicated by the chart's.** The region's
+      // describes the MECHANISM (this picture follows the timeline's focus) and
+      // the chart's describes the CONTENT (which series, which is the subject,
+      // what the axis measures) — see `comparison-alternative.ts` for why they
+      // are two.
+      expect(screen.getAllByText(COMPARISON_STRUCTURE)).toHaveLength(1);
+
+      // **What cannot be asserted here, and is not pretended at.** The content
+      // sentence is built from the frame's own drawn series, and jsdom applies
+      // no stylesheet, computes no layout and has no `ResizeObserver` — so the
+      // plot box is zero, nothing is drawn, and `comparisonAlternative`
+      // correctly answers `null` rather than describing an empty picture. The
+      // sentence itself is held by `comparison-alternative.test.ts` and the
+      // geometry behind it by `chart-geometry.test.ts`; what no machine below a
+      // browser can see is the two together.
+      expect(screen.queryByText(/series is drawn/u)).toBeNull();
+    });
+
+    it("keeps the chart out of the region for a claim with no chart", async () => {
+      const container = await renderPipeline([
+        { type: "PRICE_MOVE" },
+        { type: "MARKET_BREADTH" },
+      ]);
+
+      focusStep(container, 0);
+      await waitFor(() => {
+        expect(drawnChart(container)).not.toBeNull();
+      });
+
+      // **The picture blanks to the sentence**, which is AC 4's settled rule
+      // generalised: a held picture under a sentence about a different claim
+      // would be two claims shown at once.
+      focusStep(container, 1);
+      expect(drawnChart(container)).toBeNull();
+      expect(drawnSentence(container)).toContain(NO_CHART_FOR_THIS_CLAIM);
     });
 
     // --- AC 4: a refused comparison ---

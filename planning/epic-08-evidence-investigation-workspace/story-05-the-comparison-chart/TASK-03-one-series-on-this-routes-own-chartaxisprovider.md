@@ -1,6 +1,12 @@
 # Task 8.5.3 — One series, on this route's own `ChartAxisProvider`
 
-**Status:** Not started
+**Status:** Complete — 2026-12-22
+
+**The finding:** a comparison is normalised against each series' first
+**close**, deliberately not against the first bar's `open` the price plot's own
+reference rule takes — that datum exists so the picture agrees with a stated
+figure, and this one exists so two lines **leave zero together**, which is the
+only anchor a comparison has.
 **Story:** [8.5 The Comparison Chart](STORY.md)
 **Depends on:** 8.5.2
 
