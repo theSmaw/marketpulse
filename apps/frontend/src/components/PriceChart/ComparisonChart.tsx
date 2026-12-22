@@ -2,7 +2,10 @@ import type { TimeRange } from "@marketpulse/shared";
 
 import { cx } from "../../cx.js";
 import { useChartAxis } from "./chart-axis-context.js";
-import type { ComparisonSeriesInput } from "./chart-geometry.js";
+import type {
+  ComparisonSeries,
+  ComparisonSeriesList,
+} from "./chart-geometry.js";
 import { comparisonFrame } from "./chart-geometry.js";
 import { comparisonAlternative } from "./comparison-alternative.js";
 import { usePlotBox } from "./use-plot-box.js";
@@ -52,27 +55,34 @@ import styles from "./ComparisonChart.module.css";
 // provider is rendered, which is why Story 8.5's AC 5 is answered by a
 // `pnpm invariants` entry over the route's own files rather than by a component.
 //
-// ## One series today, and the shape is already `n`
+// ## One series, or two, and never three
 //
-// Task 8.5.3 draws the subject alone — the `PRICE_MOVE` and `PRICE_OBSERVATION`
-// claims, which compare nothing. The geometry, this component and the
-// accessible sentence are all written over a list because the renderer's own
-// boundary is where that cost is nil, and because the alternative — a
-// single-series component widened later — is the shape in which the wash, the
-// legend and the stroke vocabulary each get decided twice. **What is NOT built
-// ahead** is the fetching: Task 8.5.4 owns reading a comparator's bars, and
-// nothing in this product hands this component two series yet.
+// Task 8.5.3 drew the subject alone — the `PRICE_MOVE` and `PRICE_OBSERVATION`
+// claims, which compare nothing. **Since Task 8.5.4 a comparator arrives
+// beside it**: the sector benchmark for a `RELATIVE_MOVE` claim, drawn `10 4`,
+// and the correlated security for a `RETURN_CORRELATION` one, drawn `1 4`.
+// Which rhythm a comparator takes is decided by the **claim kind** and reaches
+// this component on the series itself, so this renderer never asks what a
+// finding was about.
+//
+// The ceiling is a **type** — `ComparisonSeriesList`, a tuple union — rather
+// than a check here, because a third series has no rhythm left to draw it with
+// and the one failure that must not happen is a third line quietly reusing a
+// pattern that already means something. What this component still does **not**
+// do is fetch: it is handed `n` series and a window, and who read them is the
+// caller's business.
 
 export interface ComparisonChartProps {
   /**
-   * The series to draw, **subject first**.
+   * The series to draw, **subject first** — one, or one and a comparator, and
+   * a third is a compile error (`ComparisonSeriesList`, Task 8.5.4).
    *
    * The order is fixed and never ranked (Story 8.5's design work): it decides
-   * the legend's order, which stroke each series is drawn with, and which one
-   * the accessible sentence calls the subject. A ranked order would make the
+   * the legend's order, which series is drawn solid, and which one the
+   * accessible sentence calls the subject. A ranked order would make the
    * subject's own stroke a function of how it happened to perform.
    */
-  readonly series: readonly ComparisonSeriesInput[];
+  readonly series: ComparisonSeriesList;
 
   /**
    * The window that was asked for, for {@link ChartVacancy}'s sentence — or
@@ -100,7 +110,11 @@ export function ComparisonChart({ series, requested }: ComparisonChartProps) {
   const box = { width: time.width, height: plot.height };
   const frame = comparisonFrame(time, plot.height, series);
 
-  const subject = series[0]?.symbol ?? "";
+  // **No `?? ""` since Task 8.5.4**, which the lint rule insisted on and was
+  // right to: `ComparisonSeriesList` has at least one entry in both its arms, so
+  // the first position cannot be absent and a fallback there would be dead code
+  // standing where a reader would read it as a real state.
+  const subject = series[0].symbol;
   const alternative = comparisonAlternative(frame.series, subject);
 
   return (
@@ -133,9 +147,10 @@ export function ComparisonChart({ series, requested }: ComparisonChartProps) {
        * duplicate.
        *
        * The specimen is a drawn stroke beside a word, which is
-       * `ConfidenceMark`'s own idiom reused rather than invented. It is the same
-       * `<path>` class the series itself is drawn with, so the two cannot come
-       * to disagree about what a subject's line looks like.
+       * `ConfidenceMark`'s own idiom reused rather than invented. It takes the
+       * class the series itself is drawn with — **off the frame's own `stroke`
+       * field** since Task 8.5.4, so a legend entry and the line it is a key to
+       * cannot come to disagree about which of them is dashed.
        */}
       <ul aria-hidden="true" className={styles.legend}>
         {frame.series.map((one) => (
@@ -147,7 +162,7 @@ export function ComparisonChart({ series, requested }: ComparisonChartProps) {
               width={SPECIMEN.width}
             >
               <line
-                className={styles.series}
+                className={strokeClass(one)}
                 x1={0}
                 x2={SPECIMEN.width}
                 y1={SPECIMEN.height / 2}
@@ -261,7 +276,11 @@ export function ComparisonChart({ series, requested }: ComparisonChartProps) {
           {frame.series.map(
             (one) =>
               one.path !== null && (
-                <path className={styles.series} d={one.path} key={one.symbol} />
+                <path
+                  className={strokeClass(one)}
+                  d={one.path}
+                  key={one.symbol}
+                />
               ),
           )}
         </svg>
@@ -347,6 +366,28 @@ export function ComparisonChart({ series, requested }: ComparisonChartProps) {
       </div>
     </div>
   );
+}
+
+/**
+ * **The class one series is drawn with, from the frame's own answer** (Task
+ * 8.5.4).
+ *
+ * A total map over the closed vocabulary rather than two ternaries, so a third
+ * `ComparatorStroke` is a compile error here — the one other place in this
+ * product that a stroke means something — rather than a line silently falling
+ * back to the subject's own solid.
+ *
+ * Both call sites take it: the drawn `<path>` and the legend's specimen, which
+ * is what makes the key and the line one decision.
+ */
+function strokeClass(series: ComparisonSeries): string {
+  const classes = {
+    solid: styles.series,
+    dashed: styles.dashed,
+    dotted: styles.dotted,
+  } satisfies Record<ComparisonSeries["stroke"], string | undefined>;
+
+  return cx(classes[series.stroke]);
 }
 
 /**

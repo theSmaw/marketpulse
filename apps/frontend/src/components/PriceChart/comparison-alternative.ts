@@ -32,21 +32,21 @@ import type { ComparisonSeries } from "./chart-geometry.js";
 // finishes.
 
 /**
- * Which stroke a series is drawn with, spoken.
+ * **The number of series this plot can draw** — the subject and one comparator
+ * (Task 8.5.4).
  *
- * **Subject-first order is the only thing that decides this**, exactly as it
- * decides the drawn stroke: `VISUAL-LANGUAGE.md`'s reserved spec names two
- * comparator patterns and no third, which is why Story 8.5's design work makes
- * a fourth series a compile error rather than a silently reused pattern. This
- * task draws one series, so only the first entry is reachable today; the other
- * two are here because the word a listener is told and the pattern a reader
- * sees must come from one list, and splitting them across two tasks is how they
- * come to disagree.
+ * `VISUAL-LANGUAGE.md`'s reserved spec names exactly two comparator patterns,
+ * dashed and dotted, and this product's two comparing claim kinds take one each
+ * rather than stacking — so the third position has no rhythm left and is a
+ * **compile error** on `ComparisonSeriesList` rather than a number checked
+ * here. This constant is what a test asserts that ceiling against, so the type
+ * and the sentence cannot come to disagree about how many lines there can be.
+ *
+ * > Narrowed from three by Task 8.5.4. Task 8.5.3 wrote it as the length of a
+ * > three-word stroke list on the reading that a *position* chose the pattern;
+ * > the kind does, which leaves two.
  */
-const STROKE_WORDS = ["solid", "dashed", "dotted"] as const;
-
-/** The first position with no stroke left to draw it with. */
-export const COMPARISON_SERIES_LIMIT = STROKE_WORDS.length;
+export const COMPARISON_SERIES_LIMIT = 2;
 
 /**
  * **The comparison picture, in a sentence** — or `null` where there is no
@@ -69,15 +69,14 @@ export function comparisonAlternative(
   const drawn = series.filter((one) => one.path !== null);
   if (drawn.length === 0) return null;
 
-  const lines = drawn.map((one, index) => {
-    // Read off the series' own position rather than from a parallel list, so
-    // the word and the stroke cannot name different series. Beyond the third
-    // there is no pattern and no word — a state the drawn component refuses by
-    // construction, reported here as the plain ticker rather than as a
-    // confident lie about how it is drawn.
-    const stroke = STROKE_WORDS[index];
+  const lines = drawn.map((one) => {
+    // **Read off the series' own `stroke` field**, which is the frame's own
+    // answer and the same one the drawn path and the legend's specimen take —
+    // never a parallel list indexed alongside this one, which is the shape in
+    // which the word a listener is told and the pattern a reader sees come to
+    // name different lines.
     const role = one.symbol === subject ? ", the subject" : "";
-    const word = stroke === undefined ? "" : `, drawn ${stroke}`;
+    const word = `, drawn ${one.stroke}`;
     const figure =
       one.change === null
         ? ""
@@ -89,10 +88,18 @@ export function comparisonAlternative(
   const count = COUNTS[drawn.length] ?? String(drawn.length);
   const verb = drawn.length === 1 ? "series is" : "series are";
 
+  // **`the horizontal rule`, not `the dashed rule`** — changed by Task 8.5.4,
+  // and found by reading this sentence back with a comparator in it rather than
+  // by any check. The zero rule is drawn `2 4` and a `RELATIVE_MOVE`
+  // comparator is drawn `10 4`, so with two series in the picture *the dashed
+  // rule* names two different marks in one sentence, one of which the same
+  // sentence has just called `drawn dashed`. The same shape Story 7.4's own
+  // close repaired on the topology, where two de-emphasis treatments shared one
+  // verb phrase.
   return (
     `${count} ${verb} drawn: ${lines.join("; ")}.` +
     ` Each line is that security’s percent change from its first close in the` +
-    ` window, so the dashed rule across the plot is no change at all.`
+    ` window, so the horizontal rule across the plot is no change at all.`
   );
 }
 
@@ -104,4 +111,4 @@ export function comparisonAlternative(
  * measurement. Bounded by {@link COMPARISON_SERIES_LIMIT} for the same reason
  * the stroke words are.
  */
-const COUNTS: Record<number, string> = { 1: "One", 2: "Two", 3: "Three" };
+const COUNTS: Record<number, string> = { 1: "One", 2: "Two" };
