@@ -249,23 +249,24 @@ const PLACEHOLDER_STEP: ChecklistStepView = {
  *
  * **A COUNT and not the descriptions, deliberately.** Each step's sentence is
  * declared once, in the tool that owns it (`tool-return-percentile.ts`'s
- * `description: "Measure price anomaly"`, and five more beside it), and
+ * `description: "Measure price anomaly"`, and six more beside it), and
  * arrives here on that step's own `STEP_STARTED`. Seeding the labels too
- * would put six strings in a second home on the other side of the wire, where
+ * would put seven strings in a second home on the other side of the wire, where
  * nothing could tell a stale copy from a current one; seeding the COUNT puts
  * one number there, and `pnpm invariants`' `the-checklist-seeds-one-row-per-
  * tool` fails the build when it disagrees with the pipeline's own length. A
  * seeded row therefore holds reserved room rather than a guessed sentence —
  * the same treatment the single placeholder row has had since Task 7.1.4,
- * now six deep instead of one.
+ * now seven deep instead of one (six until Task 8.6.1 inserted the
+ * industry-breadth step).
  *
- * **Why the count matters at all**: a checklist that grows from one row to six
- * as the events land moves everything beneath it six times, inside a panel
+ * **Why the count matters at all**: a checklist that grows from one row to
+ * seven as the events land moves everything beneath it seven times, inside a panel
  * Story 7.1 measured at 601px against a 605px budget at 390×780. The rows are
  * a fixed, known list — the pipeline is not model-driven until Epic 10 — so
  * there is nothing to discover here at run time.
  */
-export const INVESTIGATION_STEP_COUNT = 6;
+export const INVESTIGATION_STEP_COUNT = 7;
 
 /**
  * The checklist's first paint, before any network response — Done-when 3's

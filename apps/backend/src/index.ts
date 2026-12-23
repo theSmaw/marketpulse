@@ -74,6 +74,7 @@ import {
   UNIVERSE,
   equityTickers,
   indexProxyTickers,
+  industryMemberships,
   sectorEtfTickers,
   trackedTickers,
 } from "./universe.js";
@@ -143,6 +144,11 @@ import {
   toMarketBreadthFinding,
   toWireMarketBreadthReading,
 } from "./tool-market-breadth.js";
+import {
+  createIndustryBreadthTool,
+  toIndustryBreadthFinding,
+  toWireIndustryBreadthReading,
+} from "./tool-industry-breadth.js";
 import {
   createRollingCorrelationTool,
   toRollingCorrelationFinding,
@@ -588,6 +594,32 @@ const investigationTools = [
     () => ({}),
     toWireMarketBreadthReading,
     toMarketBreadthFinding,
+  ),
+  // **Story 8.6's industry-breadth step** (Task 8.6.1) — the seventh tool, and
+  // **inserted here rather than appended** on purpose: two populations of one
+  // quantity read as siblings only when they are adjacent, which is what tells
+  // a reader of a seven-row checklist what the difference between these two
+  // rows is. Appending it would have put the market-wide count and the
+  // group-scoped one either side of a correlation against `SPY`.
+  //
+  // Both sources arrive as arguments. The pass is the same holder the row
+  // above reads, so the two counts are a subset and a superset of ONE
+  // eligibility pass rather than two answers at two instants; the membership
+  // map is the curated file's, resolved once a thousand lines below and
+  // reached through a lambda for the same reason `excessReferenceOf` is.
+  //
+  // `buildInput` carries the subject's ticker — unlike the row above, whose
+  // input carries none — because the subject **scopes the population**. The
+  // guarantee Story 7.2's AC 5 holds there by an absent input is held here by
+  // an absent output instead: `IndustryBreadthReading` declares no symbol, no
+  // score, no rank and no band.
+  toRunnableTool(
+    createIndustryBreadthTool(latestOverviewPass.read, (symbol) =>
+      industryMembersOf.get(symbol),
+    ),
+    (subjectSymbols) => ({ symbol: theSubjectSymbol(subjectSymbols) }),
+    toWireIndustryBreadthReading,
+    toIndustryBreadthFinding,
   ),
   // **Story 7.2's fifth of five — the compare-market step** (Task 7.2.6), and
   // the only tool in the pipeline that reads a database.
@@ -1637,6 +1669,23 @@ const NOTHING_FOR_AN_UNTRACKED_FOCUS: SymbolFigures = {
 const excessReferenceOf = new Map<string, ExcessMoveReference>(
   UNIVERSE.map((security) => [security.symbol, excessMoveReference(security)]),
 );
+
+/**
+ * **Which active equities share each security's GICS industry group, resolved
+ * once for the life of the process** (Task 8.6.1).
+ *
+ * {@link excessReferenceOf}'s shape and its argument, one curated fact over:
+ * `industry` is curated, `pnpm universe` converges the store on this file, and
+ * `deploy.yml` loads it before either half of the code rolls — so the universe
+ * is the right source for *who is in this group*, and a second derivation
+ * would be a count over a different population on one surface only.
+ *
+ * A `Map` rather than a scan because `get_industry_breadth` asks per press,
+ * and the member sets are **shared** between every member of one group rather
+ * than copied per security — which is also what makes the pass's own memo,
+ * keyed on the group's name, hit for two subjects in one industry.
+ */
+const industryMembersOf = industryMemberships();
 
 /**
  * **What the `return` frame says about the percentile, in the one shape

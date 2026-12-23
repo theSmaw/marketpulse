@@ -1,7 +1,9 @@
 /*
  * The checklist `Investigate` paints beneath itself, inside `Abnormal-move
- * indicators` — one row per step; ~~today always one~~ **six since Task
- * 7.2.7**, seeded in the same frame as the press rather than grown one at a
+ * indicators` — one row per step; ~~today always one~~ ~~**six since Task
+ * 7.2.7**~~ **seven since Task 8.6.1**, which inserted the industry-breadth
+ * step beside the market-wide one; seeded in the same frame as the press
+ * rather than grown one at a
  * time (`INVESTIGATION_STEP_COUNT`). Measured at 26px a row, and 44px for the
  * one that wraps at 390 and 768.
  *

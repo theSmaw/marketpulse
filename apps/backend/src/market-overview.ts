@@ -19,6 +19,14 @@ import type {
   WireOverviewFigure,
 } from "@marketpulse/shared";
 import { topMovers } from "./market-movers.js";
+// **A value import from a module that imports a value back from this one**
+// (`lastCloseOf`), which is a real ES-module cycle and is safe here for one
+// stated reason rather than by luck: both sides are hoisted `export function`
+// declarations called lazily, long after either module finished evaluating.
+// Nothing here runs at module scope. The alternative — moving the arithmetic
+// into this file — is what `breadth-is-counted-over-the-equities-alone`
+// refuses by name.
+import { industryBreadth } from "./market-breadth.js";
 
 import type { CurrentObservation } from "./current-market-state.js";
 import type { EligibleMoves } from "./market-breadth.js";
@@ -666,6 +674,35 @@ export interface OverviewPass {
    * entries the sections threw away.
    */
   readonly figureOf: (symbol: string) => WireOverviewFigure | undefined;
+  /**
+   * **This pass's breadth count over one GICS industry group** (Task 8.6.1) —
+   * {@link figureOf}'s sibling, and a **tally out, never entries**.
+   *
+   * Computed **lazily** out of the eligibility pass this frame's own
+   * `Market breadth` section was tallied from, so there is no second join, no
+   * second `asOf`, no second eligibility predicate and no `market_bars` read.
+   * The answer is a subset of the market count on the same frame by
+   * construction.
+   *
+   * ## It hands out a `WireMarketBreadth` and never a `MarketOverviewEntry`
+   *
+   * For this interface's own stated reason one paragraph up: an entry carries
+   * a {@link BarSource}, which stays behind this module's door. A consumer
+   * that cannot see an entry structurally cannot grade a security — the same
+   * guarantee `MarketBreadthReading` gets from declaring no symbol.
+   *
+   * ## Keyed on the industry's NAME, not the `Set`'s identity
+   *
+   * `figureOf`'s memo keys on the string it is handed; identity-keying a `Set`
+   * would mirror that literally and be correct only while every caller
+   * presents the same instance — a caller constructing one inline would miss
+   * the memo silently, with a correct answer and no reuse. The name is
+   * self-documenting and survives that, so both travel together.
+   */
+  readonly industryBreadthOf: (
+    industry: string,
+    members: ReadonlySet<string>,
+  ) => WireMarketBreadth;
 }
 
 /**
@@ -699,9 +736,23 @@ export function overviewPassOf(inputs: WireMarketOverviewInputs): OverviewPass {
   // this frame's provenance.
   const aside: MarketFeed[] = [];
   const figures = new Map<string, WireOverviewFigure>();
+  // Keyed on the industry's own name — see {@link OverviewPass.industryBreadthOf}
+  // for why not on the `Set`'s identity.
+  const breadths = new Map<string, WireMarketBreadth>();
 
   return {
     frame,
+    // **One delegating line**, to `market-breadth.ts`' own export: that module
+    // is a permitted home for a breadth count and this one deliberately is
+    // not (`breadth-is-counted-over-the-equities-alone`'s own comment).
+    industryBreadthOf(industry, members) {
+      const held = breadths.get(industry);
+      if (held !== undefined) return held;
+
+      const counted = industryBreadth(inputs.movers, members);
+      breadths.set(industry, counted);
+      return counted;
+    },
     figureOf(symbol) {
       const held = figures.get(symbol);
       if (held !== undefined) return held;

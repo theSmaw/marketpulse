@@ -1236,6 +1236,12 @@ export const COMPARATOR_STROKES = {
   RELATIVE_MOVE: "dashed",
   RETURN_CORRELATION: "dotted",
   MARKET_BREADTH: undefined,
+  // **The one case where `undefined` is the RIGHT answer** (Task 8.6.1), and
+  // the sibling of the trap `COMPARISON_NO_CHART_REASONS` sets: there a
+  // seventh kind written as `undefined` compiles and silently claims a chart
+  // applies, so the entry has to carry a reason; here a group fact genuinely
+  // has no comparator to stroke, so the absence is the statement.
+  INDUSTRY_BREADTH: undefined,
   VOLUME_RATE: undefined,
 } satisfies Record<FindingType, ComparatorStroke | undefined>;
 

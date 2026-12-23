@@ -75,6 +75,16 @@ export const COMPARISON_NO_CHART_REASONS = {
   MARKET_BREADTH:
     "market breadth counts the tracked equities and has no subject security" +
     " to draw",
+  // **A NON-`undefined` reason, which is this entry's whole subject** (Task
+  // 8.6.1). `satisfies Record<FindingType, string | undefined>` makes an entry
+  // mandatory and makes `undefined` **compile** — after which
+  // `isSingleSeriesFindingType` answers `true` and this region draws the
+  // subject's own price line captioned as a claim about an industry group, a
+  // false impression ADR 0029 forbids with nothing failing. The reason is the
+  // line above's, one population in: a group fact has no subject to draw.
+  INDUSTRY_BREADTH:
+    "industry breadth counts one industry group's members and has no subject" +
+    " security to draw",
   VOLUME_RATE:
     "this security’s volume rate is measured against a stored typical minute," +
     " not against a second series",

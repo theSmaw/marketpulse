@@ -90,8 +90,9 @@ import type { JsonValue } from "./wire-serialiser.js";
  */
 
 /**
- * **The six kinds of claim this pipeline can make, one per step — named for
- * the QUESTION ASKED rather than for the tool that answers it.**
+ * **The seven kinds of claim this pipeline can make, one per step — named for
+ * the QUESTION ASKED rather than for the tool that answers it.** (Six until
+ * Task 8.6.1 added `INDUSTRY_BREADTH`.)
  *
  * The distinction is not cosmetic and the docblock says so because the map
  * below invites the opposite reading: {@link FINDING_TYPE_FOR_TOOL} is 1:1
@@ -127,6 +128,13 @@ export const FINDING_TYPES = [
   "VOLUME_RATE",
   "RELATIVE_MOVE",
   "MARKET_BREADTH",
+  // **The same counts over a narrower population** (Task 8.6.1) — one GICS
+  // industry group's members rather than all 501 equities. One word over
+  // `MARKET_BREADTH` deliberately: it is the same quantity asked of a
+  // different set, and a name that said anything else (`SECTOR_BREADTH`,
+  // `PEER_BREADTH`) would promise either a population this product does not
+  // group by or a comparison this tool does not make.
+  "INDUSTRY_BREADTH",
   "RETURN_CORRELATION",
 ] as const;
 
@@ -154,6 +162,7 @@ export const FINDING_TYPE_FOR_TOOL = {
   calculate_volume_ratio: "VOLUME_RATE",
   compare_securities: "RELATIVE_MOVE",
   get_market_breadth: "MARKET_BREADTH",
+  get_industry_breadth: "INDUSTRY_BREADTH",
   calculate_rolling_correlation: "RETURN_CORRELATION",
 } satisfies Record<ToolName, FindingType>;
 

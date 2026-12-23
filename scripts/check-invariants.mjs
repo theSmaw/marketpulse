@@ -4533,7 +4533,10 @@ const INVARIANTS = [
       "which holds the four index proxies and the eleven sector SPDRs " +
       "beside their own constituents. How many that is comes from " +
       "`UNIVERSE.md` §17, never from a literal: this check is structural " +
-      "and gates on the SET, not on a count.",
+      "and gates on the SET, not on a count. The three counting functions " +
+      "are each confined to their OWN homes — `industryBreadth` may also be " +
+      "named by `market-overview.ts`, which delegates to it in one line, and " +
+      "the market-wide pair may not.",
     check() {
       // **The owner's Gate 1 decision 2 for Story 4.4, and the defect it
       // guards is the shortest thing to write.** Task 4.4.4 widened the join
@@ -4698,12 +4701,46 @@ const INVARIANTS = [
       // `market-overview.ts` is deliberately NOT exempt — it declares the
       // entry type the count is taken over and must not acquire a count of
       // its own.
-      const HOMES = new Set([
-        // The definitions.
-        "apps/backend/src/market-breadth.ts",
-        // The one producer, whose clauses are asserted above.
-        "apps/backend/src/index.ts",
+      //
+      // ## A PER-NAME home map, not one allowlist (Task 8.6.1)
+      //
+      // Story 8.6 adds `industryBreadth` — the same tally over one GICS
+      // industry group — and its accessor is reached through `OverviewPass`,
+      // so `market-overview.ts` has to **name** that one function to delegate
+      // to it. A new name no check can see is this repository's most-recorded
+      // defect shape, so the name is added to the corpus rather than left
+      // outside it, and the exemption it needs is scoped to **that name
+      // alone**.
+      //
+      // **Admitting `market-overview.ts` to the shared allowlist was
+      // refused**: it would contradict the paragraph above and silently reopen
+      // the market-wide count to a second site, which is the defect this whole
+      // clause exists for.
+      const DEFINITIONS = "apps/backend/src/market-breadth.ts";
+      const PRODUCER = "apps/backend/src/index.ts";
+
+      const HOMES_FOR = new Map([
+        ["eligibleMoves", new Set([DEFINITIONS, PRODUCER])],
+        ["marketBreadth", new Set([DEFINITIONS, PRODUCER])],
+        // The one delegating line in `overviewPassOf` is the third home, and
+        // only for this name.
+        [
+          "industryBreadth",
+          new Set([
+            DEFINITIONS,
+            PRODUCER,
+            "apps/backend/src/market-overview.ts",
+          ]),
+        ],
       ]);
+
+      // Alternation built from the map's own keys, so a name added to the map
+      // is a name the walk counts — a regex spelled separately is the half
+      // that goes stale.
+      const COUNTERS = new RegExp(
+        String.raw`\b(${[...HOMES_FOR.keys()].join("|")})\s*\(`,
+        "gu",
+      );
 
       const elsewhere = [];
 
@@ -4721,13 +4758,16 @@ const INVARIANTS = [
           if (/\.(?:test|process|database)\.ts$/u.test(child)) continue;
 
           const where = relative(REPO_ROOT, childPath);
-          if (HOMES.has(where)) continue;
 
           const body = withoutTrailingComments(readFileSync(childPath, "utf8"));
-          for (const call of body.matchAll(
-            /\b(?:eligibleMoves|marketBreadth)\s*\(/gu,
-          )) {
-            elsewhere.push(`${where} offset ${String(call.index)}`);
+          for (const call of body.matchAll(COUNTERS)) {
+            // Each name is judged against ITS OWN homes, so the exemption
+            // `market-overview.ts` holds for `industryBreadth` buys it nothing
+            // for the market-wide count.
+            if (HOMES_FOR.get(call[1])?.has(where) === true) continue;
+            elsewhere.push(
+              `${where} offset ${String(call.index)} — \`${call[1]}(\``,
+            );
           }
         }
       };
@@ -4739,8 +4779,9 @@ const INVARIANTS = [
           `${String(elsewhere.length)} site(s) outside the producer count ` +
             "the market's breadth:\n      " +
             elsewhere.join("\n      ") +
-            "\n    `eligibleMoves` and `marketBreadth` are called in exactly " +
-            "one place — `index.ts`'s one pass over the equities, whose own " +
+            "\n    `eligibleMoves`, `marketBreadth` and `industryBreadth` are " +
+            "each called only in their own homes — `market-breadth.ts`, which " +
+            "defines them, `index.ts`'s one pass over the equities, whose own " +
             "set and population are asserted by the clauses above. A second " +
             "count anywhere else (an investigation tool, a diagnostics " +
             "route, a scheduled job) is a second answer to one question at a " +

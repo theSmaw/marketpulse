@@ -88,9 +88,10 @@ const BREADTH_DESCRIPTION = "Calculate market breadth";
 /** The one source every store can produce an item from. */
 const BREADTH_SOURCE = "market-overview-pass";
 
-/** The pipeline's own six steps — `INVESTIGATION_STEP_COUNT`, which this
- * package cannot import. */
-const STEP_COUNT = 6;
+/** The pipeline's own seven steps — `INVESTIGATION_STEP_COUNT`, which this
+ * package cannot import. Six until Task 8.6.1 inserted the industry-breadth
+ * step beside the market-wide one. */
+const STEP_COUNT = 7;
 
 interface WireFindingFrame {
   readonly finding:

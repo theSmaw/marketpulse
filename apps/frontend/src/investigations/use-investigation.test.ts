@@ -1207,7 +1207,7 @@ describe("useInvestigation — what a terminal run announces (Task 7.5.3)", () =
 
   it("leads with the outcome and follows with what was found, on a partly failed run", async () => {
     const said = await announcementAfter((stream) => {
-      for (let index = 1; index <= 6; index += 1) {
+      for (let index = 1; index <= INVESTIGATION_STEP_COUNT; index += 1) {
         if (index === 4) pushStep(stream, index, "failed");
         else pushStep(stream, index, "completed", "SUPPORTED");
       }
@@ -1215,19 +1215,31 @@ describe("useInvestigation — what a terminal run announces (Task 7.5.3)", () =
     }, "completed");
 
     // Two facts, one write: what happened to the run, then what it found.
-    expect(said).toBe("5 of 6 steps completed, 1 failed. 5 findings supported");
+    // **Driven by `INVESTIGATION_STEP_COUNT` rather than by a literal six**
+    // (Task 8.6.1): the denominator in the sentence IS the seeded row count,
+    // so a pipeline that grows a tool must not leave this test asserting a
+    // run with a step nobody pushed.
+    expect(said).toBe(
+      `${String(INVESTIGATION_STEP_COUNT - 1)} of ` +
+        `${String(INVESTIGATION_STEP_COUNT)} steps completed, 1 failed. ` +
+        `${String(INVESTIGATION_STEP_COUNT - 1)} findings supported`,
+    );
   });
 
   it("agrees with its own count at two failures", async () => {
     const said = await announcementAfter((stream) => {
-      for (let index = 1; index <= 6; index += 1) {
+      for (let index = 1; index <= INVESTIGATION_STEP_COUNT; index += 1) {
         if (index === 4 || index === 5) pushStep(stream, index, "failed");
         else pushStep(stream, index, "completed", "SUPPORTED");
       }
       stream.push(INVESTIGATION_COMPLETED);
     }, "completed");
 
-    expect(said).toBe("4 of 6 steps completed, 2 failed. 4 findings supported");
+    expect(said).toBe(
+      `${String(INVESTIGATION_STEP_COUNT - 2)} of ` +
+        `${String(INVESTIGATION_STEP_COUNT)} steps completed, 2 failed. ` +
+        `${String(INVESTIGATION_STEP_COUNT - 2)} findings supported`,
+    );
   });
 
   it("says nothing about findings where there were none to count", async () => {
@@ -1235,18 +1247,20 @@ describe("useInvestigation — what a terminal run announces (Task 7.5.3)", () =
     // zero-findings fallback (`Investigation complete — no findings
     // produced`) would be the same fact said twice in one breath.
     const said = await announcementAfter((stream) => {
-      for (let index = 1; index <= 6; index += 1) {
+      for (let index = 1; index <= INVESTIGATION_STEP_COUNT; index += 1) {
         pushStep(stream, index, "failed");
       }
       stream.push(INVESTIGATION_COMPLETED);
     }, "completed");
 
-    expect(said).toBe("None of the 6 steps could answer.");
+    expect(said).toBe(
+      `None of the ${String(INVESTIGATION_STEP_COUNT)} steps could answer.`,
+    );
   });
 
   it("is UNCHANGED for a run where every step completed — Task 7.3.3's own sentence", async () => {
     const said = await announcementAfter((stream) => {
-      for (let index = 1; index <= 6; index += 1) {
+      for (let index = 1; index <= INVESTIGATION_STEP_COUNT; index += 1) {
         pushStep(
           stream,
           index,
@@ -1257,7 +1271,9 @@ describe("useInvestigation — what a terminal run announces (Task 7.5.3)", () =
       stream.push(INVESTIGATION_COMPLETED);
     }, "completed");
 
-    expect(said).toBe("1 finding supported, 5 unknown");
+    expect(said).toBe(
+      `1 finding supported, ${String(INVESTIGATION_STEP_COUNT - 1)} unknown`,
+    );
   });
 
   it("says how far a stopped run got, and what it found before it stopped", async () => {
@@ -1269,7 +1285,8 @@ describe("useInvestigation — what a terminal run announces (Task 7.5.3)", () =
     }, "cancelled");
 
     expect(said).toBe(
-      "Stopped after 3 of 6 steps. 2 findings supported, 1 possible",
+      `Stopped after 3 of ${String(INVESTIGATION_STEP_COUNT)} steps. ` +
+        "2 findings supported, 1 possible",
     );
   });
 
@@ -1285,7 +1302,10 @@ describe("useInvestigation — what a terminal run announces (Task 7.5.3)", () =
       stream.push(INVESTIGATION_CANCELLED);
     }, "cancelled");
 
-    expect(said).toBe("Stopped after 4 of 6 steps. 4 findings supported");
+    expect(said).toBe(
+      `Stopped after 4 of ${String(INVESTIGATION_STEP_COUNT)} steps. ` +
+        "4 findings supported",
+    );
   });
 
   it("says a stopped run also lost a step where it did", async () => {
@@ -1296,7 +1316,8 @@ describe("useInvestigation — what a terminal run announces (Task 7.5.3)", () =
     }, "cancelled");
 
     expect(said).toBe(
-      "Stopped after 2 of 6 steps, 1 failed. 1 finding supported",
+      `Stopped after 2 of ${String(INVESTIGATION_STEP_COUNT)} steps, ` +
+        "1 failed. 1 finding supported",
     );
   });
 
@@ -1338,7 +1359,8 @@ describe("useInvestigation — what a terminal run announces (Task 7.5.3)", () =
       expect(result.current.checklist?.runState).toBe("cancelled");
     });
     expect(result.current.announcement).toBe(
-      "Stopped after 2 of 6 steps, 2 failed.",
+      `Stopped after 2 of ${String(INVESTIGATION_STEP_COUNT)} steps, ` +
+        "2 failed.",
     );
   });
 

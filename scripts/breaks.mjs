@@ -4426,6 +4426,62 @@ export const BREAKS = [
     expect: "site(s) outside the producer count the market's breadth",
   },
 
+  // **An INDUSTRY breadth count outside its own homes — Task 8.6.1, and the
+  // clause above cannot see it.**
+  //
+  // That clause counts `eligibleMoves(` and `marketBreadth(`. `industryBreadth`
+  // is a third counting function with a third home — `market-overview.ts`
+  // delegates to it in one line — and a name no check can see is the defect
+  // shape this repository records most often. So the check gained a **per-name
+  // home map** rather than a widened allowlist, and this entry is the half of
+  // it the old break cannot prove: the two market-wide names are untouched by
+  // the plant below, so a red here is a red about the new name alone.
+  //
+  // **The plant is the defect the next tool author writes.** `get_industry_
+  // breadth` has a membership set and an eligibility pass within reach, and
+  // tallying them itself is one line shorter than asking the pass. It
+  // typechecks, it runs, it produces four plausible figures — and it bypasses
+  // the pass's own memo, so two reads of one group in one pass can disagree,
+  // and a group count can be taken over an eligibility pass the frame's own
+  // `Market breadth` section was not tallied from.
+  {
+    name: "an-industry-breadth-count-in-a-tool-file",
+    proves:
+      "`breadth-is-counted-over-the-equities-alone` goes red on a third " +
+      "counting function called outside its own homes. The corpus clause " +
+      "before this one reads `eligibleMoves` and `marketBreadth` and says " +
+      "nothing whatever about `industryBreadth` — which is precisely where " +
+      "Story 8.6's own tool would have put one.\n\n" +
+      "**Nothing else sees it.** `pnpm test` passes: a tally over a " +
+      "furnished pass is arithmetic with a correct answer. `pnpm e2e` passes " +
+      "too — CI's store has zero bars, so the drawn count is three zeroes " +
+      "over a stated denominator either way.\n\n" +
+      "**The plant names ONE of the three counters**, deliberately: a plant " +
+      "reaching for `eligibleMoves(` as well would go red twice, once from a " +
+      "clause this entry is not about, which is the *red for the wrong " +
+      "reason* this repository has recorded twice. The eligibility pass is " +
+      "spelled as a literal for the same reason `a-breadth-count-in-a-tool-" +
+      "file`'s `asOf` is a spelled instant rather than `new Date()`.\n\n" +
+      "**The substitution KEEPS the found line and appends beside it** " +
+      "(2026-10-16's rule), so the registry's own `find` survives its own " +
+      "break.",
+    file: "apps/backend/src/tool-industry-breadth.ts",
+    find: "      const pass = latestOverviewPass();",
+    replace:
+      "      // pnpm break: reverted automatically\n" +
+      "      const pass = latestOverviewPass();\n" +
+      "      void industryBreadth(\n" +
+      "        {\n" +
+      '          qualifier: { basis: "observed", windowMinutes: 5 },\n' +
+      "          moves: [],\n" +
+      "          tracked: 0,\n" +
+      "        },\n" +
+      "        membership.members,\n" +
+      "      );",
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "site(s) outside the producer count the market's breadth",
+  },
+
   // **Two entries for one invariant, like `the-send-instant-is-not-a-clock`'s
   // pair, and for the same reason: the check has two conjuncts and they fail
   // differently.** The first is the word's presence, which the obvious revert
@@ -7122,7 +7178,7 @@ export const BREAKS = [
       "to the pipeline without moving the client's own seeded row count.\n\n" +
       "**The plant is the defect the NEXT story writes, not this one.** " +
       "Story 7.3 adds findings and Story 7.4 a topology step; the first " +
-      "author to add a seventh entry to `investigationTools` has no reason " +
+      "author to add ONE MORE entry to `investigationTools` has no reason " +
       "to think about a constant in a frontend module on the other side of " +
       "the wire, and nothing downstream complains: the backend emits seven " +
       "steps' events, the reducer APPENDS the row it has no seed for " +
@@ -7135,6 +7191,13 @@ export const BREAKS = [
       "`index.ts`, which no runner instruments. `pnpm e2e` passes too — it " +
       "asserts the rows that DO appear, and a row that appears late still " +
       "appears.\n\n" +
+      "**The NAME is historical and the entry needs no re-pointing when a " +
+      "tool is added** (established 2026-12-23 by Task 8.6.1, whose own task " +
+      "file predicted the opposite). The plant APPENDS relative to whatever " +
+      "the array holds, so with seven real tools it makes eight against a " +
+      "seeded seven — still red, for the same reason. The name is left " +
+      "alone, because a break name is an address that " +
+      "`every-break-can-still-land` and three documents resolve through.\n\n" +
       "**The plant APPENDS a tool and keeps the found line** (2026-10-16's " +
       "rule), so the registry's own `find` survives its own break. It " +
       "duplicates the volume tool deliberately: a second `createVolumeRatioTool()` " +

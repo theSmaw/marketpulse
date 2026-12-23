@@ -223,6 +223,12 @@ describe("get_market_breadth", () => {
     holder.recordPass({
       frame: { computedAt: ASOF.toISOString(), feeds: [], figures: [] },
       figureOf: () => undefined,
+      // This tool reads `frame.breadth`, never a group tally — the sibling
+      // tool does that (Task 8.6.1) — so the stand-in throws rather than
+      // furnishing one.
+      industryBreadthOf: () => {
+        throw new Error("this stand-in pass counts nothing");
+      },
     });
 
     const outcome = await createMarketBreadthTool(holder.read).run({}, CONTEXT);

@@ -53,11 +53,11 @@ const TAB_STOP_SUBJECT = "MDLZ";
  * event. */
 const DEGRADED_SUBJECT = "KMB";
 
-/** The pipeline's own six steps — `INVESTIGATION_STEP_COUNT`, which this
+/** The pipeline's own seven steps — `INVESTIGATION_STEP_COUNT`, which this
  * package cannot import (the frontend's module graph is not in this program).
  * `security-investigate.spec.ts` names each sentence; what matters here is the
- * count. */
-const STEP_COUNT = 6;
+ * count. Six until Task 8.6.1 inserted the industry-breadth step. */
+const STEP_COUNT = 7;
 
 /**
  * **One clause of each attachment sentence**, never the whole paragraph.

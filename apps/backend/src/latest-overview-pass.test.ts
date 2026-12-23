@@ -11,6 +11,14 @@ import type { OverviewPass } from "./market-overview.js";
 const passOf = (computedAt: string): OverviewPass => ({
   frame: { computedAt, feeds: [], figures: [] },
   figureOf: () => undefined,
+  // **A throw rather than a furnished zero** (Task 8.6.1): nothing in this
+  // module reads a pass's contents, so a count here could only ever be read
+  // by accident — and a fabricated `0 of 0` would be indistinguishable from a
+  // real count over a quiet group, which is the same two-claims-one-value
+  // mistake this file's own first test exists to refuse.
+  industryBreadthOf: () => {
+    throw new Error("this stand-in pass counts nothing");
+  },
 });
 
 describe("the latest overview pass", () => {

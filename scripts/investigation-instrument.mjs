@@ -138,8 +138,11 @@ const PRESSES = flag("presses", 24);
 /** The one security this epic's exit criterion names. */
 const SUBJECT = "/securities/NVDA";
 
-/** `investigationTools`' own length — six since Story 7.2. */
-const STEP_COUNT = 6;
+/** `investigationTools`' own length — six since Story 7.2, **seven since Task
+ * 8.6.1**'s industry-breadth step. A third copy of the pipeline's length that
+ * `the-checklist-seeds-one-row-per-tool` cannot reach, which is why it is
+ * named here rather than spelled at the three predicates that read it. */
+const STEP_COUNT = 7;
 
 /** The plant's two delays, recovered from the recorder rather than assumed. */
 const PLANT_ROWS_MS = 150;
