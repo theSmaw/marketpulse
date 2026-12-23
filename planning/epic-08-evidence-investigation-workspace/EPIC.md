@@ -52,16 +52,16 @@ and the user can inspect the exact calculations supporting that statement.
 
 > 8.1 → 8.2 → { 8.3, 8.4, 8.5 } → 8.6 → 8.8, with 8.7 independent throughout
 
-| #   | Story                                                                                                                  | Depends on | Visible?                                                                                              |
-| --- | ---------------------------------------------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------- |
-| 8.1 | [The Workspace Route & the Replay](story-01-the-workspace-route-and-the-replay/STORY.md)                               | nothing    | **Yes** — a real `/investigations/:id` page, reached from the security page's checklist               |
-| 8.2 | [Evidence Cards](story-02-evidence-cards/STORY.md)                                                                     | 8.1        | **Yes** — expanding a finding reveals its real evidence for the first time anywhere                   |
-| 8.3 | [The Band Moves to the Header](story-03-the-band-moves-to-the-header/STORY.md)                                         | 8.1        | **Yes** — the subject's anomaly band appears once, in the header, beside its confidence marks         |
-| 8.4 | [The Timeline & the Keyboard Model](story-04-the-timeline-and-the-keyboard-model/STORY.md)                             | 8.2        | **Yes** — steps reorder by when they ran; a roving keyboard model reaches every step and its evidence |
-| 8.5 | [The Comparison Chart](story-05-the-comparison-chart/STORY.md)                                                         | 8.2        | **Yes** — one chart region whose subject changes with the selected finding                            |
-| 8.6 | [The Sector-Breadth Tool & the Synthesis Finding](story-06-the-sector-breadth-tool-and-the-synthesis-finding/STORY.md) | 8.2        | **Yes** — the exit criterion's own sentence, drawn for the first time                                 |
-| 8.7 | [Anomaly History](story-07-anomaly-history/STORY.md)                                                                   | nothing    | **Yes** — the security page's last placeholder region fills                                           |
-| 8.8 | [The Rehearsal, the Sweep, & Epic 8's Close](story-08-the-rehearsal-the-sweep-and-epic-8s-close/STORY.md)              | 8.1–8.7    | no — the record, not the product                                                                      |
+| #   | Story                                                                                                                    | Depends on    | Visible?                                                                                              |
+| --- | ------------------------------------------------------------------------------------------------------------------------ | ------------- | ----------------------------------------------------------------------------------------------------- |
+| 8.1 | [The Workspace Route & the Replay](story-01-the-workspace-route-and-the-replay/STORY.md)                                 | nothing       | **Yes** — a real `/investigations/:id` page, reached from the security page's checklist               |
+| 8.2 | [Evidence Cards](story-02-evidence-cards/STORY.md)                                                                       | 8.1           | **Yes** — expanding a finding reveals its real evidence for the first time anywhere                   |
+| 8.3 | [The Band Moves to the Header](story-03-the-band-moves-to-the-header/STORY.md)                                           | 8.1           | **Yes** — the subject's anomaly band appears once, in the header, beside its confidence marks         |
+| 8.4 | [The Timeline & the Keyboard Model](story-04-the-timeline-and-the-keyboard-model/STORY.md)                               | 8.2           | **Yes** — steps reorder by when they ran; a roving keyboard model reaches every step and its evidence |
+| 8.5 | [The Comparison Chart](story-05-the-comparison-chart/STORY.md)                                                           | 8.2           | **Yes** — one chart region whose subject changes with the selected finding                            |
+| 8.6 | [The Industry-Breadth Tool & the Synthesis Finding](story-06-the-sector-breadth-tool-and-the-synthesis-finding/STORY.md) | 8.2, 8.4, 8.5 | **Yes** — the exit criterion's own sentence, drawn for the first time                                 |
+| 8.7 | [Anomaly History](story-07-anomaly-history/STORY.md)                                                                     | nothing       | **Yes** — the security page's last placeholder region fills                                           |
+| 8.8 | [The Rehearsal, the Sweep, & Epic 8's Close](story-08-the-rehearsal-the-sweep-and-epic-8s-close/STORY.md)                | 8.1–8.7       | no — the record, not the product                                                                      |
 
 ### Why this order
 
@@ -125,6 +125,26 @@ single read, not an edge to another finding). The alternative — reword the
 exit criterion to a sentence the six shipped tools can already support —
 was declined: it would make this epic's milestone ("a credible non-AI
 product") true by redefinition rather than by capability.
+
+> **Amended 2026-12-23 at Story 8.6's own Gate 1 — the figure is an
+> INDUSTRY-breadth figure, and a sector-breadth one could not have drawn
+> this sentence at all.** The decision above is unchanged and is why that
+> story ran; one word in it was wrong, and the measurement is the useful
+> part. **There is no `semiconductors` sector in this product**: counted
+> from the built universe, eleven sectors with the smallest at 21 (energy)
+> and NVDA's `technology` at 73, against twenty-five GICS industry groups
+> with NVDA's `Semiconductors & Semiconductor Equipment` at 20. A
+> sector-scoped tool would have shipped _"concentrated within technology"_,
+> which is not this epic's exit criterion. `apps/backend/src/universe.ts`'
+> own header already recorded that the universe was curated to make §11's
+> semiconductor claim reachable **at the industry level**, and
+> `packages/shared/src/security.ts`' own docblock already called it an
+> industry-level claim — so the correction was available in two places in
+> the tree before this epic was decomposed, and neither was consulted.
+> **The dependency line in the table above was also understated**: 8.6
+> inherits `COMPARISON_NO_CHART_REASONS` from 8.5 (a total record over
+> `FindingType`, so each new member is a `tsc -b` failure there) and
+> `useStepStop` from 8.4, not 8.2 alone.
 
 **2. The confidence mark and the anomaly band never share a row (Story
 8.3).** `EPIC.md`'s own earlier hand-off assumed this epic's panel would be
