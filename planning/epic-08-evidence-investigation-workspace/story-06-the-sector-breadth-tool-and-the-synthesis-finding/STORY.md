@@ -132,6 +132,51 @@ region draws the subject's own price line captioned as a claim about an
 industry. Both new types need a **non-`undefined`** reason. AC 5's
 interaction is built on Story 8.4's `useStepStop` and `onFocusedStep`.
 
+## Amended 2026-12-23 by Task 8.6.1's shaping pass — a FIFTH false premise, and it is Gate 1's own
+
+**Gate-1 decision 2 above puts a tally in `market-overview.ts`, and
+`pnpm invariants` refuses one there by name.**
+`breadth-is-counted-over-the-equities-alone`
+(`scripts/check-invariants.mjs`) matches
+`/\b(?:eligibleMoves|marketBreadth)\s*\(/gu` across every shipped backend
+`.ts` and permits exactly two homes — `market-breadth.ts` (the
+definitions) and `index.ts` (the one producer) — with its own comment
+saying, verbatim: _"`market-overview.ts` is deliberately **NOT** exempt —
+it declares the entry type the count is taken over and must not acquire a
+count of its own."_ The Gate-1 record named and verified the two
+invariants that **do** permit a reader, and missed the third, which is the
+one this change actually trips. There is already a live break for it,
+`a-breadth-count-in-a-tool-file`.
+
+**The resolution, and it strengthens rather than weakens:** the arithmetic
+is a new `industryBreadth` export in **`market-breadth.ts`**, which is
+already a permitted home and is the right owner of breadth arithmetic;
+`overviewPassOf` delegates to it in one line, so `market-overview.ts`
+contains neither forbidden token. **But a new name is an unguarded name**,
+which is this repository's own recurring defect shape — so the check gains
+a **per-name home map** (`industryBreadth` → the two existing homes **plus
+`market-overview.ts`**), with its own break. Admitting `market-overview.ts`
+to the shared allowlist was **refused**: it would contradict that check's
+own stated reasoning and silently reopen the market-wide count to a second
+site.
+
+**Three smaller corrections from the same pass, each measured:**
+
+- **`tracked` must NOT be inherited from the eligibility pass.**
+  `EligibleMoves.tracked` is the 501 equities, so a spread would publish
+  `0 of 501 measured` for a twenty-member group — counts correct, the
+  denominator a lie, everything well-formed and nothing failing. The
+  denominator is the industry's own membership.
+- **There is a SIXTH compile site the Gate-1 record does not list:**
+  `COMPARATOR_STROKES` in `InvestigationRun.tsx`, `satisfies
+Record<FindingType, ComparatorStroke | undefined>` — the sibling of the
+  `COMPARISON_NO_CHART_REASONS` trap, and the one case where `undefined`
+  is the **right** answer (a group fact has no comparator).
+- **`e2e/specs-deployed/` holds NO copies of the step count.** The task
+  file's warning is true as general advice and **false as a statement about
+  this change** — grepping `e2e/` rather than `e2e/specs/` remains right,
+  but that directory is not where work is hiding here.
+
 ### The four acceptance criteria corrected here, and why
 
 Recorded rather than quietly rewritten. The originals are below each.
@@ -198,9 +243,20 @@ the measurement that falsified it.
    - an industry with **too few members to count honestly** is a
      `refused` outcome — reachable for real at this grain (2-, 4- and
      4-member groups), with the floor **derived rather than chosen**;
-   - a subject with **no industry at all** (the four index ETFs) is
-     `inapplicable`, not a refusal — _the question does not arise_ is a
-     permanent fact and must not collapse onto _not enough evidence_;
+   - a subject with **no industry at all — FIFTEEN securities, not four,
+     and the word `no-sector` is wrong for eleven of them** — is
+     `inapplicable`, not a refusal: _the question does not arise_ is a
+     permanent fact and must not collapse onto _not enough evidence_.
+     **Corrected 2026-12-23 by Task 8.6.1's shaping pass**, which counted
+     it rather than reading this criterion: `industry` is `null` for the
+     eleven **sector SPDRs** as well as the four index ETFs, and `XLK`
+     carries `sector: "technology"` while carrying `industry: null`. So
+     the arm is keyed on `industryOf.get(symbol) === undefined` — never on
+     a proxy list, which would send `XLK` down the _too-few-members_ path
+     over a group of zero — and it needs a **new word**: `no-sector` would
+     claim a security has no sector when it demonstrably has one, which is
+     Task 3.4.9's _two true halves, one contradiction_ met again. See the
+     amendment below;
    - an industry **nothing was heard from** inside the observation window
      is an `ok` whose counts are all zero over a **stated denominator**,
      graded `POSSIBLE` on `get_market_breadth`'s own derived

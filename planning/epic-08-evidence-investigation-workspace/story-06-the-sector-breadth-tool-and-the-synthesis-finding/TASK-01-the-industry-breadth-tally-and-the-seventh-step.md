@@ -1,6 +1,6 @@
 # Task 8.6.1 — The industry-breadth tally and the seventh step
 
-**Status:** Not started
+**Status:** In progress — 2026-12-23
 **Story:** [8.6 The Industry-Breadth Tool & the Synthesis Finding](STORY.md)
 **Depends on:** nothing
 
@@ -167,6 +167,74 @@ own — two reds and nothing whatever established.
    assertion failure with other tests still collecting.
 8. The four browser specs and the hard-coded `toHaveCount(6)` are updated
    and `pnpm e2e` is green against a **freshly restarted** backend.
+
+## Settled by this task's own shaping pass — 2026-12-23
+
+A read-only pass verified the Gate-1 mechanism against the code before any
+of it was written and **falsified a fifth premise** — `STORY.md`'s own
+amendment of today carries it, along with three smaller corrections. Five
+decisions were routed back; all five are answered here.
+
+**1. The accessor's home — the arithmetic goes in `market-breadth.ts`, and
+the guard is WIDENED rather than relaxed.** `industryBreadth(eligible,
+members)` is a new export beside `marketBreadth`, reusing that module's
+private `tally` and the pass's own `qualifier`; `overviewPassOf` delegates
+in one line. Then
+`breadth-is-counted-over-the-equities-alone` gains a **per-name home map**
+so `industryBreadth` is guarded too, with `market-overview.ts` permitted
+for that name alone, plus its own break. **Admitting `market-overview.ts`
+to the shared allowlist is refused** — it contradicts that check's own
+stated reasoning and reopens the market-wide count to a second site. A new
+name that no check can see is the defect shape this repository records
+most often; strengthening a guard is cheap and reversible, weakening one
+is neither.
+
+**2. The memo is keyed on the industry NAME, not the `Set`'s identity.**
+Identity-keying mirrors `figureOf` literally and is correct only while
+every caller presents the same `Set` instance — a caller constructing one
+inline would miss the memo silently, with a correct answer and no reuse.
+The name is self-documenting and survives that. `industryBreadthOf` takes
+the name and the set together.
+
+**3. The denominator is `members.size`, not a third `tracked` argument.**
+One fewer argument and it cannot disagree with the filter — and the
+membership map is built through `equityTickers()`'s own positive
+predicates (`kind === "equity"` **and** `status === "active"`), so the set
+is already the right population rather than being narrowed afterwards.
+**`EligibleMoves.tracked` is never spread** — it is the 501, and a spread
+publishes `0 of 501 measured` for a twenty-member group.
+
+**4. The seventh tool sits BESIDE `get_market_breadth`, not at the end —
+and `investigation-timeline-keyboard.spec.ts` needs a real fix rather than
+a constant bump.** Two populations of one quantity read as siblings when
+they are adjacent, which is what tells a reader on a seven-row list what
+the difference between the two rows is. The consequence: that spec's
+`STEP_COUNT - 2` no longer points at the row that transitions **last** —
+its own comment records that arithmetic as a planted defect it caught
+once, and this edit re-introduces it. **Key the spec on the final array
+member by construction** rather than on arithmetic over the count, so it
+cannot drift again the next time a tool is inserted rather than appended.
+
+**5. This task ships NO thinness refusal — and it does ship the
+`inapplicable` arm, with one new word.** The thinness refusal needs a
+`TOOL_REFUSALS` member that does not exist and Task 8.6.2 owns the
+taxonomy in full; a group under any floor answers like any other here.
+But the tool cannot ship without an `inapplicable` word, and **no existing
+one is honest**: `TOOL_INAPPLICABILITIES` holds `no-sector`,
+`is-benchmark` and `is-the-market-proxy`, and `XLK` carries
+`sector: "technology"` **with** `industry: null`, so `no-sector` would
+claim a security has no sector when it demonstrably has one. **This task
+adds `no-industry`** — `no-sector`'s exact sibling, keyed on the null, one
+detection rule covering all fifteen landmarks with no kind-based branch
+and no ticker list. `ToolRefusalsAndInapplicabilitiesAreDisjoint` keeps
+holding.
+
+### Boundary amended
+
+The `inapplicable` word and arm move **into** this task from 8.6.2, for
+the reason above: a tool cannot ship an outcome it has no vocabulary for.
+8.6.2 still owns the **thinness refusal**, the claim grammar and the
+ceiling, in full.
 
 <!-- Amendments from later tasks are appended here as:
 ## Amended by Task N.M.K — YYYY-MM-DD: <what changed> -->
