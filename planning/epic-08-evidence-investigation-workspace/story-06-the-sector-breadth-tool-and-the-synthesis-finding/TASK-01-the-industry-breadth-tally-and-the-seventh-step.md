@@ -229,6 +229,35 @@ detection rule covering all fifteen landmarks with no kind-based branch
 and no ticker list. `ToolRefusalsAndInapplicabilitiesAreDisjoint` keeps
 holding.
 
+### Decision 4, sharpened by reading the spec — the arithmetic is ALREADY one row short
+
+Positions confirmed from `investigationTools` on 2026-12-23: `0` snapshot,
+`1` price percentile, `2` volume ratio, `3` compare-securities, `4` market
+breadth, `5` rolling correlation.
+
+`investigation-timeline-keyboard.spec.ts` presses `ArrowDown` `STEP_COUNT - 2`
+times from row 0 — **4 presses, landing on position 4, market breadth** —
+under a comment that says _"Stand on the row that will transition LAST."_
+The row that transitions last is **position 5**, the correlation step: the
+only one that reads a database, at a deployed p50 of 1,329.6 ms against
+every other step's microseconds. So either that comment is loose or the
+arithmetic is off by one, and **the implementer must establish which and
+record it** rather than correct it silently — it is a pre-existing finding
+either way, and this repository's rule is that a figure which has moved
+looks exactly like one that was mis-recorded.
+
+**What makes it this task's problem rather than a note:** inserting
+industry breadth at position 5 makes `STEP_COUNT - 2` (now 5) land on
+**the new step** — a `Map` lookup that completes almost instantly, so the
+row has already transitioned by the time focus arrives and
+`toHaveAttribute("data-step", "running")` is satisfied on arrival. That is
+**exactly** the defect the comment records planting and catching. A
+constant bump would re-introduce it, green.
+
+The fix is to key on **the final array member by construction** — the row
+that is last because it is last, not because of arithmetic over a count —
+so the next author who inserts rather than appends cannot reopen it.
+
 ### Boundary amended
 
 The `inapplicable` word and arm move **into** this task from 8.6.2, for
