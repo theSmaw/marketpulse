@@ -1,8 +1,9 @@
 # Story 8.5 — The Comparison Chart
 
-**Status:** All five tasks shipped (8.5.1–8.5.5, PRs #771–#776), plus
-three documentation corrections (#770, #775, and this story's own Phase
-3 sweep). 7 of 7 acceptance criteria met — four of them corrected at
+**Status:** **Complete — 2026-12-23, accepted by the Product Owner at
+Gate 2.** All five tasks shipped (8.5.1–8.5.5, PRs #771–#776), plus
+three documentation corrections (#770, #775, #777 — this story's own
+Phase 3 sweep). 7 of 7 acceptance criteria met — four of them corrected at
 Gate 1 before any code was written, the largest being AC 1's third
 series, which no tool produces data for. AC 7 measured with no breach,
 and its own named 9,750-bar regime found to be structurally unreachable
