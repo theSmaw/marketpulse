@@ -1,9 +1,16 @@
-# Story 8.6 — The Sector-Breadth Tool & the Synthesis Finding
+# Story 8.6 — The Industry-Breadth Tool & the Synthesis Finding
 
-**Status:** Not started
+**Status:** In progress — 2026-12-23
 **Epic:** [Epic 8 — Evidence & Investigation Workspace](../EPIC.md)
-**Depends on:** 8.2
+**Depends on:** 8.2, and in fact also **8.4 and 8.5** — see the Gate-1 record
 **Epic scope covered:** the exit criterion itself
+
+> **The directory is still named `story-06-the-sector-breadth-tool-…` and
+> that is deliberate.** A directory name is an address: `EPIC.md`,
+> `CLAUDE.md` and this epic's own cross-references all resolve through it,
+> and this repository's own rule is that renaming means remapping every
+> reference in the same change. The **title**, the **tool** and the
+> **acceptance criteria** say `industry`; the path stays as it is.
 
 ## Description
 
@@ -48,49 +55,234 @@ open here rather than pre-decided at the epic's decomposition:**
   decision has a real cost either way and should not be made without the
   Technical Analyst and the Product Owner in the room.
 
+## Settled at Gate 1 — 2026-12-23
+
+**The two decisions above are answered, and a third nobody had asked is
+answered with them.** Seven shaping passes ran against the shipped code;
+four of them independently falsified a premise this story is written on.
+The block above is left standing as the record of what was open.
+
+**1. The population is the GICS INDUSTRY GROUP, not a sector — because
+there is no `semiconductors` sector in this product.** Counted from the
+built universe: eleven sectors, smallest **21** (energy), NVDA's is
+`technology` at **73**; twenty-five industry groups, smallest **2** (Real
+Estate Management & Development), NVDA's is
+`Semiconductors & Semiconductor Equipment` at **20**, and **5 of 25** are
+under eleven. `apps/backend/src/universe.ts`' own header already records
+that the curated universe was shaped to make §11's semiconductor claim
+reachable **at the industry level**, and `packages/shared/src/security.ts`'
+own docblock already calls it an industry-level claim. A sector-scoped
+tool cannot produce this epic's exit criterion in its own words; it would
+ship "concentrated within technology".
+
+**2. The breadth read is a LAZY ACCESSOR over the retained overview
+pass**, mirroring `figureOf(symbol)` exactly — not a nightly aggregate and
+not a read of its own. All four technical passes converged on this
+independently. `one-producer-of-the-overview-aggregate` forbids a second
+**call site of `buildMarketOverview`** and says nothing about reading the
+pass; `overviewPassOf` already closes over `movers: EligibleMoves`, and
+`MeasuredMove.entry` carries `symbol`. So: no second join, no second
+`asOf`, no second eligibility predicate, **zero `market_bars` reads**, no
+migration — and the industry figure is provably a subset of the figure
+`/`'s own `Market breadth` is drawing at that instant, which is what makes
+the two surfaces structurally unable to contradict each other.
+**The accessor hands out a TALLY, never entries** — `MarketOverviewEntry`
+carries a `BarSource` the pass's own docblock keeps behind the module's
+door, and a tool that cannot see an entry is a tool that structurally
+cannot grade a security, the same way `MarketBreadthReading` declares no
+symbol. **The nightly shape was refused on invariant 4**: it would need
+point-in-time _industry_ membership, which `security_memberships` does not
+record (it carries `status` only), which cannot be reconstructed, and
+which would put two temporal columns with two different meanings and two
+different plugin treatments in one table.
+
+**3. The synthesis is a THIRD ARM on the `Finding` union, and the question
+the story asked was downstream of a bigger one it did not ask.**
+`FindingFacts.stepId` is **required on both arms**, and the frontend
+reducer's `updateStep` falls back to `step.id === undefined` — _the
+earliest row still holding room_ — so a synthesis carrying a minted or
+borrowed `stepId` would silently paint its claim onto an unrelated queued
+step, with nothing on screen saying so and CI structurally unable to
+produce the collision. And `a-tool-takes-no-channel-to-another-step`
+**already mechanically refuses** a tool that receives another step's
+outcome. So _who composes it_ was never open — the orchestrator, on
+`get_related_securities`' precedent, which `PRODUCT_SPEC.md` §17's own
+amendment 3 states as a rule. What ships: a `SynthesisFinding` arm
+carrying `sourceFindingIds` as a **non-empty tuple**, **no `stepId`**, no
+`Evidence`, and a real `Confidence` derived as a stated total function of
+its sources' own levels. `stepId` moves onto the two step-bound arms.
+**No new `EVIDENCE_KINDS` member** — a composition has no honest `source`
+(invariant 6 names a _feed_) and no honest `rawData`.
+
+**4. The synthesis block draws on the WORKSPACE only**, behind a
+`showSynthesis` flag defaulting to `false`. Not a preference: the source
+controls focus `li[data-step-key]`, and that attribute renders only when
+`tabIndex !== undefined`, i.e. only on the timeline — so on
+`/securities/:symbol` AC 5 is **structurally unreachable**, and the block
+would cost a predicted ~940–975 px panel at 390×780 against 781 px today.
+Reversal condition: _the first time the security page's own panel is given
+room it does not have today._
+
+**5. This story depends on 8.4 and 8.5, not only on 8.2.**
+`COMPARISON_NO_CHART_REASONS` is `satisfies Record<FindingType, string |
+undefined>`, so each new `FindingType` is a `tsc -b` failure there until
+this story writes its entry — and **writing it as `undefined` compiles**,
+after which `isSingleSeriesFindingType` answers `true` and Story 8.5's
+region draws the subject's own price line captioned as a claim about an
+industry. Both new types need a **non-`undefined`** reason. AC 5's
+interaction is built on Story 8.4's `useStepStop` and `onFocusedStep`.
+
+### The four acceptance criteria corrected here, and why
+
+Recorded rather than quietly rewritten. The originals are below each.
+
+- **AC 2 was vacuous and its second half unsatisfiable.** No sector has
+  fewer than 21 members, so a sector-thinness refusal had **no producer on
+  any machine, permanently** — and no word in `TOOL_REFUSALS`' fourteen
+  covers membership thinness, so "following this product's existing
+  refusal taxonomy rather than inventing one" could not be done. At the
+  industry level the refusal is real (2-, 4- and 4-member groups). It also
+  described the wrong state: the answer a reader actually meets is a
+  **zero-count `ok`**, which `get_market_breadth` already grades
+  `POSSIBLE` on its own derived `measured > 0` floor.
+- **AC 3's "the exact shape of §15's example claim" is struck.** §15's
+  example needs a `semiconductorMedian` **no tool in this product
+  produces** and whose quantity Story 5.6's own Gate 1 refused by name;
+  its `semiconductorBreadth: 82%` is a **percentage**, which §9's
+  2026-10-07 amendment refuses; and the claim itself is **74 characters
+  against `CLAIM_CEILING = 72`**, measured. AC 3 also omitted a third
+  settled-ness this product ships — `STEP_FAILED`.
+- **AC 4 was unsatisfiable with today's types.**
+  `UnevidencedFinding.confidence` is the **string literal** `"UNKNOWN"`
+  and `EvidencedFinding.evidence` is a non-empty tuple, so a
+  `POSSIBLE` synthesis was neither arm. Decision 3 above is what makes it
+  satisfiable; the derivation is now named in the criterion.
+- **AC 6 was two measurements wearing one criterion.** Its own wording
+  prices "a new nightly or per-request read on `market_bars`", and the
+  shipped read touches `market_bars` **zero times**. Split into the
+  press-path figure and the per-batch producer figure, the second stated
+  as a **comparison rather than an absolute**, on Story 7.6's AC 7's
+  precedent.
+
 ## What the user can see when this story lands
 
 A seventh row appears on the security page's `Investigate` checklist —
-breadth within the subject's own sector — and, on the workspace, an eighth
-claim synthesizing the other seven into the product's own stated exit
-criterion: a sentence naming how broad the move is and where it is
-concentrated, with the figures it was built from one click away.
+breadth within the subject's own **industry group**, so for `NVDA` a count
+over the twenty securities in `Semiconductors & Semiconductor Equipment`
+rather than over technology's seventy-three — and, on the workspace, an
+eighth claim synthesizing the other seven into this product's own stated
+exit criterion: a sentence naming how broad the move is and where it is
+concentrated, with the two findings it rests on one keypress away.
+
+**What a reader still cannot do, and it is worth stating before the work
+starts:** see that sentence on any machine a gate runs on. CI has zero
+bars, so the price step refuses for ever; this developer's store is 71
+sessions behind with no provider, so it lands in the identical state.
+**`SUPPORTED` on the synthesis is structurally unreachable on every gated
+machine, permanently** — only the deployment or a freshly-backfilled local
+store can draw the composed claim.
 
 ## Acceptance criteria
 
-1. A new analytical tool (name to be settled at this story's own Gate 1,
-   e.g. `get_sector_breadth`) measures breadth within the subject's own
-   sector and reaches the wire as a seventh step on both
-   `/securities/:symbol`'s checklist and `/investigations/:id`.
-2. The tool refuses honestly (never fabricates a figure) for a security
-   whose sector has too few members to measure meaningfully, following
-   this product's existing refusal taxonomy rather than inventing a new
-   one.
-3. A synthesis finding appears once at least the price finding and the
-   sector-breadth finding have both settled (answered or refused), stating
-   the move's breadth and concentration in the product's own voice — the
-   exact shape of §15's example claim.
-4. The synthesis finding carries a `ConfidenceMark` reflecting the
-   strength of what it was built from — a thin evidence base (e.g. one or
-   both source findings refused) yields `POSSIBLE` or `UNKNOWN` rather
-   than a suppressed card, per §5.3's own rule that "not enough evidence"
-   is a first-class, successful outcome.
-5. Selecting the synthesis finding's own evidence surfaces the source
-   findings it was built from, through whatever mechanism this story's
-   Gate 1 settles — but it must be navigable, not merely stated in prose.
-6. The new tool's cost is measured against the deployed tier before this
-   story closes, following this repository's own rule that a new nightly
-   or per-request read on `market_bars` is priced before it is written.
+**Corrected at Gate 1 on 2026-12-23** — four of the seven. The original
+wording of each corrected one is quoted in the Gate-1 record above, with
+the measurement that falsified it.
+
+1. A new analytical tool, **`get_industry_breadth`**, measures breadth
+   within the subject's own **GICS industry group** and reaches the wire
+   as a seventh step on both `/securities/:symbol`'s checklist and
+   `/investigations/:id`. `get_` because it reads what the one producer
+   already computed, on `get_market_breadth`'s own stated rule.
+2. **(corrected)** The tool answers honestly in every state and never
+   fabricates a figure:
+   - an industry with **too few members to count honestly** is a
+     `refused` outcome — reachable for real at this grain (2-, 4- and
+     4-member groups), with the floor **derived rather than chosen**;
+   - a subject with **no industry at all** (the four index ETFs) is
+     `inapplicable`, not a refusal — _the question does not arise_ is a
+     permanent fact and must not collapse onto _not enough evidence_;
+   - an industry **nothing was heard from** inside the observation window
+     is an `ok` whose counts are all zero over a **stated denominator**,
+     graded `POSSIBLE` on `get_market_breadth`'s own derived
+     `measured > 0` floor — never a refusal. **This is the answer every
+     gated machine meets, permanently.**
+3. **(corrected)** A synthesis finding appears once the price finding and
+   the industry-breadth finding have both **settled — answered, refused,
+   or failed** — stating how broad the move is and where it is
+   concentrated **in this product's own claim register**: counts with a
+   stated population, no verdict adjective, no percentage, within
+   `CLAIM_CEILING`. §15's example is reconciled to what ships under AC 7
+   rather than matched; the clause requiring its exact shape is **struck**,
+   because that example cites a figure no tool here produces and is itself
+   74 characters against a 72-character ceiling.
+4. **(corrected)** The synthesis finding carries a real `ConfidenceMark`
+   derived as a **stated total function** of its sources' own levels,
+   written down beside the type and never a judgement: both `SUPPORTED` →
+   `SUPPORTED`; one settled with a figure → `POSSIBLE`; both refused →
+   `UNKNOWN`. It is **never stronger than its weakest input** — a
+   conjunction is no better evidenced than its weakest conjunct, and
+   `CONFIRMED` has no producer until Epic 9. The card is drawn in every
+   one of those states, per §5.3's rule that "not enough evidence" is a
+   first-class, successful outcome. **Suppression remains correct for
+   `inapplicable` alone**, where `toFinding` returns `undefined` and no
+   `FINDING_CREATED` is emitted.
+5. The synthesis finding's source findings are reachable **by pointer and
+   by keyboard** from the block itself — navigable, not merely stated in
+   prose — built on Story 8.4's existing roving model rather than a new
+   affordance.
+6. **(split)** **6a** — the seven-step press path is measured with the
+   kept instrument, per-step `durationMs` read **on every press** rather
+   than once from the final rows, on a local store and against the
+   deployed tier, every channel proved by its own plant. **6b** — the
+   per-batch cost at the one producer is stated as a **comparison rather
+   than an absolute** (the same arm with and without the accessor,
+   interleaved, one calibrator in its own loop), and Epic 14's `/` backend
+   clause is evaluated **in writing** whether or not it fires. Neither
+   figure is a `market_bars` read: the shipped accessor performs none.
 7. `PRODUCT_SPEC.md` §17's tool list and §15's own example are reconciled
-   with what actually ships, in the same change.
+   with what actually ships, in the same change — **and §20 and §11 with
+   them**, both of which carry the percentage §9's own 2026-10-07
+   amendment refused and to which that correction was never propagated.
 
 ## Design work
 
-The synthesis finding needs its own visual treatment distinct from an
-ordinary finding card — it is a claim about claims, and should read as a
-summary rather than a eighth identical row. Confirm placement (likely
-above the seven individual findings, as the workspace's own headline)
-against the canvas before building.
+**The canvas is unreachable and that is established rather than a
+conclusion to reach** — `DesignSync get_project` returns HTTP 403
+(_"Claude Design now lives in Claude, so tools like Claude Code can't reach
+standalone projects"_), re-verified on 2026-12-23. ADR 0026's 2026-12-18
+amendment records it, and the Product Owner's own call at Story 8.4's Gate
+1 was not to block on migrating it. The chain's effective head is
+`VISUAL-LANGUAGE.md` → `tokens.css` → the shipped components.
+
+**Settled at Gate 1 — the treatment is the one idiom this design language
+holds in reserve.** `tokens.css` says of `--rule-strong` that it marks
+_structure_: "the edge under the application chrome, the underline beneath
+a table's head, the 2px bar under the current tab, **the left edge of a
+callout**" — and that it "is the idiom that most says 'instrument' rather
+than 'admin panel'". Verified by grep across the whole frontend: the token
+is spent eight ways, every one of them an underline or a control edge, and
+**`border-left` with `--rule-strong` has no consumer anywhere in this
+product.** That is the synthesis block: a 2px structural left edge, zero
+hue, pre-sanctioned by the token's own comment.
+
+**Placement: first in the `Findings` panel body, above the `<ul>`** — on
+`AbnormalMove`'s own shipped precedent, whose header states the rule
+("the FIRST band of the region, above the three it summarises, so the
+region reads summary-then-evidence"). It is **a block, not a row**: it
+sits outside the roving group, which is what lets it be first without
+reopening Story 8.4's keyboard model, Story 8.5's chart pairing or Story
+8.3's header. Not its own `Panel` and not a `Region` — ADR 0039 would make
+it a third tab stop, and a summary and its parts in two boxes is the
+relationship undrawn.
+
+**Fixed arity is how the room is reserved**, on `.ledgerRoom`'s mechanism:
+three slots held in every state whether or not any of them draws, because
+this block is the first thing in the panel and everything below it —
+including seven rows a reader is watching fill — moves when it changes
+height. The hierarchy is four legible steps of **weight, size and ink**
+and no colour at all: no ground (`.running` animates through
+`--surface-sunken`, so a running row would momentarily match it), no
+border box, no amber, no crimson, no icon, no motion.
 
 ## Out of scope
 
