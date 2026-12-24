@@ -391,7 +391,7 @@ const oneStepFailed: ChecklistState = {
     return {
       ...step,
       id: `step-${String(index + 1)}`,
-      ...(tail === undefined ? {} : tail),
+      ...(tail ?? {}),
       status: "completed" as const,
       completedAt: "2026-11-30T14:00:00.003Z",
       durationMs: 1,
