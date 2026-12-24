@@ -332,9 +332,9 @@ const wholePipelineQueued: ChecklistState = {
  * **One step failed, the rest unharmed — Task 7.5.1, and AC 8's own subject.**
  *
  * `compare_securities` threw; the three steps before it kept their claims,
- * the two after it ran normally, and the investigation completed. What to look
- * at: whether *succeeded*, *failed* and *never ran* are distinguishable at a
- * glance, and whether one `alert` triangle among five ticks reads as *this one
+ * the three after it ran normally, and the investigation completed. What to
+ * look at: whether *succeeded*, *failed* and *never ran* are distinguishable at
+ * a glance, and whether one `alert` triangle among six ticks reads as *this one
  * step could not be done* rather than as *something is wrong with the
  * product*. There is deliberately no `Retry?` — struck from this story at Gate
  * 1 — and no colour anywhere: the triangle is the whole encoding.
@@ -374,8 +374,8 @@ const oneStepFailed: ChecklistState = {
 };
 
 /** Every step failed — AC 2's own limiting case, and still a `completed`
- * investigation. Worth a look because six triangles is the state that most
- * easily reads as a broken product rather than as six honest absences. */
+ * investigation. Worth a look because seven triangles is the state that most
+ * easily reads as a broken product rather than as seven honest absences. */
 const everyStepFailed: ChecklistState = {
   ...oneStepFailed,
   steps: oneStepFailed.steps.map((step, index) => ({
@@ -395,8 +395,8 @@ const everyStepFailed: ChecklistState = {
  * **A run the reader stopped, with steps that never started — Task 7.5.3, and
  * the common cancelled shape.**
  *
- * Three steps ran, three never did, and the investigation's own terminal event
- * was `INVESTIGATION_CANCELLED`. What to look at: whether the three
+ * Three steps ran, four never did, and the investigation's own terminal event
+ * was `INVESTIGATION_CANCELLED`. What to look at: whether the four
  * never-started rows read as *this never happened* rather than as *still
  * waiting* — the marker is deliberately the same dashed one a queued row
  * draws, so the `not run` word in the duration column and the sentence beneath
@@ -431,7 +431,7 @@ const stoppedWithStepsNeverRun: ChecklistState = {
  * **The narrower cancelled race — Task 7.5.3's second shape.**
  *
  * The step that was running when `Stop` was pressed finished anyway, because
- * the orchestrator never interrupts a call in flight (AC 1): four of six ran
+ * the orchestrator never interrupts a call in flight (AC 1): four of seven ran
  * rather than three. Visually it differs from {@link stoppedWithStepsNeverRun}
  * by one row and by one numeral, which is the point — the picture must not
  * claim three where four happened.
@@ -490,7 +490,7 @@ const orchestratorFailed: ChecklistState = {
  *
  * Refusal claims are the longest sentences this product draws and a zero-bar
  * store refuses every step, which is why the empty store is the measurement's
- * worst case — and why these six rows, rather than `WholePipeline`'s, are what
+ * worst case — and why these seven rows, rather than `WholePipeline`'s, are what
  * `pnpm probe` was pointed at.
  */
 const atTheCeiling = (level: Confidence): string =>
@@ -546,7 +546,7 @@ export const Queued: Story = {
     pastCoverThreshold: false,
   },
 };
-/** First paint, all six rows — Task 7.2.7's Done-when 1. */
+/** First paint, all seven rows — Task 7.2.7's Done-when 1. */
 export const SeededOnPress: Story = {
   args: {
     checklist: wholePipelineQueued,
@@ -754,8 +754,8 @@ export const Dropped: Story = {
  * not react at all. Without the sentence beneath the rows, that absence is
  * indistinguishable from the feature being broken.
  *
- * What to look at: whether a quiet, uncoloured, markerless sentence under six
- * completed rows reads as *this question does not arise for this security*
+ * What to look at: whether a quiet, uncoloured, markerless sentence under
+ * seven rows reads as *this question does not arise for this security*
  * rather than as a failure. It deliberately carries no `Marker` and spends no
  * ink from the status palette, and it is drawn only once a run has been pressed
  * — compare {@link Invisible}, where nothing has.

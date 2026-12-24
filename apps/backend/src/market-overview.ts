@@ -19,14 +19,6 @@ import type {
   WireOverviewFigure,
 } from "@marketpulse/shared";
 import { topMovers } from "./market-movers.js";
-// **A value import from a module that imports a value back from this one**
-// (`lastCloseOf`), which is a real ES-module cycle and is safe here for one
-// stated reason rather than by luck: both sides are hoisted `export function`
-// declarations called lazily, long after either module finished evaluating.
-// Nothing here runs at module scope. The alternative — moving the arithmetic
-// into this file — is what `breadth-is-counted-over-the-equities-alone`
-// refuses by name.
-import { industryBreadth } from "./market-breadth.js";
 
 import type { CurrentObservation } from "./current-market-state.js";
 import type { EligibleMoves } from "./market-breadth.js";
@@ -684,6 +676,10 @@ export interface OverviewPass {
    * The answer is a subset of the market count on the same frame by
    * construction.
    *
+   * The arithmetic itself is `market-breadth.ts`' `industryBreadth`, handed to
+   * {@link overviewPassOf} as an argument rather than imported here — see that
+   * function for the two guarantees that buys.
+   *
    * ## It hands out a `WireMarketBreadth` and never a `MarketOverviewEntry`
    *
    * For this interface's own stated reason one paragraph up: an entry carries
@@ -728,8 +724,40 @@ export interface OverviewPass {
  * that cost ~1,000 comparisons. The two answers are memoised for the pass's
  * own lifetime, which is what makes *the subject and its benchmark came from
  * one pass* true even if a caller asks twice.
+ *
+ * ## The tally arrives as an ARGUMENT, and that is two guarantees rather than
+ * ## a style (Task 8.6.1, amended at review)
+ *
+ * {@link countIndustry} is `market-breadth.ts`' `industryBreadth`, passed in
+ * by `index.ts` — `closesAsOf`, `sectorLadderStep` and `excessReferenceOf`'s
+ * own idiom at this exact seam, inherited rather than invented.
+ *
+ * The first draft imported it instead, which **worked** — both sides are
+ * hoisted `export function`s called lazily — and was still wrong twice over.
+ * It would have been the **first value-import cycle in the whole repository**
+ * (`apps/backend/src`, `apps/frontend/src` and `packages/shared/src` have
+ * none), in a tree with no `import/no-cycle` rule and no written convention to
+ * notice the next one, which may not be benign. And it forced a **per-name
+ * carve-out** in `breadth-is-counted-over-the-equities-alone`, whose own
+ * comment says in terms that *"`market-overview.ts` is deliberately NOT
+ * exempt"* — so the one file whose guard says it has no exemption would have
+ * been the one file with one. An argument needs neither: this module names
+ * `industryBreadth` nowhere, so that check keeps one home set for all three
+ * names and its comment stays literally true.
  */
-export function overviewPassOf(inputs: WireMarketOverviewInputs): OverviewPass {
+export function overviewPassOf(
+  inputs: WireMarketOverviewInputs,
+  /**
+   * How a group's breadth is counted — `market-breadth.ts`' `industryBreadth`.
+   * **Required rather than optional**, so a call site that forgets it is a
+   * `tsc -b` failure rather than a pass whose accessor throws when a tool
+   * finally asks.
+   */
+  countIndustry: (
+    eligible: EligibleMoves,
+    members: ReadonlySet<string>,
+  ) => WireMarketBreadth,
+): OverviewPass {
   const frame = toWireMarketOverview(inputs);
 
   // **Read by nothing.** See the docblock: a focused security's tape is not
@@ -742,14 +770,15 @@ export function overviewPassOf(inputs: WireMarketOverviewInputs): OverviewPass {
 
   return {
     frame,
-    // **One delegating line**, to `market-breadth.ts`' own export: that module
-    // is a permitted home for a breadth count and this one deliberately is
-    // not (`breadth-is-counted-over-the-equities-alone`'s own comment).
+    // **One delegating line**, to the injected tally: this module names no
+    // counting function at all, which is what keeps
+    // `breadth-is-counted-over-the-equities-alone`'s own comment —
+    // *"`market-overview.ts` is deliberately NOT exempt"* — literally true.
     industryBreadthOf(industry, members) {
       const held = breadths.get(industry);
       if (held !== undefined) return held;
 
-      const counted = industryBreadth(inputs.movers, members);
+      const counted = countIndustry(inputs.movers, members);
       breadths.set(industry, counted);
       return counted;
     },

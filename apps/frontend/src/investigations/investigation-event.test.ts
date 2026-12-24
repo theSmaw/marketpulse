@@ -554,7 +554,7 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
   });
 
   it("keeps an absent comparedWith ABSENT for a kind that compares nothing", () => {
-    // Four of the six kinds compare nothing, and the backend omits the key
+    // Five of the seven kinds compare nothing, and the backend omits the key
     // rather than sending `null` — so a reader asks `"comparedWith" in
     // finding`. The assertion is `in`, never `=== undefined`: under
     // `exactOptionalPropertyTypes` those are different types, which is the

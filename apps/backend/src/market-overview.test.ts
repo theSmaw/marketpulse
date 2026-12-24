@@ -1,6 +1,7 @@
 import { toMarketDate, toTicker } from "@marketpulse/shared";
 import { describe, expect, it } from "vitest";
 
+import { industryBreadth } from "./market-breadth.js";
 import {
   buildMarketOverview,
   newestObservedAt,
@@ -969,17 +970,20 @@ describe("the aggregate's observation instant", () => {
 
 describe("overviewPassOf — the frame, and the figures it was built from", () => {
   const pass = (entries: readonly MarketOverviewEntry[]) =>
-    overviewPassOf({
-      // **The proxy section is two symbols and the join is three**, which is
-      // the point of every assertion below: `DIA` is in no section of this
-      // frame, and the per-symbol read is the one thing that can reach it.
-      proxies: entries.filter((entry) => entry.symbol !== DIA),
-      breadth: BREADTH,
-      movers: NO_MOVERS,
-      unusual: NO_SCORES,
-      entries,
-      asOf: ASOF,
-    });
+    overviewPassOf(
+      {
+        // **The proxy section is two symbols and the join is three**, which is
+        // the point of every assertion below: `DIA` is in no section of this
+        // frame, and the per-symbol read is the one thing that can reach it.
+        proxies: entries.filter((entry) => entry.symbol !== DIA),
+        breadth: BREADTH,
+        movers: NO_MOVERS,
+        unusual: NO_SCORES,
+        entries,
+        asOf: ASOF,
+      },
+      industryBreadth,
+    );
 
   const joined = () =>
     buildMarketOverview({
@@ -1062,14 +1066,17 @@ describe("overviewPassOf — the frame, and the figures it was built from", () =
       asOf: ASOF,
     });
 
-    const built = overviewPassOf({
-      proxies: entries.filter((entry) => entry.symbol === SPY),
-      breadth: BREADTH,
-      movers: NO_MOVERS,
-      unusual: NO_SCORES,
-      entries,
-      asOf: ASOF,
-    });
+    const built = overviewPassOf(
+      {
+        proxies: entries.filter((entry) => entry.symbol === SPY),
+        breadth: BREADTH,
+        movers: NO_MOVERS,
+        unusual: NO_SCORES,
+        entries,
+        asOf: ASOF,
+      },
+      industryBreadth,
+    );
 
     expect(built.figureOf(DIA)?.state).toBe("observed");
     expect(built.frame.feeds).toStrictEqual([]);

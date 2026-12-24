@@ -1119,8 +1119,8 @@ describe("the run-level state, widened from a boolean (Task 7.5.2)", () => {
 });
 
 describe("applyInvestigationEvent — INVESTIGATION_CANCELLED (Task 7.5.2)", () => {
-  /** A run with one completed row, one failed row and four never started —
-   * the exact shape a `Stop` press on the real six-step pipeline leaves. */
+  /** A run with one completed row, one failed row and five never started —
+   * the exact shape a `Stop` press on the real seven-step pipeline leaves. */
   function partlyRun(): ChecklistState {
     let state = optimisticChecklist("NVDA");
     for (const [index, stepId] of ["step-1", "step-2"].entries()) {

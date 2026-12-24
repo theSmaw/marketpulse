@@ -434,7 +434,7 @@ describe("InvestigationRun", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  // --- The six claims, and the subject they are about (Task 8.1.2) ---
+  // --- The seven claims, and the subject they are about (Task 8.1.2) ---
 
   it("links the subject's ticker to its own security page", async () => {
     // Story 8.1's AC 7 and the *names the subject* half of AC 9. Resolved at
@@ -509,7 +509,7 @@ describe("InvestigationRun", () => {
       });
 
       // The cover is drawn and nothing else: no ticker, no rows. A page that
-      // painted six blank placeholder rows here would be making a claim about
+      // painted seven blank placeholder rows here would be making a claim about
       // the shape of a run it has not read — those rows are a press's own
       // optimistic paint and this page has no press.
       expect(screen.queryByRole("link")).toBeNull();
@@ -1078,8 +1078,8 @@ describe("InvestigationRun", () => {
      * The `STEP_STARTED` is not optional furniture: `updateStep` matches
      * `step.id === stepId || step.id === undefined`, so a finding arriving for
      * a row that has never started lands on the **earliest** row still holding
-     * room — which means six findings with no steps between them would all land
-     * on row 0 and this helper would be testing one row six times.
+     * room — which means seven findings with no steps between them would all
+     * land on row 0 and this helper would be testing one row seven times.
      *
      * Fewer entries than `INVESTIGATION_STEP_COUNT` leaves the remaining seeded
      * rows `queued`, which is deliberate: a row with no claim at all is one of
@@ -1508,7 +1508,7 @@ describe("InvestigationRun", () => {
     });
 
     it("says there is nothing to compare on a step with no claim yet", async () => {
-      // Four findings against six seeded rows, so rows 4 and 5 are still
+      // Four findings against seven seeded rows, so rows 4, 5 and 6 are still
       // `queued` — every gated machine's own first paint, and a real state on
       // any run a reader opens while it is still going.
       const container = await renderPipeline([
@@ -1529,7 +1529,7 @@ describe("InvestigationRun", () => {
       // **Two records, held against each other rather than by reading both**
       // (Task 8.5.4). `COMPARATOR_STROKES` decides whether this region draws
       // one series or two; `packages/shared`' partition decides what the
-      // absence sentence says. A seventh claim kind is a compile error in both
+      // absence sentence says. An eighth claim kind is a compile error in both
       // — but a kind moved from one arm to the other in only one of them is
       // not, and the symptom would be a comparing claim drawn as the subject
       // alone under a heading that says `Comparison`.

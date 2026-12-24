@@ -53,7 +53,7 @@ import routeStyles from "./routes.module.css";
 // once the wait is worth drawing), *failed* (the honest sentence for an id this
 // service's 200-entry, process-lifetime store does not have — with no retry —
 // and two retry-offering siblings for a service that is briefly away), and
-// *attached*, which is this page's whole subject: the six claims the security
+// *attached*, which is this page's whole subject: the seven claims the security
 // page's own checklist draws, rebuilt from this run's own event log.
 //
 // ~~A third — the stream opened, so the id IS held — draws a deferred field
@@ -131,8 +131,8 @@ import routeStyles from "./routes.module.css";
 // So the band is drawn **once**, at the level of the page whose subject is the
 // security (the header), and the confidence mark is drawn **per row**, at the
 // level whose subject is the claim. A band in a row would be a property of the
-// security restated six times, next to six confidences it has nothing to do
-// with — and six copies of one fact is also what ADR 0029 forbids by name.
+// security restated seven times, next to seven confidences it has nothing to
+// do with — and seven copies of one fact is also what ADR 0029 forbids by name.
 // `the band and the confidence mark never share a row` in this route's own
 // test holds both directions by subtree containment, and AC 3 is that test
 // rather than this paragraph; the paragraph is here so the next author meets
@@ -728,7 +728,7 @@ export function InvestigationRun({
             />
           ) : replay.state === "attached" ? (
             /*
-             * **The six claims, from this run's own event log** (Task 8.1.2) —
+             * **The seven claims, from this run's own event log** (Task 8.1.2) —
              * the same component `/securities/:symbol` draws, so AC 3's *the
              * identical six claims both times* is a property of one rendering
              * rather than of two that agree today.
@@ -802,7 +802,7 @@ export function InvestigationRun({
                * component inside `Abnormal-move indicators`, where the panel is
                * already 603px before any press and 781px with six rows at
                * 390×780 — a measurement that put it outside the fit-budget the
-               * Product Owner then withdrew — and six expandable cards there
+               * Product Owner then withdrew — and seven expandable cards there
                * would grow a region whose subject is the security, not the run.
                * This page's whole subject is one investigation, so the provenance
                * of each claim is what a reader came for.
@@ -824,7 +824,7 @@ export function InvestigationRun({
                * is what a reader came for, and the rows are worth a tab stop
                * because they **are** the page. On `/securities/:symbol` the same
                * rows are a progress readout beside a score — re-ordering a list
-               * a reader is watching fill, and six new stops inside a panel
+               * a reader is watching fill, and seven new stops inside a panel
                * already measured at 781px with six rows at 390×780, are both
                * costs that surface has nothing to spend them on.
                */
@@ -1051,7 +1051,7 @@ function ComparisonPanel({
    * **The kind decides, and the comparator is a separate question** — never
    * derived from one another, which is `ChecklistStepView.comparedWith`'s own
    * stated rule: a refused comparison carries a real `findingType` and no
-   * comparator, and four of the six kinds never have one at all.
+   * comparator, and five of the seven kinds never have one at all.
    *
    * A row with no `findingType` has reported no claim yet — queued, running,
    * `failed`, or a carried-forward row whose stale claim was dropped — and
@@ -1099,7 +1099,7 @@ function ComparisonPanel({
    *
    * The kinds are not listed here: `COMPARATOR_STROKES` is total over
    * `FindingType`, so a kind that draws alone has no entry, a kind that
-   * compares has one, and a seventh claim kind is a compile error in that
+   * compares has one, and an eighth claim kind is a compile error in that
    * record rather than a comparator quietly drawn solid. That record and
    * `packages/shared`' own three-way partition are held against each other by
    * a test rather than by anybody reading both.
@@ -1221,7 +1221,7 @@ function AbsenceSentence({ sentence }: { readonly sentence: string }) {
  * would have read as room for three series and left `RETURN_CORRELATION`'s own
  * comparator dashed.
  *
- * `satisfies Record<FindingType, …>` so a seventh tool's claim kind fails
+ * `satisfies Record<FindingType, …>` so an eighth tool's claim kind fails
  * `tsc -b` here rather than reaching a reader as a comparator with no stroke.
  *
  * **Exported for this route's own test**, which asserts it against

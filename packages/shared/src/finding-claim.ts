@@ -61,7 +61,7 @@ import type { WireMarketBreadth } from "./market-stream-protocol.js";
  * templated from the tool's name is exactly the defect Done-when 2's
  * pairwise-distinctness test exists to catch: it would produce the same
  * sentence for every outcome that tool can reach, and on a zero-bar store —
- * CI's permanent state, where every step refuses — six rows would read as six
+ * CI's permanent state, where every step refuses — seven rows would read as seven
  * labels with nothing measured and nothing said about why. A finding type
  * names the **question**; the refusal word beside it names **why it does not
  * have an answer**, and that half varies with the outcome.

@@ -69,7 +69,7 @@ async function highlightOnTheOverview(page: Page): Promise<string> {
   // **Wait for the step the command is sequenced BEHIND, completed.**
   // `scripted-agent-provider.ts` appends the command after that step's own
   // `STEP_COMPLETED`, so a reader must not meet the consequence before the
-  // step has finished — and the six rows are painted client-optimistically
+  // step has finished — and the seven rows are painted client-optimistically
   // in the same frame as the press, so the row's own presence proves nothing
   // at all. A duration is what distinguishes *queued* from *complete*
   // (`security-investigate.spec.ts`' own account), and waiting on it is what
@@ -552,9 +552,10 @@ test("the cancel route is reachable, idempotent, 404s an unknown id, and the str
 //
 // **What this deliberately does NOT claim, and cannot.** That the cancel
 // arrived in time to stop a step — Task 7.5.2 measured `POST /investigations`
-// at 24.9 ms against a cancel answered at 28.3 ms, with all six steps of the
-// day already
-// started, 5 of 5 times. And that a step FAILED: no tool in this pipeline
+// at 24.9 ms against a cancel answered at 28.3 ms, with all six steps already
+// started, 5 of 5 times (six, at the time — the pipeline has run seven since
+// Task 8.6.1, and the measurement above is left exactly as it was taken).
+// And that a step FAILED: no tool in this pipeline
 // throws on any store this product has (CI's has zero bars and no provider, so
 // every tool refuses, which is an outcome rather than a throw). So the
 // partly-failed and stopped pictures are unreachable from a browser, and this

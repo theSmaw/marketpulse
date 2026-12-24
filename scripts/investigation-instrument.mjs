@@ -26,19 +26,23 @@
 // `/securities/NVDA`:
 //
 //   firstRow         the first checklist row visible                 (§28's "visible feedback")
-//   allRowsPainted   all six rows painted                            (the client-optimistic paint)
+//   allRowsPainted   every row painted                               (the client-optimistic paint)
 //   firstComplete    the first step rendered terminal
-//   allTerminal      all six rows terminal (completed OR failed)     (the run is over on screen)
-//   allCompleted     all six rows rendered `completed`               (the SIX-step figure)
+//   allTerminal      every row terminal (completed OR failed)        (the run is over on screen)
+//   allCompleted     every row rendered `completed`                  (the WHOLE-pipeline figure)
 //
 // `allTerminal` and `allCompleted` are two figures rather than one on purpose,
 // and the difference is the whole of what Story 7.2 could not take: a run where
 // `calculate_rolling_correlation` throws reaches `allTerminal` and never reaches
 // `allCompleted`, so a single "the run finished" number cannot say whether the
-// sixth step answered or died. Story 7.2's published figure is a **five**-step
-// floor for exactly that reason (no database was reachable on the machine it was
-// taken on); this instrument reports both, so a six-step figure cannot be
-// published by accident.
+// correlation step — the pipeline's last — answered or died. Story 7.2's
+// published figure is a **five**-step floor for exactly that reason (no
+// database was reachable on the machine it was taken on); this instrument
+// reports both, so a whole-pipeline figure cannot be published by accident.
+//
+// **The pipeline is SEVEN steps since Task 8.6.1** and every count in this file
+// is derived from {@link STEP_COUNT} rather than spelled, so the prose below
+// says *every row* where it used to say *all six*.
 //
 // ## Paint-anchored, not frame-cost — and what that means mechanically
 //
@@ -61,7 +65,8 @@
 // 1. **Every channel is proved by a plant, and one plant proves the negative
 //    too.** A milestone recorder that never attached reports a page where
 //    nothing was ever painted, which is the same output as a page where
-//    everything was. So the plant injects six rows **150 ms late** and turns
+//    everything was. So the plant injects `STEP_COUNT` rows **150 ms late**
+//    and turns
 //    them terminal 150 ms after that, through a real click on a planted
 //    control: the recorder has to recover both delays, and `allCompleted` — a
 //    milestone the plant deliberately never reaches — has to come back `null`
@@ -77,9 +82,10 @@
 //    calibrator needs no gap-inflation caveat (×1.00 at these gaps, Task
 //    4.8.4), which is why this file carries no Node-side timing at all.
 // 4. **The store is named in the output, because on this product the store IS
-//    the figure.** Five of the six tools refuse permanently against a store with
-//    no bars, so a figure taken against `marketpulse_bare` is a figure about
-//    six refusals arriving quickly. The local arm therefore drives
+//    the figure.** Five of the seven tools refuse permanently against a store
+//    with no bars — the two breadth counts answer an honest zero rather than
+//    refusing — so a figure taken against `marketpulse_bare` is a figure about
+//    five refusals and two empty counts arriving quickly. The local arm therefore drives
 //    `marketpulse` — `provider=none`, so no live writer runs and nothing
 //    synthetic is written — and the transcript records the per-step outcome of
 //    every press beside the quantiles.
@@ -391,9 +397,9 @@ const pageInstrument = () => `(() => {
   //
   // **The milestone recorder's own plant, and it is the one that carries the
   // negative half.** A planted control is clicked for real (so \`t0\` comes
-  // through the same listener a real press comes through), six rows are
-  // injected \${PLANT_ROWS_MS} ms later, and they turn terminal
-  // \${PLANT_TERMINAL_MS} ms after that — one of the six \`failed\`, so
+  // through the same listener a real press comes through), \`STEP_COUNT\` rows
+  // are injected \${PLANT_ROWS_MS} ms later, and they turn terminal
+  // \${PLANT_TERMINAL_MS} ms after that — one of them \`failed\`, so
   // \`allCompleted\` is a milestone this plant deliberately never reaches and
   // must come back \`null\` rather than 0.
   globalThis.__mpPlant = {
@@ -769,8 +775,8 @@ async function runArm({ browser, origin, label, presses, plant }) {
 
   // --- The checklist's own content, read once at the end ------------------
   //
-  // **The quantiles say WHEN; this says WHAT.** A six-step figure that is
-  // really five steps and one thrown tool reads identically in a distribution,
+  // **The quantiles say WHEN; this says WHAT.** A whole-pipeline figure that
+  // is really one step short and one thrown tool reads identically in a distribution,
   // which is the trap Story 7.2 published a five-step floor to avoid.
   const finalRows = await page.evaluate(() =>
     [...globalThis.document.querySelectorAll("li[data-step]")].map((row) => ({
@@ -835,11 +841,18 @@ async function runArm({ browser, origin, label, presses, plant }) {
 /**
  * How many subject changes a held arrow key makes, and how fast.
  *
- * **Six, because that is the whole timeline** — a run has six steps, so a held
- * `Down` from the first row reaches the last in five presses and the sixth is
- * the one the clamp refuses. AC 7's own wording (*up to six subject changes at
- * platform auto-repeat*) is therefore the worst case rather than a sample of
- * one, and each press that lands on a chartable claim is a new series request.
+ * **Six, because that WAS the whole timeline** — when Task 8.5.5 took this
+ * figure a run had six steps, so a held `Down` from the first row reached the
+ * last in five presses and the sixth was the one the clamp refused. AC 7's own
+ * wording (*up to six subject changes at platform auto-repeat*) is Story 8.5's
+ * criterion and is left exactly as it was written; each press that lands on a
+ * chartable claim is a new series request.
+ *
+ * **The derivation went one press short on 2026-12-23** (Task 8.6.1), which is
+ * recorded rather than silently repaired: the pipeline is seven steps now, so
+ * six presses reach the last row and a seventh would be the refused one. The
+ * constant is NOT moved here — it is a parameter of a published measurement
+ * and belongs to whoever re-takes AC 7, who now has a reason to.
  *
  * **33 ms between presses**, which sits between macOS's own fastest repeat
  * interval (15 ms) and its default (about 90 ms) — a middle rather than the
@@ -1345,9 +1358,9 @@ releaseLockOnExit();
 say("\n2. The pair");
 
 // **`marketpulse`, the developer's own populated store, with `provider=none`.**
-// The store is the figure here: five of the six tools refuse permanently
-// against a store with no bars, so `marketpulse_bare` would measure six
-// refusals arriving quickly. `provider=none` is what makes that safe —
+// The store is the figure here: five of the seven tools refuse permanently
+// against a store with no bars, so `marketpulse_bare` would measure five
+// refusals and two empty counts arriving quickly. `provider=none` is what makes that safe —
 // `index.ts` hangs Story 3.8's live bar writer off any configured stream, and
 // `startProductionPair` refuses the unsafe combination by name.
 const pair = await startProductionPair({
@@ -1412,9 +1425,9 @@ try {
   );
   say(`   investigation ${String(investigationId)} (${HOLD_SUBJECT})`);
 
-  // Let the six steps finish, so every row carries its own claim and a held
-  // arrow crosses the real mixture of chartable and non-chartable kinds rather
-  // than six rows that have not reported yet.
+  // Let every step finish, so each row carries its own claim and a held arrow
+  // crosses the real mixture of chartable and non-chartable kinds rather than
+  // rows that have not reported yet.
   await new Promise((done) => setTimeout(done, 4_000));
 
   summary.held = [];

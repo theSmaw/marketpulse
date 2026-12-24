@@ -24,12 +24,12 @@
 // ## And it says nothing at all about an ordinary run
 //
 // A run where every step completed draws **no sentence**, which is this
-// module's `undefined`. Six ticks already say it on screen, and a line reading
-// `6 of 6 steps completed` would be a second home for a fact a reader can
+// module's `undefined`. Seven ticks already say it on screen, and a line reading
+// `7 of 7 steps completed` would be a second home for a fact a reader can
 // count — ADR 0029's rule that a clause renders only when its own data is
 // present, arriving at a summary rather than at a provenance ledger. What
 // earns the sentence is the thing the glyphs cannot be counted for at a
-// glance: **how many of the six never answered, and why not**.
+// glance: **how many of the seven never answered, and why not**.
 
 import type {
   ChecklistState,
@@ -175,7 +175,7 @@ export function describeRunOutcome(state: ChecklistState): string | undefined {
  *
  * Two conjuncts, and both are load-bearing. The run has to have **settled in a
  * state that stops the queue** — a `cancelled` or `failed` run is the only
- * kind with rows that will never run, where a `completed` one ran all six and
+ * kind with rows that will never run, where a `completed` one ran all seven and
  * a `running` one still might. And the row has to be **`queued`**: a row left
  * `running` at a terminal event is a different, non-reachable oddity and
  * keeps its ring rather than being told it never started.

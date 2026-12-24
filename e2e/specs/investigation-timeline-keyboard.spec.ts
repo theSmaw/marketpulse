@@ -202,13 +202,13 @@ test("the whole keyboard path runs on a real investigation", async ({
   expect(presses).toBeGreaterThan(0);
   expect(await focusState(page)).toMatchObject({ tag: "LI", stepKey: "0" });
 
-  // **One stop for the whole list, which is what a roving group IS** — six
-  // rows carrying `tabindex="0"` would be six stops and this is the only
-  // assertion that can tell the two apart.
+  // **One stop for the whole list, which is what a roving group IS** —
+  // `STEP_COUNT` rows carrying `tabindex="0"` would be `STEP_COUNT` stops and
+  // this is the only assertion that can tell the two apart.
   expect(await page.locator('li[data-step-key][tabindex="0"]').count()).toBe(1);
 
   // **And the chevron has genuinely left the sequential order** (Task 8.4.2) —
-  // six rows with a reachable toggle each would be twelve stops.
+  // seven rows with a reachable toggle each would be fourteen stops.
   expect(
     await findings(page).locator('button[data-step-evidence="toggle"]').count(),
   ).toBeGreaterThan(0);

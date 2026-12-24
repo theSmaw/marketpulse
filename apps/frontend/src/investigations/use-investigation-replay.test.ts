@@ -285,7 +285,7 @@ describe("useInvestigationReplay", () => {
     expect(replay.checklist.connectionLost).toBe(false);
   });
 
-  it("draws the identical six claims on a second, independent attach", async () => {
+  it("draws the identical seven claims on a second, independent attach", async () => {
     // **Done when 3 — the replay is idempotent.** A reload is a fresh hook
     // against the same log, so the assertion is that two independent
     // subscriptions over the same frames produce the same state. Asserted by
@@ -330,7 +330,7 @@ describe("useInvestigationReplay", () => {
       expect(result.current.replay.state).toBe("attaching");
     });
     // **Nothing before the first event, which is the point.** A press-started
-    // checklist paints six blank placeholder rows in the same frame as the
+    // checklist paints seven blank placeholder rows in the same frame as the
     // press; this page has no press to license them, so the state is still
     // `attaching` and the route draws nothing at all.
     expect(result.current.subject).toBeUndefined();

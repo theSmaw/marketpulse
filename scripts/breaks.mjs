@@ -7201,7 +7201,7 @@ export const BREAKS = [
       "**The plant APPENDS a tool and keeps the found line** (2026-10-16's " +
       "rule), so the registry's own `find` survives its own break. It " +
       "duplicates the volume tool deliberately: a second `createVolumeRatioTool()` " +
-      "compiles, needs no new import, and is a seventh `toRunnableTool(` " +
+      "compiles, needs no new import, and is an eighth `toRunnableTool(` " +
       "inside the array — the clause a re-implementer cannot avoid writing.",
     file: "apps/backend/src/index.ts",
     find: "const investigationTools = [",
@@ -7226,7 +7226,7 @@ export const BREAKS = [
       "compiler leaves open once the brand's symbol is not exported.\n\n" +
       "**The plant is the file the NEXT author writes.** Story 7.4 adds a " +
       "topology step and Epic 10 lets a model choose tools; the first author " +
-      "to add a seventh tool has a typed `Output` and a claim to make, and " +
+      "to add an eighth tool has a typed `Output` and a claim to make, and " +
       "the shortest way to a `Finding` is to assemble the record and assert " +
       "it. Nothing downstream complains: it compiles, the wire carries a " +
       "well-formed finding, the decoder reads it, and the row draws the " +

@@ -520,7 +520,7 @@ export function createScriptedAgentProvider(
         // step's `STEP_COMPLETED` — and **nothing after them**. The
         // workspace-command producer loop below sits outside it deliberately:
         // it is already gated to run *regardless of this step's own outcome*
-        // (Story 7.4's own AC 3), `compare_securities` is step 4 of 6, and a
+        // (Story 7.4's own AC 3), `compare_securities` is step 4 of 7, and a
         // catch widened to the end of this iteration would silently take the
         // topology highlight out whenever that tool threw — a cosmetic path
         // losing its answer over a failure it has nothing to do with, which is
@@ -705,9 +705,9 @@ export function createScriptedAgentProvider(
         // rather than swallowing, deliberately, so a reader of
         // `/market-data/relationships` meets a 503 instead of a body claiming
         // there are no relationships. Here that obligation inverts: this path
-        // is **purely cosmetic**, and `compare_securities` is step 4 of 6, so
-        // an unwrapped throw took out market breadth and the rolling
-        // correlation too, terminating the whole investigation `failed` over a
+        // is **purely cosmetic**, and `compare_securities` is step 4 of 7, so
+        // an unwrapped throw took out market breadth, industry breadth and the
+        // rolling correlation too, terminating the whole investigation `failed` over a
         // highlight nobody asked for. `CLAUDE.md`'s own rule —
         // *degrade incrementally and locally; a failed analytical tool must
         // leave the rest of the workspace intact* — applied to the one path in

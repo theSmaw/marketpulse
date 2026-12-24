@@ -152,7 +152,7 @@ describe("InvestigationChecklist", () => {
   });
 
   it("publishes each row's own status as `data-step` — the hook the browser suite scopes to", () => {
-    // Task 7.2.7. A row carries no role and no accessible name, so with six
+    // Task 7.2.7. A row carries no role and no accessible name, so with seven
     // of them a browser spec has nothing semantic to count or to scope a
     // per-step duration assertion to. Asserted here as well as there
     // because this is the cheap level: a renamed attribute would otherwise
@@ -990,7 +990,7 @@ describe("the run-level outcome sentence (Task 7.5.3)", () => {
   it("is a plain paragraph, outside the live region and outside the list", () => {
     // The live region is visually hidden and speaks once; this is the drawn
     // rendering of the same string. A sentence inside the `<ul>` would be a
-    // seventh list item to a browse-mode reader counting six steps.
+    // eighth list item to a browse-mode reader counting seven steps.
     const { outcome } = drawOutcome(runShaped("cancelled", 3, 0, 3));
 
     expect(outcome?.tagName).toBe("P");
@@ -1171,7 +1171,7 @@ describe("the workspace link (Task 8.1.3)", () => {
 
   it("is absent — not disabled — while the id has not arrived", () => {
     // Done-when 1's own distinction. `QUEUED` is the optimistic first paint:
-    // six rows and no `investigationId`, because the `POST` has not resolved
+    // seven rows and no `investigationId`, because the `POST` has not resolved
     // and no event has landed. There is no address to go to, so there is no
     // control at all rather than a dead one reserving a tab stop.
     draw(QUEUED);
@@ -2134,7 +2134,7 @@ describe("InvestigationChecklist — the timeline", () => {
       expect(document.getElementById(described)?.textContent).toBe(
         TIMELINE_KEY_HINT,
       );
-      // One home, named once — not six copies, one per row.
+      // One home, named once — not seven copies, one per row.
       expect(screen.getAllByText(TIMELINE_KEY_HINT)).toHaveLength(1);
     });
 

@@ -21,7 +21,7 @@
 //      `FindingType` with no real producer breaks that test's reverse
 //      direction, which exists precisely to stop a claim kind nothing mints.
 //   2. **It paints no checklist row.** `the-checklist-seeds-one-row-per-tool`
-//      counts `toRunnableTool(` calls, and a seventh row nothing fills is the
+//      counts `toRunnableTool(` calls, and an eighth row nothing fills is the
 //      defect that check was written for.
 //   3. **It cannot be reached from a step.** `a-tool-takes-no-channel-to-
 //      another-step` keeps a tool's `run` signature free of any channel to

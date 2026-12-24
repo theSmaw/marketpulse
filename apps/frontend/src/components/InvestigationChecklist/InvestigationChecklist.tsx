@@ -234,7 +234,7 @@ export interface InvestigationChecklistProps {
    * wrong surface. `/securities/:symbol` draws this component inside
    * `Abnormal-move indicators`, where the rows are a progress readout beside
    * a score: ordering them by start instant would re-order a list a reader is
-   * watching fill, and six new tab stops there would land inside a panel that
+   * watching fill, and seven new tab stops there would land inside a panel that
    * is already 781px with six rows at 390×780 (this file's own header).
    *
    * **The two behaviours travel together on one prop rather than two**,
@@ -367,7 +367,7 @@ export function InvestigationChecklist({
        * The topology attaches its hint to the one focusable element it has, on
        * `ChartReading.tsx`'s lesson that *a description on an unfocusable
        * element is a sentence nobody is ever read* — and the only focusable
-       * elements here are the six rows. Pointing each row's own
+       * elements here are the seven rows. Pointing each row's own
        * `aria-describedby` at this paragraph is therefore the shape that most
        * reliably reaches a listener, and it is **rejected**: a roving group's
        * whole purpose is that `Up`/`Down` are cheap, and a twenty-five-word
@@ -393,7 +393,7 @@ export function InvestigationChecklist({
       ) : null}
       {checklist === undefined ? null : (
         // **A `<ul>` of `<li>`s, not a `<div>` of `<div>`s** (Task 7.3.3, AC
-        // 12). A browse-mode screen reader announces "list, 6 items" and
+        // 12). A browse-mode screen reader announces "list, 7 items" and
         // each item is reachable as one unit carrying its own description,
         // claim and confidence together — the other half of the same
         // finding as the live region's own summary: a sub-second six-step
@@ -451,7 +451,7 @@ export function InvestigationChecklist({
        * It follows the rows for the reason `Movers`' and `Market breadth`'
        * denominators follow their figures: a sentence stating the population a
        * list was drawn from reads as a qualification of what is above it, and
-       * the alternative — above the `<ul>` — would move all six rows down one
+       * the alternative — above the `<ul>` — would move all seven rows down one
        * line at the exact instant a reader's eye is on them, which is the
        * terminal event.
        *
@@ -692,7 +692,7 @@ function startKey(step: ChecklistStepView): number {
  *
  *   - **A queued row has no `stepId` at all** (`id` is `undefined` until that
  *     step's own `STEP_STARTED`), so an id-keyed group would have no identity
- *     for the rows this task is adding a stop to. Six seeded rows are a
+ *     for the rows this task is adding a stop to. Seven seeded rows are a
  *     reader's first paint on press.
  *   - **`stepId` comes into existence at exactly the transition this task was
  *     written to survive.** `queued → running` is where `step.id` arrives from
@@ -879,7 +879,7 @@ function useStepStop(rows: readonly ChecklistRow[], timeline: boolean) {
          * these rows sit inside a `Panel` declaring `overflow: auto` and a
          * reader is relying on it to scroll. `Enter` and `Escape` are
          * deliberately absent and are Task 8.4.2's; `Home`/`End` are absent
-         * because this list is six rows and `RankedList`'s own pair exist for
+         * because this list is seven rows and `RankedList`'s own pair exist for
          * eleven.
          *
          * `ArrowLeft`/`ArrowRight` are absent for `RankedList`'s own stated
@@ -902,7 +902,7 @@ function useStepStop(rows: readonly ChecklistRow[], timeline: boolean) {
   /*
    * **A number per row, resolved by the caller** — `useRovingStop`'s own
    * reason: what reaches `Row` is a primitive, so a stop moving from one row
-   * to the next changes a prop on two rows rather than on all six.
+   * to the next changes a prop on two rows rather than on all seven.
    */
   const tabIndexFor = (queuePosition: number): 0 | -1 =>
     timeline && stop === queuePosition ? 0 : -1;
@@ -1017,7 +1017,7 @@ function Row({
    * `Enter` drives `open`, which is this row's own state and deliberately has
    * no shared selection model (Story 8.2's settled per-row-independent
    * decision), and the card it focuses is this row's own child. A list-level
-   * handler would have to reach into six rows' state to do either.
+   * handler would have to reach into seven rows' state to do either.
    *
    * Both still bubble to that handler afterwards, where they fall through its
    * `default` arm untouched — it answers two arrow keys and nothing else.
@@ -1152,7 +1152,7 @@ function Row({
       // `data-arrival` idiom `SecurityIdentity` already publishes for its
       // mark, and for the same reason: a row carries no role and no
       // accessible name (it is three `<p>`s in a flex line), so a browser
-      // spec asserting "all six rows painted on press" or "this step and
+      // spec asserting "all seven rows painted on press" or "this step and
       // not another one completed" has nothing semantic to hold. Never
       // read by any stylesheet — the glyph is the visible encoding, and a
       // second home for that would be two things to keep in step.
@@ -1207,7 +1207,7 @@ function Row({
        *
        * **An explicit `aria-label` built from the step's own description**,
        * because a chevron has no accessible name at all and `Show evidence`
-       * repeated six times down a page tells a listener nothing about which one
+       * repeated seven times down a page tells a listener nothing about which one
        * they are on. `aria-expanded` is what carries the state — the rotation is
        * not the only encoding of it, which is what lets the rotation be this
        * quiet — and `aria-controls` names the panel, which stays in the DOM
@@ -1230,7 +1230,7 @@ function Row({
            * **Not a sequential stop on the timeline** (Task 8.4.2) —
            * `RankedList`'s own *one activatable thing per row*, arriving on a
            * surface where the row itself is now that thing. A reader pressing
-           * `Tab` through six rows would otherwise meet twelve stops, half of
+           * `Tab` through seven rows would otherwise meet fourteen stops, half of
            * them an unlabelled-looking glyph whose target the other half
            * already reaches.
            *
@@ -1353,8 +1353,8 @@ function Row({
        * `[hidden] { display: none }` and leave a shut row drawing its evidence,
        * which is the trap `hidden` has in a CSS-Modules codebase.
        *
-       * Its **content** is mounted only while open, so six shut rows build six
-       * nothings rather than six ledgers, and a `useId` inside the ledger is
+       * Its **content** is mounted only while open, so seven shut rows build
+       * seven nothings rather than seven ledgers, and a `useId` inside the ledger is
        * not spent on a card nobody has asked for.
        */}
       {disclosable ? (
@@ -1374,7 +1374,7 @@ function Row({
            * element up. Both are needed and for different halves: without a
            * role this is a focusable `<div>` a listener arrives at with
            * nothing announced at all, and without a name the role announces
-           * as a bare, unlabelled group — the sixth one on the page. The
+           * as a bare, unlabelled group — the seventh one on the page. The
            * ledger inside it names each *item* (`Evidence 1 of 2 for …`);
            * this names the card.
            *
@@ -1421,7 +1421,7 @@ function ToggleReserve() {
 /**
  * **What the disclosure's accessible name opens with** (Task 8.2.3) — the step's
  * own description follows it, so a listener hears `Show evidence for Compare
- * against sector benchmark` rather than the sixth identical `Show evidence` on
+ * against sector benchmark` rather than the seventh identical `Show evidence` on
  * one page.
  *
  * It does not flip to `Hide evidence` when open: a name that changes under a
@@ -1463,7 +1463,7 @@ export const EVIDENCE_GROUP_LABEL = "Evidence for";
  * a reader meets them in.
  *
  * **It names no key this list does not answer.** `Home`/`End` are absent
- * because this group does not handle them (six rows, against the eleven
+ * because this group does not handle them (seven rows, against the eleven
  * `RankedList`'s own pair exist for), and naming them would be the
  * claim-about-a-mechanism this repository's own standing rule exists to catch.
  *

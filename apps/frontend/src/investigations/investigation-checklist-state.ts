@@ -272,7 +272,7 @@ export const INVESTIGATION_STEP_COUNT = 7;
  * The checklist's first paint, before any network response — Done-when 3's
  * own requirement: a reader presses `Investigate` and sees the whole queued
  * checklist in the same frame, not after a round trip, and not one row that
- * grows into six (Story 7.2's own Gate 1 decision, and `PRODUCT_SPEC.md`
+ * grows into seven (Story 7.2's own Gate 1 decision, and `PRODUCT_SPEC.md`
  * §14's own example shape, which draws every row at once with some complete
  * and some pending).
  */
@@ -290,7 +290,7 @@ export function optimisticChecklist(symbol: string): ChecklistState {
 
 /**
  * **The second press's own paint** (Task 7.3.3, AC 11) — a previous run's
- * claims persist, dimmed, rather than `optimisticChecklist`'s blank six,
+ * claims persist, dimmed, rather than `optimisticChecklist`'s blank seven,
  * which would be exactly the case ADR 0028 forbids by name the moment a row
  * carries a real finding rather than a never-yet-answered placeholder.
  *
@@ -378,7 +378,7 @@ function updateStep(
   // A seeded placeholder (no `id` yet) is what a real `stepId` first
   // replaces rather than merely updates; everything after that step's own
   // `STEP_STARTED` matches by id. The two clauses are ordered, and that
-  // order is what makes six seeded rows fill left-to-right: a step the
+  // order is what makes seven seeded rows fill left-to-right: a step the
   // pipeline has already named is found by its id wherever it sits, and a
   // step arriving for the first time takes the EARLIEST row still holding
   // room, which under a sequential orchestrator (Story 7.2's own Gate 1

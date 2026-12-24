@@ -7,6 +7,16 @@
  * time (`INVESTIGATION_STEP_COUNT`). Measured at 26px a row, and 44px for the
  * one that wraps at 390 and 768.
  *
+ * **That 44px clause is INHERITED from the six-row measurement and has not
+ * been re-probed against seven** (2026-12-24, this file's prose sweep). The
+ * seventh step's own description is `Calculate industry breadth` — 26
+ * characters against `Compare against sector benchmark`'s 32 — so it is not
+ * expected to wrap where that one does; what is unverified is the word *one*,
+ * because two descriptions now tie at 32 (`Compare against the broad market`
+ * is the other) and nothing here has counted the wrapping rows at either
+ * width since. Re-measure: `pnpm probe /securities/NVDA --within
+ * Abnormal-move --widths 390,768` with a run pressed.
+ *
  * No new geometry invented: the row's own rhythm is `AbnormalMove.module.css`'s
  * — `--space-8` between a label and its figure, `--font-size-micro` for
  * anything that is not the headline — because this checklist sits directly
@@ -17,7 +27,7 @@
 .checklist {
   /*
    * **A `<ul>` since Task 7.3.3 (AC 12), not a `<div>`** — a browse-mode
-   * screen reader announces "list, 6 items" and reaches each step's claim
+   * screen reader announces "list, 7 items" and reaches each step's claim
    * and confidence together as one unit. `list-style`/`margin`/`padding`
    * reset the element's own defaults so nothing changes visually: the flex
    * layout below is unaffected by the tag.
@@ -52,7 +62,7 @@
  * `row-gap` is deliberately TIGHTER than `.checklist`'s own 8px gap between
  * rows — 4px — so a row's two lines bind to each other more strongly than to
  * their neighbours. That ordering is the whole reason the second line reads as
- * belonging to the step above it rather than as a seventh row.
+ * belonging to the step above it rather than as an eighth row.
  */
 .row {
   display: grid;

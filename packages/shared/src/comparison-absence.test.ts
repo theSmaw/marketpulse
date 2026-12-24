@@ -127,7 +127,7 @@ describe("the single-series kinds", () => {
   it("partitions the vocabulary with the other two answers, exactly", () => {
     // **The property, rather than the list.** Every claim kind is in exactly one
     // of three sets — no chart, a comparison, or the subject alone — and it is
-    // the *exactly* that matters: a seventh kind absent from all three would
+    // the *exactly* that matters: an eighth kind absent from all three would
     // reach a reader as a region drawing nothing with nothing said, and one in
     // two of them would draw a chart under a sentence saying it cannot.
     for (const type of FINDING_TYPES) {

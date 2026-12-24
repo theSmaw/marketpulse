@@ -45,10 +45,10 @@ import type { FindingType } from "./finding.js";
  * and nothing fails. **There is no number anywhere in this file**, which is a
  * property a test asserts rather than a convention.
  *
- * ## A total record, so a seventh claim kind is a compile error
+ * ## A total record, so an eighth claim kind is a compile error
  *
  * `satisfies Record<FindingType, string | undefined>` — `FINDING_TYPE_FOR_TOOL`'s
- * own guard pointed at the same vocabulary. A seventh tool's claim kind fails
+ * own guard pointed at the same vocabulary. An eighth tool's claim kind fails
  * `tsc -b` here naming the missing member rather than reaching a reader's
  * region as an `undefined` that silently reads as *a chart applies*.
  */
@@ -156,7 +156,7 @@ export const isComparingFindingType = (type: FindingType): boolean =>
  *
  * **Derived from the two records above rather than listed a third time**, and
  * that is the whole reason it is here instead of spelled at the one call site:
- * a seventh claim kind has to be added to `COMPARISON_NO_CHART_REASONS` (the
+ * an eighth claim kind has to be added to `COMPARISON_NO_CHART_REASONS` (the
  * `satisfies` is what forces it) and may or may not be added to
  * {@link COMPARING_FINDING_TYPES}, and either way this answer follows without
  * anybody remembering to come back. A literal pair of names at the call site
