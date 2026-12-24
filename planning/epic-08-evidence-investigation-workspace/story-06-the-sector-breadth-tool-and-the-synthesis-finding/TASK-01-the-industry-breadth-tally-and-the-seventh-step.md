@@ -1,6 +1,12 @@
 # Task 8.6.1 — The industry-breadth tally and the seventh step
 
-**Status:** Complete — 2026-12-23 — the seventh step is real on both surfaces
+**Status:** Complete — 2026-12-24 — the seventh step is real on both
+surfaces, and **three separate positions in this codebase turned out to be
+arithmetic over a count that moved**: the timeline spec's `STEP_COUNT - 2`
+(already one row short of its own comment before this task touched it), a
+Storybook row labelled `index === 4`, and the review's own finding that
+the first draft would have introduced the repository's **only** value-import
+module cycle
 and drew a real non-zero count (`18 up, 2 down, 0 flat of 20 measured` beside
 the market-wide `334 up, 165 down, 2 flat of 501 measured`, same pass, same
 session); `investigation-timeline-keyboard.spec.ts`'s `STEP_COUNT - 2` was
@@ -529,6 +535,93 @@ any machine without a live feed, the count is all zeroes over a stated
 denominator for ever; the real figure above (`18 up, 2 down, 0 flat of 20`) was
 seen on one developer's populated store and has never been seen on a
 deployment.
+
+## After independent review — 2026-12-24
+
+A second developer reviewed the commit without having written it, and
+re-derived every figure rather than quoting the implementation record.
+**Verdict: sound** — the tally correct, the guard proved not to leak
+against eight synthetic cases, the `inapplicable` arm keyed on the right
+thing, the keyboard walk bounded and unable to pass on arrival. Three
+things came back, and the first changed the design.
+
+**1. The first draft would have introduced the repository's ONLY
+value-import module cycle, and it is now removed rather than
+documented.** `market-overview.ts` imported `industryBreadth` as a value
+while `market-breadth.ts` imported `lastCloseOf` back. Verified by running
+a detector on the commit and on its parent: one cycle after, **`no
+value-import cycles`** before, across all three source trees. And it would
+have passed **purely by absence of a rule** — `eslint-plugin-import` is not
+installed, there is no `import/no-cycle`, and `CLAUDE.md` says nothing
+about cycles, so nothing would have noticed the next one, which might not
+have been benign.
+
+Repaired by **injecting the function**: `overviewPassOf(inputs,
+countIndustry)`, passed from `index.ts`, which is already a permitted home.
+That is this repository's own established idiom at this exact seam
+(`closesAsOf`, `sectorLadderStep`, `excessReferenceOf` are all injected
+callbacks into the same function) — and it is **strictly better than the
+comment it replaces**, because it also removes the per-name carve-out
+entirely. `breadth-is-counted-over-the-equities-alone` keeps one home set
+for all three names, so its own comment — _"`market-overview.ts` is
+deliberately **NOT** exempt"_ — is literally true again rather than
+true-with-an-exception. Before the repair, the one file whose guard
+comment said it had no exemption was the one file that had one.
+
+**2. A dated measurement had been edited, and is restored.** Task 7.5.2's
+record (`POST` at 24.9 ms against a cancel answered at 28.3 ms) had been
+reworded from `with all six steps already` to `with all six steps of the
+day already`. `CLAUDE.md`: _amend live claims, leave historical ones_ —
+correcting one destroys the record. Restored verbatim, with the
+pipeline's growth noted parenthetically instead.
+
+**3. The assertions were swept completely and the prose explaining them
+was not.** Roughly forty live comments still stated a count of six —
+including, worst of all, the **kept** instrument
+`scripts/investigation-instrument.mjs`, whose own legend read `(the
+SIX-step figure)` three lines from `STEP_COUNT = 7`; two that stated wrong
+**figures** rather than stale words (`twelve stops`, now fourteen); and
+three files where this task had moved the number and left the sentences.
+Forty-one amended, nineteen left standing as dated records, and a third
+category left untouched on purpose — the tree is full of unrelated sixes
+(six chart states, six volume refusals, six `/` regions, six topology
+treatment groups), where a blind substitution would have done more damage
+than the staleness.
+
+**And one defect the review found that was not prose at all.**
+`InvestigationChecklist.stories.tsx`' `oneStepFailed` labelled its tail
+rows `index === 4 ? "Calculate market breadth" : "Calculate return
+correlation"`, so with the seventh tool at position 5 the **sixth and
+seventh rows both drew `Calculate return correlation`** — a Storybook
+surface naming a tool the pipeline does not run at that row, asserted by
+nothing and read by nobody but a person, which is exactly who stories are
+for. Replaced with a named `TAIL_ROWS` entry per row.
+
+**The pattern worth carrying forward: three separate positions in this
+codebase turned out to be arithmetic over a count that moved** — the
+timeline spec's `STEP_COUNT - 2`, this story's `index === 4`, and (in a
+different register) the breadth tally's home. Each was green. Each was
+read by a person before it was caught. The roving list, the mover rows and
+the topology walk already key on identity rather than an index for this
+exact reason; these three had not caught up.
+
+### Gates, after the review's three fixes
+
+- `pnpm verify` **green, whole**: `107 invariants hold.` · shared 847 ·
+  backend 1619 · frontend 2483 · scripts 21 (`fail 0`) · process 64 ·
+  `exit=0`. **No `Unhandled Errors` block in any suite.**
+- `pnpm lint` clean — after one round red on **my own** story fix
+  (`tail === undefined ? {} : tail`, which
+  `@typescript-eslint/prefer-nullish-coalescing` correctly refuses), caught
+  by running the gate rather than by reading the change.
+- The four touched browser specs, **at one worker** (this epic's known
+  flakes are 5.6% at four workers and 0% at one), on a freshly restarted
+  backend with an empty store: **21 passed (43.3s)**, including _replays its
+  seven claims_ and _exactly one checklist of seven rows_ — which is also
+  what proved the running backend was current rather than stale.
+- The new claim string added to the story is **70 characters against
+  `CLAIM_CEILING = 72`**, checked rather than assumed, since that bound is
+  live in this story.
 
 <!-- Amendments from later tasks are appended here as:
 ## Amended by Task N.M.K — YYYY-MM-DD: <what changed> -->
