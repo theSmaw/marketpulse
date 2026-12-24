@@ -1,18 +1,17 @@
 # Task 8.6.1 — The industry-breadth tally and the seventh step
 
 **Status:** Complete — 2026-12-24 — the seventh step is real on both
-surfaces, and **three separate positions in this codebase turned out to be
-arithmetic over a count that moved**: the timeline spec's `STEP_COUNT - 2`
-(already one row short of its own comment before this task touched it), a
-Storybook row labelled `index === 4`, and the review's own finding that
-the first draft would have introduced the repository's **only** value-import
-module cycle
-and drew a real non-zero count (`18 up, 2 down, 0 flat of 20 measured` beside
-the market-wide `334 up, 165 down, 2 flat of 501 measured`, same pass, same
-session); `investigation-timeline-keyboard.spec.ts`'s `STEP_COUNT - 2` was
-**already one row short of its own comment** and is now read off the DOM.
+surfaces and drew a real non-zero count (`18 up, 2 down, 0 flat of 20
+measured` beside the market-wide `334 up, 165 down, 2 flat of 501
+measured`, one pass, one session). **Three separate positions in this
+codebase turned out to be arithmetic over a count that moved, and all
+three were green**: `investigation-timeline-keyboard.spec.ts`'s
+`STEP_COUNT - 2`, already one row short of its own comment before this
+task touched it and now read off the DOM; a Storybook row keyed on
+`index === 4`, which drew a tool the pipeline does not run at that row;
+and the first draft's own home for the tally, which the review found
+would have introduced the repository's **only** value-import module cycle.
 
-**Superseded header:** In progress — 2026-12-23
 **Story:** [8.6 The Industry-Breadth Tool & the Synthesis Finding](STORY.md)
 **Depends on:** nothing
 
