@@ -623,5 +623,51 @@ exact reason; these three had not caught up.
   `CLAIM_CEILING = 72`**, checked rather than assumed, since that bound is
   live in this story.
 
+### The full browser suite: 6 failed, and all six are CONTENTION
+
+Reported with the figures rather than as a verdict, because a contended
+run and a regression produce the same output.
+
+```
+pnpm e2e  (whole)   6 failed · 18 skipped · 366 passed (12.1m)
+  investigation-workspace.spec.ts:308              a stream that stops mid-run
+  overview-degraded-grid.spec.ts:1726  @1440       nine surfaces, every state
+  overview-degraded-grid.spec.ts:1726  @390        nine surfaces, every state
+  overview-market-topology-burst-absorption.spec.ts:299   BAND FILTER arm
+  overview-market-topology-live-mark.spec.ts:70    one decaying graph-level mark
+  security-price-chart.spec.ts:930                 the volume plot says what it is
+```
+
+**The run began at load average 41.79 and took 12.1 minutes against the
+same suite's 8.9 minutes earlier the same day** — `CLAUDE.md`'s own _the
+suite is its own plant_, with the load read **before** the run rather than
+during it.
+
+Re-run scoped at **one worker** (this epic's flakes are 5.6% at four
+workers and **0% at one**): **all six pass**, each confirmed by name
+rather than inferred from a total — `30 passed (4.8m)` across five specs,
+then `18 passed (3.4m)` across the four non-chart ones, which also covered
+the degraded grid at **1024 and 768** as well as the failing 390.
+
+Three conditions of the documented protocol hold:
+
+1. **The diff touches none of the five non-investigation subjects** — the
+   overview grid, topology bursts, the live mark and the price chart's
+   volume alternative are all surfaces this task does not change.
+2. **The one in-scope failure passed at one worker twenty minutes before
+   the full run** — `investigation-workspace.spec.ts:308` was green in the
+   touched-spec pass, on the same checkout.
+3. **All six pass clean scoped**, and notably the re-run machine was
+   **still at load 29.33** — not settled — which points at worker
+   concurrency rather than load alone.
+
+**What is NOT discharged here**: `docs/GAPS.md` carries running occurrence
+counts for several of these specs, and this run is a new occurrence for at
+least the live-mark, degraded-grid and burst-absorption entries. Those
+counts are **not** incremented by this task — **Task 8.6.5 owns the
+`docs/GAPS.md` sweep** and is where they belong, with the figures above to
+quote. Leaving them stale is the exact failure this story has already
+found twice, so it is routed rather than skipped.
+
 <!-- Amendments from later tasks are appended here as:
 ## Amended by Task N.M.K — YYYY-MM-DD: <what changed> -->

@@ -135,6 +135,16 @@ pipeline's six steps…_, _the six claims have never been produced against a
 real store_. A sweep that updates the body and leaves the heading wrong is
 the failure to avoid.
 
+**Occurrence counts owed from Task 8.6.1, with the figures to quote.**
+That task's own full `pnpm e2e` produced **6 failed · 18 skipped · 366
+passed (12.1m)**, begun at load average **41.79** against the same suite's
+**8.9m** earlier the same day, and all six passed on a scoped one-worker
+re-run (`30 passed (4.8m)`, then `18 passed (3.4m)`) with the machine
+**still at 29.33**. It is a new occurrence for at least the **live-mark**,
+**degraded-grid** and **burst-absorption** entries, each of which carries a
+running count this task must increment rather than leave stale. Task
+8.6.1's own Gates section holds the full per-spec list.
+
 Entries to **re-own with a condition rather than a story name**: the
 zero-peers/no-sentence gap, arriving a **third** time (a no-industry
 subject gets no synthesis and no sentence) — Story 6.9 found two entries
