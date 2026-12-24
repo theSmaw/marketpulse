@@ -339,6 +339,31 @@ const wholePipelineQueued: ChecklistState = {
  * product*. There is deliberately no `Retry?` — struck from this story at Gate
  * 1 — and no colour anywhere: the triangle is the whole encoding.
  */
+
+/**
+ * **The three rows after the failed one, in the pipeline's own order** — the
+ * description and claim each draws, named rather than derived from an index.
+ *
+ * One entry per row from position 4 onward, so adding an eighth tool is a
+ * missing entry (the row keeps its seeded description) rather than a row
+ * silently drawing the wrong tool's name.
+ */
+const TAIL_ROWS: readonly { description: string; claim: string }[] = [
+  {
+    description: "Calculate market breadth",
+    claim: "Market breadth — 214 up, 287 down of 501",
+  },
+  {
+    description: "Calculate industry breadth",
+    claim:
+      "Semiconductors & Semiconductor Equipment — 4 up, 16 down, 0 flat of 20",
+  },
+  {
+    description: "Calculate return correlation",
+    claim: "Market correlation — r = 0.78 against SPY over 60 sessions",
+  },
+];
+
 const oneStepFailed: ChecklistState = {
   ...wholePipeline,
   runState: "completed",
@@ -354,20 +379,22 @@ const oneStepFailed: ChecklistState = {
       };
     }
     if (index < 3) return step;
+    // **Keyed on the row rather than on `index === 4`** (Task 8.6.1). The
+    // branch this replaces read *market breadth at 4, correlation otherwise*,
+    // so the day a seventh tool went in at position 5 the sixth and seventh
+    // rows BOTH drew `Calculate return correlation` — a story that names a
+    // tool the pipeline does not run at that row, with nothing asserting it
+    // and nobody reading it but a person. The same defect shape this task
+    // found in `investigation-timeline-keyboard.spec.ts`: a position
+    // expressed as arithmetic over a count that moved.
+    const tail = TAIL_ROWS[index - 4];
     return {
       ...step,
       id: `step-${String(index + 1)}`,
-      description:
-        index === 4
-          ? "Calculate market breadth"
-          : "Calculate return correlation",
+      ...(tail === undefined ? {} : tail),
       status: "completed" as const,
       completedAt: "2026-11-30T14:00:00.003Z",
       durationMs: 1,
-      claim:
-        index === 4
-          ? "Market breadth — 214 up, 287 down of 501"
-          : "Market correlation — r = 0.78 against SPY over 60 sessions",
       confidence: "SUPPORTED" as const,
     };
   }),
