@@ -70,9 +70,10 @@ const EVENTS_ROUTE = "**/investigations/*/events*";
  */
 const SUBJECT = "SYY";
 
-/** The pipeline's own six steps — `INVESTIGATION_STEP_COUNT`, which this
- * package cannot import. */
-const STEP_COUNT = 6;
+/** The pipeline's own seven steps — `INVESTIGATION_STEP_COUNT`, which this
+ * package cannot import. Six until Task 8.6.1 inserted the industry-breadth
+ * step beside the market-wide one. */
+const STEP_COUNT = 7;
 
 /**
  * **How slowly the recorded body is handed back**, which is the one furnished
@@ -135,6 +136,54 @@ async function tabToTheFirstStep(page: Page): Promise<number> {
   throw new Error("no step row was reachable by Tab in 40 presses");
 }
 
+/**
+ * **The LAST row's own key, read off the DOM rather than computed from
+ * `STEP_COUNT`** (Task 8.6.1).
+ *
+ * The row that transitions last is the pipeline's **final array member** —
+ * `scripted-agent-provider.ts` runs the tools in array order, strictly
+ * sequentially, so the final step's events are the last steps' events in the
+ * log a replay is paced through. In the timeline view the queued group sorts
+ * after everything that has run and keeps its queue order, so the last
+ * `li[data-step-key]` in DOM order IS that row whether or not any step has
+ * started yet.
+ *
+ * **This replaces `STEP_COUNT - 2`, which was already one row short of its own
+ * comment.** With six steps that arithmetic landed on position 4, the
+ * second-to-last; the test still worked because a paced replay gives a reader
+ * seconds on either of the last two rows, but the stated reason was false. The
+ * repair is to key on the row that is last **because it is last** rather than
+ * on arithmetic over a count, so the next author who inserts a tool rather
+ * than appending one cannot reopen it — which is exactly what Task 8.6.1 would
+ * have done, moving the arithmetic onto a `Map` lookup that completes almost
+ * instantly.
+ */
+async function lastStepKey(page: Page): Promise<string> {
+  const keys = await page
+    .locator("li[data-step-key]")
+    .evaluateAll((rows) =>
+      rows.map((row) => row.getAttribute("data-step-key") ?? ""),
+    );
+  const last = keys.at(-1);
+  if (last === undefined || last === "") {
+    throw new Error("no step row carried a `data-step-key`");
+  }
+  return last;
+}
+
+/** `ArrowDown` until focus is on the row carrying `key`. A bounded loop rather
+ * than a press count, for `tabToTheFirstStep`'s reason: the DOM order is the
+ * roving order and the number of presses between two rows is a property of the
+ * list rather than of this test. */
+async function arrowDownTo(page: Page, key: string): Promise<void> {
+  for (let presses = 0; presses <= 40; presses += 1) {
+    const { stepKey } = await focusState(page);
+    if (stepKey === key) return;
+    await page.keyboard.press("ArrowDown");
+  }
+  throw new Error(`row ${key} was not reachable by ArrowDown in 40 presses`);
+}
+
 test("the whole keyboard path runs on a real investigation", async ({
   page,
 }) => {
@@ -153,13 +202,13 @@ test("the whole keyboard path runs on a real investigation", async ({
   expect(presses).toBeGreaterThan(0);
   expect(await focusState(page)).toMatchObject({ tag: "LI", stepKey: "0" });
 
-  // **One stop for the whole list, which is what a roving group IS** — six
-  // rows carrying `tabindex="0"` would be six stops and this is the only
-  // assertion that can tell the two apart.
+  // **One stop for the whole list, which is what a roving group IS** —
+  // `STEP_COUNT` rows carrying `tabindex="0"` would be `STEP_COUNT` stops and
+  // this is the only assertion that can tell the two apart.
   expect(await page.locator('li[data-step-key][tabindex="0"]').count()).toBe(1);
 
   // **And the chevron has genuinely left the sequential order** (Task 8.4.2) —
-  // six rows with a reachable toggle each would be twelve stops.
+  // seven rows with a reachable toggle each would be fourteen stops.
   expect(
     await findings(page).locator('button[data-step-evidence="toggle"]').count(),
   ).toBeGreaterThan(0);
@@ -297,11 +346,15 @@ test("a step changing status under a focused reader does not drop them to the bo
     // focus landed, so `toHaveAttribute("data-step", "running")` was
     // satisfied on arrival and the whole test passed with the `key` fix
     // reverted. Proved by planting exactly that: see this task's record.
-    const key = String(STEP_COUNT - 2);
+    //
+    // **Read off the DOM rather than computed** (Task 8.6.1) — see
+    // {@link lastStepKey}: `STEP_COUNT - 2` stood on the second-to-last row,
+    // one short of what this comment claims, and an inserted tool would have
+    // moved it onto a step that completes almost instantly.
+    const key = await lastStepKey(page);
     await page.keyboard.press("Escape");
     await tabToTheFirstStep(page);
-    for (let i = 0; i < Number(key); i += 1)
-      await page.keyboard.press("ArrowDown");
+    await arrowDownTo(page, key);
 
     const before = await focusState(page);
     expect(before).toMatchObject({ tag: "LI", stepKey: key, isBody: false });

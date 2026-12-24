@@ -2,12 +2,12 @@
 // boundaries (Task 7.5.3).
 //
 // **Why the boundary counts are tested rather than the real one.** Every run
-// this product ships has six steps, so the only counts that occur in practice
-// are `n of 6` — and this product has already shipped a counted noun
-// disagreeing with its own count (`1 are high`, Story 6.8, in two separate
-// builders, in the one sentence on the topology a listener hears). The
-// agreement is one function, and it is proved at `0`, `1` and `2` where it can
-// actually be wrong.
+// this product ships has seven steps (six until Task 8.6.1), so the only
+// counts that occur in practice are `n of 7` — and this product has already
+// shipped a counted noun disagreeing with its own count (`1 are high`, Story
+// 6.8, in two separate builders, in the one sentence on the topology a
+// listener hears). The agreement is one function, and it is proved at `0`, `1`
+// and `2` where it can actually be wrong.
 
 import { describe, expect, it } from "vitest";
 

@@ -58,6 +58,13 @@ import { backendOrigin } from "../support/pair.js";
 //   because `calculate_rolling_correlation` answers with a real figure and an
 //   `alpaca:sip` `calculated_metric` item carrying `method` and `security`.
 //
+// **Those three readings are 2026-12-15's and have NOT been re-taken** (noted
+// 2026-12-24): Task 8.6.1 inserted `get_industry_breadth` as the sixth of
+// seven steps, and its evidence carries the same `market-overview-pass` source
+// the market-wide row's does — so every count above is one row short and the
+// evidenced count on each store is very likely one higher. Left as the dated
+// record it is rather than guessed at; re-measure by running this spec.
+//
 // So nothing here is written against a row index or a fixed count of cards:
 // the failed-row assertion runs over `[data-step="failed"]` wherever one
 // exists, the chevron count is compared against the number of
@@ -88,9 +95,10 @@ const BREADTH_DESCRIPTION = "Calculate market breadth";
 /** The one source every store can produce an item from. */
 const BREADTH_SOURCE = "market-overview-pass";
 
-/** The pipeline's own six steps — `INVESTIGATION_STEP_COUNT`, which this
- * package cannot import. */
-const STEP_COUNT = 6;
+/** The pipeline's own seven steps — `INVESTIGATION_STEP_COUNT`, which this
+ * package cannot import. Six until Task 8.6.1 inserted the industry-breadth
+ * step beside the market-wide one. */
+const STEP_COUNT = 7;
 
 interface WireFindingFrame {
   readonly finding:
@@ -191,6 +199,14 @@ test("pressing a finding's chevron reveals the evidence the backend actually sen
   // **Found by its own source rather than by position**, because on a
   // populated store there are two evidenced findings and on CI there is one —
   // and this test is about the one every store produces.
+  // **This predicate now matches TWO steps, and it is correct only because of
+  // array order** (noted 2026-12-24, Task 8.6.1): `get_market_breadth` and
+  // `get_industry_breadth` both carry `market-overview-pass` as their one
+  // item's source, and `investigationTools` runs the market-wide one FIRST, so
+  // `find` returns it. What this test is about — an evidenced finding whose
+  // item has three real absences — is true of either, so the order is a
+  // convenience rather than a correctness requirement; if the two ever stop
+  // agreeing on that shape, this has to name the step instead of the source.
   const breadth = sent.find(
     (finding) =>
       finding.evidenced && finding.evidence[0]?.source === BREADTH_SOURCE,
@@ -385,7 +401,8 @@ test("a step that threw draws no chevron at all", async ({ page }) => {
   await openRun(page, id);
 
   // **Environment-sensitive by design, and the assertion is not.** On CI the
-  // sixth step refuses (a finding, a toggle); on a machine with no database it
+  // correlation step (the seventh since Task 8.6.1) refuses (a finding, a
+  // toggle); on a machine with no database it
   // throws (no finding, no toggle). Whichever this machine is, the invariant is
   // the same: a row with no finding has no toggle, and every row with one has.
   const failed = page.locator('[data-step="failed"]');
@@ -427,7 +444,8 @@ test("expanding a card moves nothing above the control that was pressed", async 
   //
   // Both halves are load-bearing and the second is environment-dependent,
   // which is the reason it is computed rather than written as an index: the
-  // sixth step refuses on CI (a toggle on the very last row, so nothing is
+  // correlation step (the seventh since Task 8.6.1) refuses on CI (a toggle on
+  // the very last row, so nothing is
   // below it to move) and throws on a machine with no database (no toggle
   // there at all). Pressing the last row that still has a neighbour below
   // makes both ends of the assertion mean something on either machine.

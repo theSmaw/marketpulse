@@ -120,9 +120,9 @@ function startedAnnouncement(step: ChecklistStepView): string {
  *
  * **Reads the step the run is actually AT, not `steps[0]` (Task 7.2.7).**
  * With one step those were the same row and the distinction did not exist;
- * with six, `steps[0]` is the row that finished first, so a terminal
- * investigation would have announced the completion of a step that ended
- * five steps ago. What a listener gets instead is the pipeline's own
+ * with seven (six until Task 8.6.1), `steps[0]` is the row that finished
+ * first, so a terminal investigation would have announced the completion of a
+ * step that ended six steps ago. What a listener gets instead is the pipeline's own
  * progress: the sentence of whichever step is `running` while it runs, and
  * the last COMPLETED step's own once the run is terminal.
  *
@@ -152,8 +152,9 @@ function liveRegionText(
     // to the run* is what a listener needs before *what it found*.
     //
     // **One region, one write, and deliberately no per-step announcement.**
-    // Six steps failing independently inside one ~32 ms run (Story 7.2's own
-    // measured p50) would queue six polite writes no listener could parse —
+    // Seven steps failing independently inside one ~32 ms run (Story 7.2's own
+    // measured p50, taken over six) would queue seven polite writes no
+    // listener could parse —
     // the same structural argument Task 7.3.3 made for replacing a transcript
     // with a summary, arriving at a failure rather than at a finding.
     const outcome = describeRunOutcome(checklist);
@@ -361,8 +362,8 @@ export function useInvestigation(symbol: string): UseInvestigationResult {
       return undefined;
     }
     // ANY step running, not `steps[0]` — the latch fires once per run and
-    // the run is "running" for as long as any of its six rows is (Task
-    // 7.2.7).
+    // the run is "running" for as long as any of its seven rows is (Task
+    // 7.2.7; six until Task 8.6.1).
     if (!checklist.steps.some((step) => step.status === "running")) {
       return undefined;
     }
@@ -583,7 +584,7 @@ export function useInvestigation(symbol: string): UseInvestigationResult {
     // symbol` only happens once the guard above has already confirmed the
     // prior run is terminal or connection-lost, so `resetForNewRun` always
     // has a finished run to carry forward. A fresh symbol has nothing of
-    // its own to keep, so it gets the plain blank six.
+    // its own to keep, so it gets the plain blank seven.
     setRecord({
       symbol,
       checklist:

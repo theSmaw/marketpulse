@@ -180,9 +180,9 @@ describe("useInvestigation", () => {
     });
 
     // Done-when 3: client-optimistic, measured — no `await` happened above.
-    // **All six rows, not one** (Task 7.2.7): the pipeline's length is a
+    // **All seven rows, not one** (Task 7.2.7): the pipeline's length is a
     // fixed, known list, so the checklist's height is settled in this same
-    // commit rather than six commits later.
+    // commit rather than seven commits later.
     expect(result.current.checklist?.steps).toHaveLength(
       INVESTIGATION_STEP_COUNT,
     );
@@ -240,7 +240,7 @@ describe("useInvestigation", () => {
   });
 
   it("holds each step's own description and duration independently, and the terminal summary counts BOTH findings — a two-step run", async () => {
-    // Task 7.2.7: with six seeded rows, `steps[0]` is the row that finished
+    // Task 7.2.7: with seven seeded rows, `steps[0]` is the row that finished
     // FIRST, so a live region keyed on it alone would report only a step
     // that ended four steps ago — which the confidence-count summary
     // (Task 7.3.3) sidesteps entirely by counting the whole run rather than
@@ -876,7 +876,7 @@ describe("useInvestigation — Stop (Task 7.5.2)", () => {
     // In flight from this browser's own point of view in the SAME commit as
     // the press — the client-optimistic checklist is `running`, so the
     // control is `Stop` before any response has arrived. A control that
-    // waited for the POST would read `Investigate` over six queued rows.
+    // waited for the POST would read `Investigate` over seven queued rows.
     expect(result.current.control).toBe("stop");
 
     await waitFor(() => {
@@ -1118,8 +1118,8 @@ describe("useInvestigation — Stop (Task 7.5.2)", () => {
 // Task 7.5.3 — the live region's two new terminal arms
 //
 // **Text content, never a DOM snapshot** (this task's own Done-when 3), and
-// one write per terminal event: six steps failing independently inside one
-// ~32 ms run would queue six polite writes no listener could parse, which is
+// one write per terminal event: seven steps failing independently inside one
+// ~32 ms run would queue seven polite writes no listener could parse, which is
 // Task 7.3.3's own transcript-into-summary argument arriving at a failure.
 // --------------------------------------------------------------------------
 
@@ -1207,7 +1207,7 @@ describe("useInvestigation — what a terminal run announces (Task 7.5.3)", () =
 
   it("leads with the outcome and follows with what was found, on a partly failed run", async () => {
     const said = await announcementAfter((stream) => {
-      for (let index = 1; index <= 6; index += 1) {
+      for (let index = 1; index <= INVESTIGATION_STEP_COUNT; index += 1) {
         if (index === 4) pushStep(stream, index, "failed");
         else pushStep(stream, index, "completed", "SUPPORTED");
       }
@@ -1215,19 +1215,31 @@ describe("useInvestigation — what a terminal run announces (Task 7.5.3)", () =
     }, "completed");
 
     // Two facts, one write: what happened to the run, then what it found.
-    expect(said).toBe("5 of 6 steps completed, 1 failed. 5 findings supported");
+    // **Driven by `INVESTIGATION_STEP_COUNT` rather than by a literal six**
+    // (Task 8.6.1): the denominator in the sentence IS the seeded row count,
+    // so a pipeline that grows a tool must not leave this test asserting a
+    // run with a step nobody pushed.
+    expect(said).toBe(
+      `${String(INVESTIGATION_STEP_COUNT - 1)} of ` +
+        `${String(INVESTIGATION_STEP_COUNT)} steps completed, 1 failed. ` +
+        `${String(INVESTIGATION_STEP_COUNT - 1)} findings supported`,
+    );
   });
 
   it("agrees with its own count at two failures", async () => {
     const said = await announcementAfter((stream) => {
-      for (let index = 1; index <= 6; index += 1) {
+      for (let index = 1; index <= INVESTIGATION_STEP_COUNT; index += 1) {
         if (index === 4 || index === 5) pushStep(stream, index, "failed");
         else pushStep(stream, index, "completed", "SUPPORTED");
       }
       stream.push(INVESTIGATION_COMPLETED);
     }, "completed");
 
-    expect(said).toBe("4 of 6 steps completed, 2 failed. 4 findings supported");
+    expect(said).toBe(
+      `${String(INVESTIGATION_STEP_COUNT - 2)} of ` +
+        `${String(INVESTIGATION_STEP_COUNT)} steps completed, 2 failed. ` +
+        `${String(INVESTIGATION_STEP_COUNT - 2)} findings supported`,
+    );
   });
 
   it("says nothing about findings where there were none to count", async () => {
@@ -1235,18 +1247,20 @@ describe("useInvestigation — what a terminal run announces (Task 7.5.3)", () =
     // zero-findings fallback (`Investigation complete — no findings
     // produced`) would be the same fact said twice in one breath.
     const said = await announcementAfter((stream) => {
-      for (let index = 1; index <= 6; index += 1) {
+      for (let index = 1; index <= INVESTIGATION_STEP_COUNT; index += 1) {
         pushStep(stream, index, "failed");
       }
       stream.push(INVESTIGATION_COMPLETED);
     }, "completed");
 
-    expect(said).toBe("None of the 6 steps could answer.");
+    expect(said).toBe(
+      `None of the ${String(INVESTIGATION_STEP_COUNT)} steps could answer.`,
+    );
   });
 
   it("is UNCHANGED for a run where every step completed — Task 7.3.3's own sentence", async () => {
     const said = await announcementAfter((stream) => {
-      for (let index = 1; index <= 6; index += 1) {
+      for (let index = 1; index <= INVESTIGATION_STEP_COUNT; index += 1) {
         pushStep(
           stream,
           index,
@@ -1257,7 +1271,9 @@ describe("useInvestigation — what a terminal run announces (Task 7.5.3)", () =
       stream.push(INVESTIGATION_COMPLETED);
     }, "completed");
 
-    expect(said).toBe("1 finding supported, 5 unknown");
+    expect(said).toBe(
+      `1 finding supported, ${String(INVESTIGATION_STEP_COUNT - 1)} unknown`,
+    );
   });
 
   it("says how far a stopped run got, and what it found before it stopped", async () => {
@@ -1269,7 +1285,8 @@ describe("useInvestigation — what a terminal run announces (Task 7.5.3)", () =
     }, "cancelled");
 
     expect(said).toBe(
-      "Stopped after 3 of 6 steps. 2 findings supported, 1 possible",
+      `Stopped after 3 of ${String(INVESTIGATION_STEP_COUNT)} steps. ` +
+        "2 findings supported, 1 possible",
     );
   });
 
@@ -1285,7 +1302,10 @@ describe("useInvestigation — what a terminal run announces (Task 7.5.3)", () =
       stream.push(INVESTIGATION_CANCELLED);
     }, "cancelled");
 
-    expect(said).toBe("Stopped after 4 of 6 steps. 4 findings supported");
+    expect(said).toBe(
+      `Stopped after 4 of ${String(INVESTIGATION_STEP_COUNT)} steps. ` +
+        "4 findings supported",
+    );
   });
 
   it("says a stopped run also lost a step where it did", async () => {
@@ -1296,13 +1316,14 @@ describe("useInvestigation — what a terminal run announces (Task 7.5.3)", () =
     }, "cancelled");
 
     expect(said).toBe(
-      "Stopped after 2 of 6 steps, 1 failed. 1 finding supported",
+      `Stopped after 2 of ${String(INVESTIGATION_STEP_COUNT)} steps, ` +
+        "1 failed. 1 finding supported",
     );
   });
 
   it("never announces a step's failure on its own — one region, one write", async () => {
     // The six-step run's own cadence is Story 7.2's measured p50 of 32 ms, so
-    // a per-step announcement would be six polite writes inside one frame.
+    // a per-step announcement would be seven polite writes inside one frame.
     // What this asserts is that the region holds NOTHING mid-run about a
     // failure: the only write is the terminal one.
     const stream = controllableSseStream();
@@ -1338,7 +1359,8 @@ describe("useInvestigation — what a terminal run announces (Task 7.5.3)", () =
       expect(result.current.checklist?.runState).toBe("cancelled");
     });
     expect(result.current.announcement).toBe(
-      "Stopped after 2 of 6 steps, 2 failed.",
+      `Stopped after 2 of ${String(INVESTIGATION_STEP_COUNT)} steps, ` +
+        "2 failed.",
     );
   });
 

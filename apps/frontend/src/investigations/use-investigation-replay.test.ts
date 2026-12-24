@@ -160,8 +160,9 @@ const workspaceCommand = (seq: number) => ({
   },
 });
 
-/** The whole of a finished six-step run, in order — the log a `from=0` replay
- * of a completed investigation actually delivers. */
+/** The whole of a finished run, in order — the log a `from=0` replay of a
+ * completed investigation actually delivers, `INVESTIGATION_STEP_COUNT` steps
+ * long. */
 function completedRunFrames(): readonly Record<string, unknown>[] {
   const frames: Record<string, unknown>[] = [INVESTIGATION_STARTED];
   let seq = 2;
@@ -266,14 +267,15 @@ describe("useInvestigationReplay", () => {
     const { replay } = result.current;
     if (replay.state !== "attached") throw new Error("expected attached");
     expect(replay.checklist.steps).toHaveLength(INVESTIGATION_STEP_COUNT);
-    expect(replay.checklist.steps.map((step) => step.claim)).toStrictEqual([
-      "Claim 1",
-      "Claim 2",
-      "Claim 3",
-      "Claim 4",
-      "Claim 5",
-      "Claim 6",
-    ]);
+    // **Derived from the constant rather than listed** (Task 8.6.1): the log
+    // above is built from `INVESTIGATION_STEP_COUNT`, so a literal list here
+    // is a second copy of the pipeline's length that goes stale on its own.
+    expect(replay.checklist.steps.map((step) => step.claim)).toStrictEqual(
+      Array.from(
+        { length: INVESTIGATION_STEP_COUNT },
+        (_unused, index) => `Claim ${String(index + 1)}`,
+      ),
+    );
     expect(
       replay.checklist.steps.every((step) => step.confidence === "SUPPORTED"),
     ).toBe(true);
@@ -283,7 +285,7 @@ describe("useInvestigationReplay", () => {
     expect(replay.checklist.connectionLost).toBe(false);
   });
 
-  it("draws the identical six claims on a second, independent attach", async () => {
+  it("draws the identical seven claims on a second, independent attach", async () => {
     // **Done when 3 — the replay is idempotent.** A reload is a fresh hook
     // against the same log, so the assertion is that two independent
     // subscriptions over the same frames produce the same state. Asserted by
@@ -328,7 +330,7 @@ describe("useInvestigationReplay", () => {
       expect(result.current.replay.state).toBe("attaching");
     });
     // **Nothing before the first event, which is the point.** A press-started
-    // checklist paints six blank placeholder rows in the same frame as the
+    // checklist paints seven blank placeholder rows in the same frame as the
     // press; this page has no press to license them, so the state is still
     // `attaching` and the route draws nothing at all.
     expect(result.current.subject).toBeUndefined();
@@ -565,7 +567,7 @@ describe("useInvestigationReplay", () => {
         if (step > 1) {
           stream.push(stepStarted(step * 10, stepId, `Step ${String(step)}`));
         }
-        if (step === 6) {
+        if (step === INVESTIGATION_STEP_COUNT) {
           stream.push(stepFailed(step * 10 + 1, stepId));
         } else {
           stream.push(
@@ -583,8 +585,8 @@ describe("useInvestigationReplay", () => {
         await vi.advanceTimersByTimeAsync(0);
       });
 
-      // **Nothing per step.** Six rows have landed, five of them with real
-      // claims, and the region has said nothing at all — the structural
+      // **Nothing per step.** Every row has landed, all but the last with a
+      // real claim, and the region has said nothing at all — the structural
       // argument Task 7.3.3 already made one surface over.
       expect(result.current.announcement).toBe("");
 
@@ -597,7 +599,8 @@ describe("useInvestigationReplay", () => {
       // the checklist draws beneath the rows, so the drawn sentence and its
       // spoken twin are one string with two renderings.
       expect(result.current.announcement).toBe(
-        "5 of 6 steps completed, 1 failed.",
+        `${String(INVESTIGATION_STEP_COUNT - 1)} of ` +
+          `${String(INVESTIGATION_STEP_COUNT)} steps completed, 1 failed.`,
       );
     } finally {
       vi.useRealTimers();
@@ -670,7 +673,7 @@ describe("useInvestigationReplay", () => {
     // own job and is unchanged.
     expect(result.current.pastCoverThreshold).toBe(true);
     // And the run was never observed in flight by this page, so there is no
-    // transition to report. Without the fix this reads "None of the 6 steps
+    // transition to report. Without the fix this reads "None of the N steps
     // could answer."
     expect(result.current.announcement).toBe("");
 

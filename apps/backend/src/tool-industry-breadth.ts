@@ -1,0 +1,295 @@
+// `get_industry_breadth` — the industry-breadth step (Task 8.6.1), and the
+// seventh tool this product has.
+//
+// ## It READS rather than computes, exactly as its sibling does
+//
+// `tool-market-breadth.ts`'s own header argues the whole of this and it is
+// inherited rather than restated: `one-producer-of-the-overview-aggregate`
+// permits exactly one call site of `buildMarketOverview`, so this tool reads
+// the latest pass that producer computed and asks it for a tally. **Zero
+// `market_bars` reads, no second join, no second `asOf`, no second
+// eligibility predicate, no migration.** The figure it reports is a subset of
+// the figure the market-breadth row above it reports, because both are
+// computed from one `EligibleMoves` on one frame.
+//
+// ## Why this tool's `Input` DOES carry a ticker, where `get_market_breadth`'s
+// ## does not
+//
+// Because the subject **scopes the population**: the question is *how broad is
+// the move inside this security's own industry group*, and nothing but the
+// subject can answer which group that is. The guarantee Story 7.2's AC 5 holds
+// by an absent input is held here by the absent **output** instead —
+// {@link IndustryBreadthReading} declares no symbol, no score, no rank and no
+// band, held as a `@ts-expect-error` in this file's own suite the way
+// `tool-market-breadth.test.ts` holds its own. The subject scopes the count
+// and is never graded by it.
+//
+// ## The population is an INDUSTRY GROUP, never a sector
+//
+// Story 8.6's Gate 1, counted rather than assumed: this product has eleven
+// sectors (smallest 21 members, `NVDA`'s `technology` at 73) and twenty-five
+// GICS industry groups (`NVDA`'s `Semiconductors & Semiconductor Equipment` at
+// 20). `PRODUCT_SPEC.md` §11's semiconductor claim is reachable only at the
+// industry grain; a sector-scoped tool would ship *"concentrated within
+// technology"*.
+//
+// ## The three answers, and the word that is new
+//
+//  - `not-tracked` — the subject is outside the curated universe (`PSKY`,
+//    `WBD`), answered through the one home every tool shares.
+//  - `no-industry` — **inapplicable**, not a refusal: the subject carries no
+//    industry group at all, which no backfill will ever change. **15 of 516**,
+//    and eleven of them are sector SPDRs that carry a sector WITH a null
+//    industry — which is why `no-sector` is the wrong word and a new one was
+//    minted. Keyed on the membership lookup answering `undefined`, never on a
+//    ticker list: a list would send `XLK` down the counting path over a group
+//    of zero.
+//  - `no-aggregate-yet` — no overview aggregate has been computed in this
+//    process yet. `get_market_breadth`'s own word, for its own reason, and
+//    deliberately not `nothing-observed`: *we have an aggregate and it counted
+//    nothing* is an `ok` with three zeroes over a stated denominator, which is
+//    the answer every gated machine meets for ever.
+//
+// **No thinness refusal ships here.** `TOOL_REFUSALS` holds no word for a
+// group too small to count honestly and Task 8.6.2 owns that taxonomy in full;
+// a two-member group answers like any other until then.
+//
+// ## What every machine sees, and what none does
+//
+// On CI (zero bars, no provider) and on an unbackfilled developer store this
+// step answers `ok` with `0 up, 0 down, 0 flat of 20 measured` — an honest
+// count over an honest denominator. What no gated machine will ever see is a
+// NON-ZERO count: that needs stored bars and a live feed, so only the
+// deployment in session can draw one.
+
+import {
+  FINDING_TYPE_FOR_TOOL,
+  breadthClaim,
+  createEvidencedFinding,
+  createUnevidencedFinding,
+  refusalClaim,
+} from "@marketpulse/shared";
+
+import { untrackedRefusal } from "./tool-universe.js";
+import { trackedSymbols } from "./universe.js";
+
+import type { AnalyticalTool } from "./analytical-tool.js";
+import type { OverviewPass } from "./market-overview.js";
+import type { IndustryMembership } from "./universe.js";
+import type {
+  Finding,
+  FindingStamp,
+  JsonValue,
+  Ticker,
+  ToolOutcome,
+  WireMarketBreadth,
+} from "@marketpulse/shared";
+
+/**
+ * The mint-site brand — `tool-market-breadth.ts`'s pattern and its reason: the
+ * symbol is declared and never exported, so the only way to produce one of
+ * these is through {@link createIndustryBreadthTool}'s own `run`, which can
+ * only build one from a pass the single producer computed.
+ */
+const brand = Symbol("industry-breadth-reading");
+
+/**
+ * **A group fact about one industry group, and nothing about any one security
+ * in it.**
+ *
+ * `counts` is `WireMarketBreadth` **verbatim**, for the reason
+ * {@link MarketBreadthReading} gives: it is the type `/`'s own region already
+ * draws, so the two surfaces cannot disagree about what the figure means, and
+ * it carries **no symbol and no score**, so this reading structurally cannot
+ * grade the investigated security.
+ *
+ * `industry` is the **population's own curated name**, which is the one field
+ * this reading has that its sibling does not — and it is a group's name rather
+ * than a security's, so it grades nothing either.
+ */
+export interface IndustryBreadthReading {
+  readonly industry: string;
+  readonly counts: WireMarketBreadth;
+  /**
+   * **When the aggregate these counts came from was true** — the frame's own
+   * `observedAt`, absent where it contains no observation (ADR 0038's
+   * decision 3: say nothing rather than say now). Never `computedAt`, which
+   * advances whenever somebody opens a tab.
+   */
+  readonly observedAt?: string;
+  readonly [brand]: true;
+}
+
+/** The subject, which scopes the population — see this module's header. */
+export interface IndustryBreadthInput {
+  readonly symbol: Ticker;
+}
+
+/**
+ * Builds the industry-breadth tool over one read of the retained pass and the
+ * curated membership map.
+ *
+ * A **function** rather than the holder, for `createMarketBreadthTool`'s
+ * reason: a tool may read what the producer computed and may never write it
+ * (`one-writer-of-the-latest-overview-pass`), and a parameter that cannot
+ * write is the cheapest way to say so. The membership lookup arrives the same
+ * way so a test runs it against a furnished two-group universe.
+ */
+export function createIndustryBreadthTool(
+  latestOverviewPass: () => OverviewPass | undefined,
+  membershipOf: (symbol: string) => IndustryMembership | undefined,
+  universe: ReadonlySet<string> = trackedSymbols(),
+): AnalyticalTool<IndustryBreadthInput, IndustryBreadthReading> {
+  return {
+    name: "get_industry_breadth",
+    // The checklist's own sentence for this step — never the tool's
+    // identifier, which is a separate field for a separate reader. The verb
+    // need not match the `get_` prefix: `get_market_breadth` already draws
+    // `Calculate market breadth`.
+    description: "Calculate industry breadth",
+    // Never `async`: two map reads and a filtered tally, with nothing to
+    // await. `asOf` is deliberately unread — the instant this answer is about
+    // travels **on the pass**, as `observedAt`, and reading the context's
+    // clock here would date a retained aggregate by when it was asked for.
+    run({ symbol }): Promise<ToolOutcome<IndustryBreadthReading>> {
+      // **The membership question first**, through the one home every tool in
+      // this pipeline shares.
+      const untracked = untrackedRefusal(symbol, universe);
+      if (untracked !== undefined) return Promise.resolve(untracked);
+
+      // **The question does not arise**, keyed on the null the curated file
+      // carries rather than on a kind or a ticker list — see this module's
+      // header for why `no-sector` would be a contradiction here.
+      const membership = membershipOf(symbol);
+      if (membership === undefined) {
+        return Promise.resolve({
+          kind: "inapplicable",
+          because: "no-industry",
+        });
+      }
+
+      // **The honest absence, and it is a state rather than a failure** —
+      // `undefined` is a process that has computed no aggregate. Refusing
+      // here rather than computing one is the decision.
+      const pass = latestOverviewPass();
+      if (pass === undefined) {
+        return Promise.resolve({ kind: "refused", reason: "no-aggregate-yet" });
+      }
+
+      return Promise.resolve({
+        kind: "ok",
+        value: {
+          industry: membership.industry,
+          // **The pass's own tally**, memoised on the industry's name for the
+          // pass's lifetime, so two reads of one group in one pass cannot
+          // disagree. No `pass.frame.breadth` guard beside it: that field is
+          // the market-wide section and this count does not read it.
+          counts: pass.industryBreadthOf(
+            membership.industry,
+            membership.members,
+          ),
+          // Two branches rather than one spread of a possibly-`undefined`
+          // value: `exactOptionalPropertyTypes` is on, and *absent* is what an
+          // aggregate containing no observation means.
+          ...(pass.frame.observedAt === undefined
+            ? {}
+            : { observedAt: pass.frame.observedAt }),
+          [brand]: true,
+        },
+      });
+    },
+  };
+}
+
+/**
+ * The wire projection for a `TOOL_CALL_COMPLETED` event's `outcome.value` —
+ * named fields rather than a spread, for `toWireSecuritySnapshot`'s reason: a
+ * field added to {@link IndustryBreadthReading} without being added here is
+ * never read, so it cannot reach the wire unexamined.
+ *
+ * The counts are spread from `WireMarketBreadth`, which is already a wire type
+ * with its own encoder and its own cross-field checks —
+ * `toWireMarketBreadthReading`'s own exception, inherited.
+ */
+export function toWireIndustryBreadthReading(
+  reading: IndustryBreadthReading,
+): Readonly<Record<string, JsonValue>> {
+  return {
+    industry: reading.industry,
+    ...reading.counts,
+    ...(reading.observedAt === undefined
+      ? {}
+      : { observedAt: reading.observedAt }),
+  };
+}
+
+/** This step's claim kind, read from the one home rather than spelled. */
+const TYPE = FINDING_TYPE_FOR_TOOL.get_industry_breadth;
+
+/**
+ * **This step's claim** — `12 up, 6 down, 2 flat of 20 measured in the last 5
+ * min`, in `breadthClaim`'s own grammar.
+ *
+ * ## The grammar is borrowed deliberately, and 8.6.2 owns what replaces it
+ *
+ * This task's boundary is explicit that the claim **wording** is Task 8.6.2's
+ * in full, so the step ships drawing the shared breadth grammar — which is
+ * honest about every figure in it and says nothing this tool cannot support.
+ * What it does **not** yet say is the group's own name; `industry` travels on
+ * the wire outcome, where 8.6.2's own grammar will read it.
+ *
+ * ## Confidence: `POSSIBLE` at `measured === 0`
+ *
+ * `get_market_breadth`'s own derived floor, inherited rather than re-decided:
+ * a count over nothing is three zeroes and a true measurement, which is why it
+ * is `ok` rather than a refusal, and it licenses no claim about how broad the
+ * group's move was. It is also every gated machine's permanent state.
+ *
+ * The instant is the aggregate's, parsed from an argument rather than read
+ * from a clock — `a-tool-reads-no-clock` forbids `Date.now()` and a
+ * zero-argument `new Date()`, and this is neither.
+ */
+export function toIndustryBreadthFinding(
+  outcome: ToolOutcome<IndustryBreadthReading>,
+  stamp: FindingStamp,
+): Finding | undefined {
+  if (outcome.kind === "inapplicable") return undefined;
+
+  if (outcome.kind === "refused") {
+    return createUnevidencedFinding(
+      {
+        type: TYPE,
+        claim: refusalClaim(TYPE, outcome.reason),
+        because: outcome.reason,
+      },
+      stamp,
+    );
+  }
+
+  const reading = outcome.value;
+  const observedAt =
+    reading.observedAt === undefined ? undefined : new Date(reading.observedAt);
+
+  return createEvidencedFinding(
+    {
+      type: TYPE,
+      claim: breadthClaim(reading.counts),
+      confidence: reading.counts.measured === 0 ? "POSSIBLE" : "SUPPORTED",
+      evidence: [
+        {
+          kind: "market_observation",
+          // The one producer, named — this is a read of what it computed
+          // rather than a join of its own.
+          source: "market-overview-pass",
+          ...(observedAt === undefined ? {} : { observedAt }),
+          // **No `security`.** A group fact names no security, and the
+          // absence is the mechanism — `tool-market-breadth.ts`'s own rule.
+          // The reference names the group instead, which is the population
+          // the count was taken over.
+          rawData: `market-overview-pass:industry-breadth:${reading.industry}`,
+        },
+      ],
+    },
+    stamp,
+  );
+}

@@ -68,12 +68,17 @@ import { createExcessBaselineCache } from "./excess-move-baseline-cache.js";
 // about the frame it is building.
 import { createSectorLadderRatchet } from "./sector-ladder-ratchet.js";
 import { createLastClosesCache } from "./last-closes-cache.js";
-import { eligibleMoves, marketBreadth } from "./market-breadth.js";
+import {
+  eligibleMoves,
+  industryBreadth,
+  marketBreadth,
+} from "./market-breadth.js";
 import { unusualActivity } from "./market-unusual.js";
 import {
   UNIVERSE,
   equityTickers,
   indexProxyTickers,
+  industryMemberships,
   sectorEtfTickers,
   trackedTickers,
 } from "./universe.js";
@@ -143,6 +148,11 @@ import {
   toMarketBreadthFinding,
   toWireMarketBreadthReading,
 } from "./tool-market-breadth.js";
+import {
+  createIndustryBreadthTool,
+  toIndustryBreadthFinding,
+  toWireIndustryBreadthReading,
+} from "./tool-industry-breadth.js";
 import {
   createRollingCorrelationTool,
   toRollingCorrelationFinding,
@@ -588,6 +598,32 @@ const investigationTools = [
     () => ({}),
     toWireMarketBreadthReading,
     toMarketBreadthFinding,
+  ),
+  // **Story 8.6's industry-breadth step** (Task 8.6.1) — the seventh tool, and
+  // **inserted here rather than appended** on purpose: two populations of one
+  // quantity read as siblings only when they are adjacent, which is what tells
+  // a reader of a seven-row checklist what the difference between these two
+  // rows is. Appending it would have put the market-wide count and the
+  // group-scoped one either side of a correlation against `SPY`.
+  //
+  // Both sources arrive as arguments. The pass is the same holder the row
+  // above reads, so the two counts are a subset and a superset of ONE
+  // eligibility pass rather than two answers at two instants; the membership
+  // map is the curated file's, resolved once a thousand lines below and
+  // reached through a lambda for the same reason `excessReferenceOf` is.
+  //
+  // `buildInput` carries the subject's ticker — unlike the row above, whose
+  // input carries none — because the subject **scopes the population**. The
+  // guarantee Story 7.2's AC 5 holds there by an absent input is held here by
+  // an absent output instead: `IndustryBreadthReading` declares no symbol, no
+  // score, no rank and no band.
+  toRunnableTool(
+    createIndustryBreadthTool(latestOverviewPass.read, (symbol) =>
+      industryMembersOf.get(symbol),
+    ),
+    (subjectSymbols) => ({ symbol: theSubjectSymbol(subjectSymbols) }),
+    toWireIndustryBreadthReading,
+    toIndustryBreadthFinding,
   ),
   // **Story 7.2's fifth of five — the compare-market step** (Task 7.2.6), and
   // the only tool in the pipeline that reads a database.
@@ -1329,70 +1365,81 @@ const marketOverview = (): OverviewPass => {
   // rather than files: the regression it guards is a second `recordPass(` added
   // beside this one, which would make *the latest pass* mean two things.
   return latestOverviewPass.recordPass(
-    overviewPassOf({
-      proxies: entries.filter((entry) => isProxySymbol.has(entry.symbol)),
-      sectors: entries.filter((entry) => isSectorSymbol.has(entry.symbol)),
-      breadth: marketBreadth(eligible),
-      movers: eligible,
-      // **A SECOND PASS PLUS AN INTERSECTION, downstream of the one above**
-      // (Task 5.4.2) — never a split of it. `Unusual activity`'s predicate is
-      // narrower than breadth's, not different: heard from inside the same
-      // cutoff, **and** holding two bars exactly the span apart, **and** holding
-      // a comparable baseline. So it is handed the pass's answer and reads it;
-      // the array `marketBreadth` tallies and `topMovers` ranks is
-      // byte-identical whether this section is here or not, which
-      // `market-unusual.test.ts` asserts on the **producer** because the wire
-      // cannot see a defect in one.
-      //
-      // **Written here rather than bound above, because a section that is passed
-      // by shorthand is a section `each-overview-section-names-its-own-set`
-      // cannot read at all** — there is no value beside the name. That check
-      // walks this property's whole object since Task 5.4.2 and requires it to
-      // name the one pass.
-      unusual: unusualActivity({
-        moves: eligible,
-        windowOf: trailingWindows.read,
-        baselineOf: (symbol) => generation.get(symbol),
-        // Both read from the producers that own them rather than spelled, which
-        // is `symbolReturn`'s own pairing one screen over: the stride belongs to
-        // the sampler and the tape to the store's own `where`.
-        grid: { spanMinutes: SAMPLE_SPAN_MINUTES, feed: BASELINE_FEED },
+    overviewPassOf(
+      {
+        proxies: entries.filter((entry) => isProxySymbol.has(entry.symbol)),
+        sectors: entries.filter((entry) => isSectorSymbol.has(entry.symbol)),
+        breadth: marketBreadth(eligible),
+        movers: eligible,
+        // **A SECOND PASS PLUS AN INTERSECTION, downstream of the one above**
+        // (Task 5.4.2) — never a split of it. `Unusual activity`'s predicate is
+        // narrower than breadth's, not different: heard from inside the same
+        // cutoff, **and** holding two bars exactly the span apart, **and** holding
+        // a comparable baseline. So it is handed the pass's answer and reads it;
+        // the array `marketBreadth` tallies and `topMovers` ranks is
+        // byte-identical whether this section is here or not, which
+        // `market-unusual.test.ts` asserts on the **producer** because the wire
+        // cannot see a defect in one.
+        //
+        // **Written here rather than bound above, because a section that is passed
+        // by shorthand is a section `each-overview-section-names-its-own-set`
+        // cannot read at all** — there is no value beside the name. That check
+        // walks this property's whole object since Task 5.4.2 and requires it to
+        // name the one pass.
+        unusual: unusualActivity({
+          moves: eligible,
+          windowOf: trailingWindows.read,
+          baselineOf: (symbol) => generation.get(symbol),
+          // Both read from the producers that own them rather than spelled, which
+          // is `symbolReturn`'s own pairing one screen over: the stride belongs to
+          // the sampler and the tape to the store's own `where`.
+          grid: { spanMinutes: SAMPLE_SPAN_MINUTES, feed: BASELINE_FEED },
+          asOf,
+          // **Which fund each security's excess move is differenced against**, from
+          // the one shared resolver `symbolReturn` reads — so the ranked region and
+          // the security page cannot disagree about a benchmark.
+          referenceOf: (symbol) => excessReferenceOf.get(symbol),
+          // **The excess factor's own generation, resolved once** — `generation`'s
+          // shape and its reason: `baselineAsOf` is also the cache's refresh
+          // trigger, and 501 evaluations of a refresh condition per applied batch
+          // is a cost nothing asked for.
+          excessBaselineOf: (symbol) => excessGeneration.get(symbol),
+          // **The out-of-hours answer, and it is READ rather than held** (Task
+          // 5.4.5): one row per security per session written by `pnpm baselines`,
+          // so a restarted replica — which is every merge — draws the last
+          // session's ranking instead of an empty region. `undefined` is a store
+          // with no session written, which is CI's permanent state.
+          ...(lastSession === undefined ? {} : { sessionRanking: lastSession }),
+          // **The stored COMPOSITE, beside the stored percentile and never instead
+          // of it** (Task 5.6.7). The composite rows carry the score and the
+          // factor answers; the percentile rows carry the signed closing move the
+          // direction glyph needs and the `eligible` count the footer states.
+          // `0017` §2 keys both tables on the same session's close for exactly
+          // this, and the producer refuses to mix two sessions' halves.
+          ...(lastComposite === undefined
+            ? {}
+            : { compositeRanking: lastComposite }),
+        }),
+        // **The join's whole answer, beside the three selections taken out of
+        // it** (Task 4.8.12) — the frame's `observedAt` is folded from this and
+        // not from the sections, because breadth and the movers are computed over
+        // 503 equities whose own instants never travel. A fold over `figures`
+        // would date the screen by its four proxies and would be **silent** on a
+        // frame whose proxies are stored while five hundred equities are live.
+        entries,
+        sectorLadderStep: (ranked) => sectorLadder.stepFor(ranked, asOf),
         asOf,
-        // **Which fund each security's excess move is differenced against**, from
-        // the one shared resolver `symbolReturn` reads — so the ranked region and
-        // the security page cannot disagree about a benchmark.
-        referenceOf: (symbol) => excessReferenceOf.get(symbol),
-        // **The excess factor's own generation, resolved once** — `generation`'s
-        // shape and its reason: `baselineAsOf` is also the cache's refresh
-        // trigger, and 501 evaluations of a refresh condition per applied batch
-        // is a cost nothing asked for.
-        excessBaselineOf: (symbol) => excessGeneration.get(symbol),
-        // **The out-of-hours answer, and it is READ rather than held** (Task
-        // 5.4.5): one row per security per session written by `pnpm baselines`,
-        // so a restarted replica — which is every merge — draws the last
-        // session's ranking instead of an empty region. `undefined` is a store
-        // with no session written, which is CI's permanent state.
-        ...(lastSession === undefined ? {} : { sessionRanking: lastSession }),
-        // **The stored COMPOSITE, beside the stored percentile and never instead
-        // of it** (Task 5.6.7). The composite rows carry the score and the
-        // factor answers; the percentile rows carry the signed closing move the
-        // direction glyph needs and the `eligible` count the footer states.
-        // `0017` §2 keys both tables on the same session's close for exactly
-        // this, and the producer refuses to mix two sessions' halves.
-        ...(lastComposite === undefined
-          ? {}
-          : { compositeRanking: lastComposite }),
-      }),
-      // **The join's whole answer, beside the three selections taken out of
-      // it** (Task 4.8.12) — the frame's `observedAt` is folded from this and
-      // not from the sections, because breadth and the movers are computed over
-      // 503 equities whose own instants never travel. A fold over `figures`
-      // would date the screen by its four proxies and would be **silent** on a
-      // frame whose proxies are stored while five hundred equities are live.
-      entries,
-      sectorLadderStep: (ranked) => sectorLadder.stepFor(ranked, asOf),
-      asOf,
-    }),
+      },
+      // **How a group's breadth is counted, injected rather than imported by
+      // the pass's own module** (Task 8.6.1, amended at review) —
+      // `closesAsOf`, `sectorLadderStep` and `referenceOf` above are the same
+      // idiom at the same seam. `index.ts` is already a permitted home for
+      // every counting name, so naming it here costs
+      // `breadth-is-counted-over-the-equities-alone` no exemption at all; an
+      // import inside `market-overview.ts` would have cost it one, and would
+      // have been the repository's first value-import cycle.
+      industryBreadth,
+    ),
   );
 };
 
@@ -1637,6 +1684,23 @@ const NOTHING_FOR_AN_UNTRACKED_FOCUS: SymbolFigures = {
 const excessReferenceOf = new Map<string, ExcessMoveReference>(
   UNIVERSE.map((security) => [security.symbol, excessMoveReference(security)]),
 );
+
+/**
+ * **Which active equities share each security's GICS industry group, resolved
+ * once for the life of the process** (Task 8.6.1).
+ *
+ * {@link excessReferenceOf}'s shape and its argument, one curated fact over:
+ * `industry` is curated, `pnpm universe` converges the store on this file, and
+ * `deploy.yml` loads it before either half of the code rolls — so the universe
+ * is the right source for *who is in this group*, and a second derivation
+ * would be a count over a different population on one surface only.
+ *
+ * A `Map` rather than a scan because `get_industry_breadth` asks per press,
+ * and the member sets are **shared** between every member of one group rather
+ * than copied per security — which is also what makes the pass's own memo,
+ * keyed on the group's name, hit for two subjects in one industry.
+ */
+const industryMembersOf = industryMemberships();
 
 /**
  * **What the `return` frame says about the percentile, in the one shape

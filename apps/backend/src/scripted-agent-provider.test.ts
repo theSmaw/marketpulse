@@ -1103,9 +1103,10 @@ describe("the orchestrator's workspace-command stage", () => {
   // **A producer that throws degrades LOCALLY — the run completes.**
   it("survives a throwing producer, emits no event, reports it, and finishes the run", async () => {
     // `propose` reaches a real database read (`generationAsOf`, which throws
-    // rather than swallowing by design). `compare_securities` is step 4 of 6,
+    // rather than swallowing by design). `compare_securities` is step 4 of 7,
     // so before this was wrapped a transient failure in a purely cosmetic
-    // path aborted market breadth and the rolling correlation too and
+    // path aborted market breadth, industry breadth and the rolling
+    // correlation too and
     // terminated the investigation `failed` — directly against `CLAUDE.md`'s
     // *degrade incrementally and locally*.
     const store = createInvestigationStore();
@@ -1154,7 +1155,7 @@ describe("the orchestrator's workspace-command stage", () => {
   // iteration, the catch first. A boundary drawn one line too wide — around
   // the whole iteration rather than around the tool's own call — silently
   // takes the topology highlight out whenever `compare_securities` throws,
-  // and `compare_securities` is step 4 of 6. Nothing else in this repository
+  // and `compare_securities` is step 4 of 7. Nothing else in this repository
   // would notice: the run still completes, every other step is still correct,
   // and `/`'s graph simply does nothing.
   //

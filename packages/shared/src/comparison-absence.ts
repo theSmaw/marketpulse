@@ -45,10 +45,10 @@ import type { FindingType } from "./finding.js";
  * and nothing fails. **There is no number anywhere in this file**, which is a
  * property a test asserts rather than a convention.
  *
- * ## A total record, so a seventh claim kind is a compile error
+ * ## A total record, so an eighth claim kind is a compile error
  *
  * `satisfies Record<FindingType, string | undefined>` — `FINDING_TYPE_FOR_TOOL`'s
- * own guard pointed at the same vocabulary. A seventh tool's claim kind fails
+ * own guard pointed at the same vocabulary. An eighth tool's claim kind fails
  * `tsc -b` here naming the missing member rather than reaching a reader's
  * region as an `undefined` that silently reads as *a chart applies*.
  */
@@ -75,6 +75,16 @@ export const COMPARISON_NO_CHART_REASONS = {
   MARKET_BREADTH:
     "market breadth counts the tracked equities and has no subject security" +
     " to draw",
+  // **A NON-`undefined` reason, which is this entry's whole subject** (Task
+  // 8.6.1). `satisfies Record<FindingType, string | undefined>` makes an entry
+  // mandatory and makes `undefined` **compile** — after which
+  // `isSingleSeriesFindingType` answers `true` and this region draws the
+  // subject's own price line captioned as a claim about an industry group, a
+  // false impression ADR 0029 forbids with nothing failing. The reason is the
+  // line above's, one population in: a group fact has no subject to draw.
+  INDUSTRY_BREADTH:
+    "industry breadth counts one industry group's members and has no subject" +
+    " security to draw",
   VOLUME_RATE:
     "this security’s volume rate is measured against a stored typical minute," +
     " not against a second series",
@@ -146,7 +156,7 @@ export const isComparingFindingType = (type: FindingType): boolean =>
  *
  * **Derived from the two records above rather than listed a third time**, and
  * that is the whole reason it is here instead of spelled at the one call site:
- * a seventh claim kind has to be added to `COMPARISON_NO_CHART_REASONS` (the
+ * an eighth claim kind has to be added to `COMPARISON_NO_CHART_REASONS` (the
  * `satisfies` is what forces it) and may or may not be added to
  * {@link COMPARING_FINDING_TYPES}, and either way this answer follows without
  * anybody remembering to come back. A literal pair of names at the call site

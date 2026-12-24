@@ -98,8 +98,8 @@ describe("refusalClaim", () => {
     // AC 6's own reasoning: refusal claims are the longest sentences this
     // product draws, and a zero-bar store — CI's permanent state — is where
     // every one of them is reachable. Asserted over the whole cross product
-    // rather than over the pairs the six tools happen to reach today, because
-    // `TOOL_REFUSALS` is shared and a seventh tool can reach any of them.
+    // rather than over the pairs the seven tools happen to reach today, because
+    // `TOOL_REFUSALS` is shared and an eighth tool can reach any of them.
     for (const type of FINDING_TYPES) {
       for (const refusal of TOOL_REFUSALS) {
         const claim = refusalClaim(type, refusal);

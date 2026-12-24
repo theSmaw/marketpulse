@@ -61,7 +61,7 @@ import type { WireMarketBreadth } from "./market-stream-protocol.js";
  * templated from the tool's name is exactly the defect Done-when 2's
  * pairwise-distinctness test exists to catch: it would produce the same
  * sentence for every outcome that tool can reach, and on a zero-bar store —
- * CI's permanent state, where every step refuses — six rows would read as six
+ * CI's permanent state, where every step refuses — seven rows would read as seven
  * labels with nothing measured and nothing said about why. A finding type
  * names the **question**; the refusal word beside it names **why it does not
  * have an answer**, and that half varies with the outcome.
@@ -74,6 +74,11 @@ export const FINDING_SUBJECTS = {
   VOLUME_RATE: "Volume rate",
   RELATIVE_MOVE: "Sector comparison",
   MARKET_BREADTH: "Market breadth",
+  // **One word apart from the line above, which is the whole point** (Task
+  // 8.6.1): the same quantity over one GICS industry group rather than over
+  // all 501 equities, and the two rows sit adjacent on the checklist so the
+  // difference a reader meets is exactly the difference between the two nouns.
+  INDUSTRY_BREADTH: "Industry breadth",
   RETURN_CORRELATION: "Market correlation",
 } satisfies Record<FindingType, string>;
 
@@ -178,6 +183,10 @@ export const TOOL_INAPPLICABILITY_CLAIMS = {
   "no-sector": "no sector to compare against",
   "is-benchmark": "it is the sector benchmark itself",
   "is-the-market-proxy": "it is the market benchmark itself",
+  // **Never *no sector to count over*** (Task 8.6.1) — eleven of the fifteen
+  // securities this word is reachable for are sector SPDRs, which carry a
+  // sector and no industry group. The phrase says which of the two is missing.
+  "no-industry": "no industry group to count over",
 } satisfies Record<ToolInapplicability, string>;
 
 /**

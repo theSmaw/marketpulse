@@ -90,8 +90,9 @@ import type { JsonValue } from "./wire-serialiser.js";
  */
 
 /**
- * **The six kinds of claim this pipeline can make, one per step — named for
- * the QUESTION ASKED rather than for the tool that answers it.**
+ * **The seven kinds of claim this pipeline can make, one per step — named for
+ * the QUESTION ASKED rather than for the tool that answers it.** (Six until
+ * Task 8.6.1 added `INDUSTRY_BREADTH`.)
  *
  * The distinction is not cosmetic and the docblock says so because the map
  * below invites the opposite reading: {@link FINDING_TYPE_FOR_TOOL} is 1:1
@@ -100,7 +101,7 @@ import type { JsonValue } from "./wire-serialiser.js";
  * different inputs, and the claim's kind is a fact about the question either
  * way.
  *
- * Five of the six are this product's own shipped words:
+ * Five of the seven are this product's own shipped words:
  *
  * - `PRICE_MOVE` — the five-minute return and where it sits in its own
  *   history.
@@ -115,11 +116,15 @@ import type { JsonValue } from "./wire-serialiser.js";
  *   spelling.
  *
  * **`PRICE_OBSERVATION` is the sixth and was settled over `LATEST_PRICE`**
- * (Task 7.3.1). The other five name a **quantity** with no freshness
+ * (Task 7.3.1). The other five above name a **quantity** with no freshness
  * adjective, and freshness in this product has exactly one home — the status
  * bar's `LIVE`/`STALE`/`DISCONNECTED` cell, which `pnpm invariants` refuses a
  * second of. `LATEST_` would be a claim kind whose name asserts a currency the
  * claim itself does not state and the step cannot guarantee.
+ *
+ * **`INDUSTRY_BREADTH` is the seventh** (Task 8.6.1); its own naming argument
+ * sits beside the member in the array below, where the comparison it has to
+ * make is with `MARKET_BREADTH` rather than with anything up here.
  */
 export const FINDING_TYPES = [
   "PRICE_OBSERVATION",
@@ -127,6 +132,13 @@ export const FINDING_TYPES = [
   "VOLUME_RATE",
   "RELATIVE_MOVE",
   "MARKET_BREADTH",
+  // **The same counts over a narrower population** (Task 8.6.1) — one GICS
+  // industry group's members rather than all 501 equities. One word over
+  // `MARKET_BREADTH` deliberately: it is the same quantity asked of a
+  // different set, and a name that said anything else (`SECTOR_BREADTH`,
+  // `PEER_BREADTH`) would promise either a population this product does not
+  // group by or a comparison this tool does not make.
+  "INDUSTRY_BREADTH",
   "RETURN_CORRELATION",
 ] as const;
 
@@ -135,7 +147,7 @@ export type FindingType = (typeof FINDING_TYPES)[number];
 
 /**
  * **Which claim kind each tool's step produces** — `satisfies Record<ToolName,
- * FindingType>`, so a **seventh tool is a compile error here** until it
+ * FindingType>`, so an **eighth tool is a compile error here** until it
  * declares its own claim kind.
  *
  * Task 7.2.7's own guard going blind at the fifth tool is the precedent this
@@ -145,7 +157,7 @@ export type FindingType = (typeof FINDING_TYPES)[number];
  *
  * It is **not** read to build a claim. Each tool's own `toFinding` names its
  * type at the mint, from its own typed `Output`; this map exists so the
- * totality is checkable and so a reader can see the six questions in one
+ * totality is checkable and so a reader can see the seven questions in one
  * place.
  */
 export const FINDING_TYPE_FOR_TOOL = {
@@ -154,6 +166,7 @@ export const FINDING_TYPE_FOR_TOOL = {
   calculate_volume_ratio: "VOLUME_RATE",
   compare_securities: "RELATIVE_MOVE",
   get_market_breadth: "MARKET_BREADTH",
+  get_industry_breadth: "INDUSTRY_BREADTH",
   calculate_rolling_correlation: "RETURN_CORRELATION",
 } satisfies Record<ToolName, FindingType>;
 
@@ -487,11 +500,13 @@ export type Finding = EvidencedFinding | UnevidencedFinding;
  *
  * ## Where 72 comes from, and the part that is NOT measured
  *
- * It is the **longest claim the six shipped `toFinding` functions can
+ * It is the **longest claim the seven shipped `toFinding` functions can
  * produce**, rounded up to the next multiple of eight — `MARKET_BREADTH`'s
  * session grammar at a four-digit population (`1,048 up, 1,048 down, 1,048
  * flat of 3,144 measured on 2026-09-11` is longer than the universe can reach;
- * at this product's own 501 equities it is 51). Each tool's own suite asserts
+ * at this product's own 501 equities it is 51). The seventh producer moved
+ * nothing here: `INDUSTRY_BREADTH` (Task 8.6.1) spends the **same**
+ * `breadthClaim` over a strictly smaller population. Each tool's own suite asserts
  * its claims against this constant, on every arm it can reach, which is what
  * makes the bound a measurement of the producers rather than a guess.
  *

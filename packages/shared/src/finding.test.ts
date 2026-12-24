@@ -56,8 +56,9 @@ const mintThree = (stamp: FindingStamp) =>
   );
 
 describe("the finding vocabulary", () => {
-  it("names six claim kinds, one per step, with no duplicates", () => {
-    expect(FINDING_TYPES).toHaveLength(6);
+  it("names seven claim kinds, one per step, with no duplicates", () => {
+    // Six until Task 8.6.1 added `INDUSTRY_BREADTH`.
+    expect(FINDING_TYPES).toHaveLength(7);
     expect(new Set(FINDING_TYPES).size).toBe(FINDING_TYPES.length);
   });
 

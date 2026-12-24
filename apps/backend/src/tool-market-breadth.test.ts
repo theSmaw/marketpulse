@@ -12,6 +12,7 @@ import { createLatestOverviewPass } from "./latest-overview-pass.js";
 import {
   BREADTH_WINDOW_MINUTES,
   eligibleMoves,
+  industryBreadth,
   marketBreadth,
 } from "./market-breadth.js";
 import { overviewPassOf } from "./market-overview.js";
@@ -85,35 +86,38 @@ const live = (symbol: string, percent: number): MarketOverviewEntry => ({
  */
 const passOver = (entries: readonly MarketOverviewEntry[]): OverviewPass => {
   const eligible = eligibleMoves(entries, { asOf: ASOF, marketOpen: true });
-  return overviewPassOf({
-    proxies: [],
-    breadth: marketBreadth(eligible),
-    movers: eligible,
-    // Required by the producer and not this tool's subject —
-    // `market-unusual.test.ts` owns that section. A scored count of zero with
-    // every refusal at zero is the state a process that has heard nothing is
-    // in.
-    unusual: {
-      basis: "observed",
-      rows: [],
-      tracked: 0,
-      eligible: 0,
-      scored: 0,
-      windowMinutes: BREADTH_WINDOW_MINUTES,
-      spanMinutes: 5,
-      baseline: { feed: "sip", spanMinutes: 5, minimumSampleCount: 2500 },
-      refusals: {
-        figure: {
-          "nothing-observed": 0,
-          "no-earlier-endpoint": 0,
-          "no-basis": 0,
+  return overviewPassOf(
+    {
+      proxies: [],
+      breadth: marketBreadth(eligible),
+      movers: eligible,
+      // Required by the producer and not this tool's subject —
+      // `market-unusual.test.ts` owns that section. A scored count of zero with
+      // every refusal at zero is the state a process that has heard nothing is
+      // in.
+      unusual: {
+        basis: "observed",
+        rows: [],
+        tracked: 0,
+        eligible: 0,
+        scored: 0,
+        windowMinutes: BREADTH_WINDOW_MINUTES,
+        spanMinutes: 5,
+        baseline: { feed: "sip", spanMinutes: 5, minimumSampleCount: 2500 },
+        refusals: {
+          figure: {
+            "nothing-observed": 0,
+            "no-earlier-endpoint": 0,
+            "no-basis": 0,
+          },
+          comparison: { "too-few-samples": 0, "split-discontinuity": 0 },
         },
-        comparison: { "too-few-samples": 0, "split-discontinuity": 0 },
       },
+      entries,
+      asOf: ASOF,
     },
-    entries,
-    asOf: ASOF,
-  });
+    industryBreadth,
+  );
 };
 
 const TWO_UP_TWO_DOWN_ONE_FLAT: readonly MarketOverviewEntry[] = [
@@ -223,6 +227,12 @@ describe("get_market_breadth", () => {
     holder.recordPass({
       frame: { computedAt: ASOF.toISOString(), feeds: [], figures: [] },
       figureOf: () => undefined,
+      // This tool reads `frame.breadth`, never a group tally — the sibling
+      // tool does that (Task 8.6.1) — so the stand-in throws rather than
+      // furnishing one.
+      industryBreadthOf: () => {
+        throw new Error("this stand-in pass counts nothing");
+      },
     });
 
     const outcome = await createMarketBreadthTool(holder.read).run({}, CONTEXT);

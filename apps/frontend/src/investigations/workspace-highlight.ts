@@ -183,7 +183,8 @@ export function applyWorkspaceHighlight(
  * reader could navigate to see it"*. Those two cannot both hold, and the
  * measurement settles which one is reachable rather than leaving it to taste:
  * Story 7.2 measured the whole six-step pipeline at **p50 32.0 ms**, the
- * command is emitted at step 4 of 6, and a terminal event therefore lands
+ * command is emitted at step 4 of 7 (of 6 when that figure was taken), and a
+ * terminal event therefore lands
  * tens of milliseconds after it — before a reader's hand has left the
  * `Investigate` control, and always before they can reach `/`. Clearing there
  * would make the highlight **unobservable on every machine**, which is the

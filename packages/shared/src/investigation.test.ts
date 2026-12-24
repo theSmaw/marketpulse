@@ -253,14 +253,20 @@ describe("ToolOutcome", () => {
     ).toStrictEqual([]);
   });
 
-  it("TOOL_INAPPLICABILITIES carries every excess-move word plus the correlation one", () => {
+  it("TOOL_INAPPLICABILITIES carries every excess-move word plus the two minted here", () => {
     // Task 7.2.4's own hand-off to Task 7.2.6: `no-sector`/`is-benchmark` are
     // `excess-move.ts`'s, reused verbatim, and `is-the-market-proxy` is
     // minted here for the correlation tool rather than in a module whose
     // subject it is not.
+    //
+    // `no-industry` is Task 8.6.1's, minted here for the same reason and
+    // **not** a reuse of `no-sector`: eleven of the fifteen securities it is
+    // reachable for are sector SPDRs, which carry a sector WITH a null
+    // industry, so `no-sector` would be a true half beside a false one.
     expect([...TOOL_INAPPLICABILITIES]).toStrictEqual([
       ...EXCESS_MOVE_INAPPLICABILITIES,
       "is-the-market-proxy",
+      "no-industry",
     ]);
   });
 
@@ -326,7 +332,7 @@ describe("ToolOutcome", () => {
     }
   });
 
-  it("TOOL_NAMES carries the snapshot tool and Story 7.2's five steps", () => {
+  it("TOOL_NAMES carries the snapshot tool, Story 7.2's five steps and Story 8.6's seventh", () => {
     expect(TOOL_NAMES).toStrictEqual([
       "get_security_snapshot",
       "calculate_return_percentile",
@@ -341,6 +347,12 @@ describe("ToolOutcome", () => {
       // `calculate_`, because it reads the one producer's retained answer
       // rather than computing one of its own.
       "get_market_breadth",
+      // Task 8.6.1 — industry breadth, **inserted beside its sibling rather
+      // than appended**: two populations of one quantity read as siblings only
+      // when they are adjacent. The ORDER is asserted here as well as the
+      // membership, because a re-ordered pipeline is a different
+      // investigation and this is the list that says which.
+      "get_industry_breadth",
       // Task 7.2.6 — the compare-market correlation, fifth and last.
       // `calculate_` rather than `get_`, because this one does compute, from
       // two window reads of its own.

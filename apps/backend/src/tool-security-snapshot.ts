@@ -153,7 +153,7 @@ export function toWireSecuritySnapshot(
 
 /** This step's claim kind, read from the one home rather than spelled —
  * `FINDING_TYPE_FOR_TOOL` is `satisfies Record<ToolName, FindingType>`, so a
- * seventh tool is a compile error there until it declares its own. */
+ * eighth tool is a compile error there until it declares its own. */
 const TYPE = FINDING_TYPE_FOR_TOOL.get_security_snapshot;
 
 /**
