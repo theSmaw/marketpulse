@@ -848,13 +848,16 @@ export type { ComparisonAbsence } from "./comparison-absence.js";
 // The claim's own short grammar (Task 7.3.1) — the half of the claim
 // vocabulary that FAILED Gate 1's per-string test, because the breadth
 // region's own footer is a multi-clause sentence and a claim is one line under
-// a 72-character ceiling.
+// a one-line ceiling (72 characters until 2026-12-27, 104 since — see
+// `CLAIM_CEILING`'s own amendment; no figure is spelled here, because one that
+// is would be a second home for it).
 export {
   FINDING_SUBJECTS,
   TOOL_INAPPLICABILITY_CLAIMS,
   TOOL_REFUSAL_CLAIMS,
   breadthClaim,
   inapplicableClaim,
+  industryBreadthClaim,
   refusalClaim,
 } from "./finding-claim.js";
 // Invariant 2's own vocabulary (Task 7.4.1, ADR 0051) — the typed application

@@ -489,7 +489,10 @@ export interface UnevidencedFinding extends FindingFacts {
 export type Finding = EvidencedFinding | UnevidencedFinding;
 
 /**
- * **How long a claim may be: 72 characters.**
+ * **How long a claim may be: 104 characters** (72 until 2026-12-27 — see the
+ * amendment at the foot of this block, which carries the new figure and the
+ * measurement behind it. Everything above that amendment is the 2026-11-23
+ * record and is left standing rather than rewritten).
  *
  * ## Why a ceiling at all
  *
@@ -522,8 +525,83 @@ export type Finding = EvidencedFinding | UnevidencedFinding;
  * that wraps to a third line, or the first claim a tool wants to mint that
  * this constant refuses — at which point the figure comes from that
  * measurement rather than from the producers.
+ *
+ * ## Amended 2026-12-27 (Task 8.6.2) — the trigger FIRED, and the probe above
+ * ## was finally taken. 72 → 104.
+ *
+ * The second half of the trigger fired exactly as worded: `get_industry_breadth`
+ * wants to name the group it counted over, and **every** grammar that does
+ * breaches 72, because the curated industry labels run to 46 characters
+ * (`Pharmaceuticals, Biotechnology & Life Sciences`) where a sector's run to 22.
+ *
+ * **The longest producible claim is 104 characters**, enumerated by computation
+ * in `tool-industry-breadth.test.ts` over the real curated file — all 25 labels
+ * × both bases × every reachable partition of every reachable `measured` —
+ * rather than estimated. 104 is **itself** the next multiple of eight — the
+ * rounding rule the original figure already used lands exactly on the
+ * measurement here, so this ceiling is the longest producible claim and not a
+ * character more.
+ *
+ * **The enumeration was worth running, because the hand arithmetic beside it
+ * said 105 and was wrong.** A worst case built from the longest label and the
+ * largest group describes a claim this product cannot produce: the 46-character
+ * `Pharmaceuticals, Biotechnology & Life Sciences` holds **23** members, while
+ * the 57-member group is `Capital Goods` at **13** characters. The two maxima
+ * are in different rows of the curated file and never meet, and the long
+ * label binds: three two-digit counts cannot sum to 23, so its figures reach
+ * only 2+2+1+2 digits rather than 2+2+2+2.
+ *
+ * **And the probe the paragraph above records as owed is now taken, so this
+ * constant is for the first time a measurement of a DRAWN LINE rather than of
+ * the producers alone.** `pnpm probe --story …--claims-at-the-ceiling`, at 390
+ * (the binding width — at 768 and above every one of these claims is a single
+ * line), reading each row's resolved grid tracks in a 280px claim column:
+ *
+ * ```
+ * 105 chars   rows 18 35   two lines
+ * 112 chars   rows 18 35   two lines
+ * 114 chars   rows 18 36   two lines
+ * 116 chars   rows 18 36   two lines
+ * 117 chars   rows 18 52   THREE lines
+ * 120 chars   rows 18 52   THREE lines
+ * ```
+ *
+ * So the drawn budget at 390 is **116 characters in two lines**, this ceiling
+ * sits twelve inside it, and so does the longest claim the mint can actually
+ * emit, the two being the same number. The seven rows are **65–66 px** with a 105-character
+ * claim on every one of them, unchanged from the figure they were before this
+ * task — naming the industry costs **no height at all**, at any of the four
+ * widths. A character count is a **proxy for a pixel budget** and the figures
+ * above were taken against real prose; a claim of unusually wide glyphs could
+ * break one character earlier, which is part of why the ceiling sits twelve
+ * short of the boundary rather than at it.
+ *
+ * **Two things that measurement refuted, both worth more than the number.**
+ * The prediction it was taken against — *72 characters drew two lines, so ~36
+ * characters a line, so a 103-character claim is three lines* — was wrong by
+ * roughly a factor of three, because the confidence mark is drawn **inline at
+ * the head of the first line**: a 72-character claim was never filling two
+ * lines, it was ~30 on a mark-shortened first line and the rest on a full-width
+ * second. And the earlier attempt at this probe reported byte-identical output
+ * at a raised ceiling and diagnosed a **stale build of this package**; the
+ * build was stale on the first try (plain `tsc -b` would not re-emit under a
+ * running `tsc -b --watch`; `--force` did) but that was **not** the cause. The
+ * cause is that `atTheCeiling`'s `·c·c·c…` padding is **one unbreakable token**
+ * with no wrap opportunity in it, so it overflows the column instead of adding
+ * a line and the row height cannot move however long it gets. That story's own
+ * padding is amended in the same change, and the figures above were taken
+ * against real prose rather than against it.
+ *
+ * **What this costs, stated rather than passed over:** each tool's suite bounds
+ * its claims with `toBeLessThanOrEqual(CLAIM_CEILING)`, so moving the constant
+ * **loosens that bound for all seven producers at once** — six of which did not
+ * need it and whose longest claim remains 66. The compensation is a new
+ * assertion beside the enumeration: the longest producible claim must also be
+ * **greater than `CLAIM_CEILING - 8`**, which fails the build if this constant
+ * is ever raised further than a real producer needs, and keeps it a measurement
+ * rather than a headroom allowance.
  */
-export const CLAIM_CEILING = 72;
+export const CLAIM_CEILING = 104;
 
 /**
  * **The first of exactly two mint sites.**

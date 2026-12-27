@@ -240,9 +240,21 @@ the measurement that falsified it.
    already computed, on `get_market_breadth`'s own stated rule.
 2. **(corrected)** The tool answers honestly in every state and never
    fabricates a figure:
-   - an industry with **too few members to count honestly** is a
+   - ~~an industry with **too few members to count honestly** is a
      `refused` outcome — reachable for real at this grain (2-, 4- and
-     4-member groups), with the floor **derived rather than chosen**;
+     4-member groups), with the floor **derived rather than chosen**~~ —
+     **STRUCK 2026-12-27 at Task 8.6.2's own Gate, and this is the EIGHTH
+     falsified premise in this story — the second in a criterion I had
+     already corrected once.** There is nothing to derive a floor from:
+     **breadth is a complete count of a group, not a sample estimate**, so
+     no standard error grows as the group shrinks. `1 up, 1 down, 0 flat
+of 2 measured` is exactly as true as the same sentence over two
+     hundred, and the **denominator is stated**, which is precisely why
+     §9's own amendment ships counts rather than percentages — a
+     percentage hides its denominator and a count cannot. Story 5.3's
+     `n ≥ 2500` and the volume baseline's relative-standard-error floor
+     are both floors on **estimators**; this is a census. A chosen integer
+     here would have been the one unargued threshold in the epic;
    - a subject with **no industry at all — FIFTEEN securities, not four,
      and the word `no-sector` is wrong for eleven of them** — is
      `inapplicable`, not a refusal: _the question does not arise_ is a

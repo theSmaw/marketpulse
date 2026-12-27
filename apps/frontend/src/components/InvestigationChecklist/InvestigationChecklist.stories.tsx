@@ -355,8 +355,11 @@ const TAIL_ROWS: readonly { description: string; claim: string }[] = [
   },
   {
     description: "Calculate industry breadth",
+    // The shipped grammar verbatim since Task 8.6.2 — the group named in
+    // front of `breadthClaim`'s own figures, including the tail.
     claim:
-      "Semiconductors & Semiconductor Equipment — 4 up, 16 down, 0 flat of 20",
+      "Semiconductors & Semiconductor Equipment — " +
+      "4 up, 16 down, 0 flat of 20 measured in the last 5 min",
   },
   {
     description: "Calculate return correlation",
@@ -519,11 +522,28 @@ const orchestratorFailed: ChecklistState = {
  * store refuses every step, which is why the empty store is the measurement's
  * worst case — and why these seven rows, rather than `WholePipeline`'s, are what
  * `pnpm probe` was pointed at.
+ *
+ * ## Amended 2026-12-27 (Task 8.6.2) — the padding had NO wrap opportunity in
+ * ## it, so this story could not measure the thing it exists to measure
+ *
+ * The tail was `·c·c·c…` — a run with no space in it, which CSS line breaking
+ * treats as **one unbreakable token**. It overflowed the claim column instead
+ * of wrapping, so the row's height was *independent of the ceiling*: raising
+ * `CLAIM_CEILING` from 72 to 104 and re-probing returned **byte-identical**
+ * grid tracks, which read exactly like a stale build and was diagnosed as one.
+ * The pad unit is now a **space** followed by the level's own initial, keeping
+ * the per-level distinction the `·` tail carried while offering a break at
+ * every space, so the rows move when the constant does. The figures the new
+ * ceiling was set from are in that constant's own amendment and were taken
+ * against **real prose** of each length rather than against this padding,
+ * because a run of spaced single letters is narrower per character than a
+ * sentence — a character ceiling is a proxy for a pixel budget, and this story
+ * is the proxy's own worst case rather than the budget's.
  */
 const atTheCeiling = (level: Confidence): string =>
   "Market correlation — the benchmark’s history crosses a price break".padEnd(
     CLAIM_CEILING,
-    `·${level.slice(0, 1).toLowerCase()}`,
+    ` ${level.slice(0, 1).toLowerCase()}`,
   );
 
 const ceilingClaims: ChecklistState = {

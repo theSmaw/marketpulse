@@ -50,23 +50,29 @@
 //    nothing* is an `ok` with three zeroes over a stated denominator, which is
 //    the answer every gated machine meets for ever.
 //
-// **No thinness refusal ships here.** `TOOL_REFUSALS` holds no word for a
-// group too small to count honestly and Task 8.6.2 owns that taxonomy in full;
-// a two-member group answers like any other until then.
+// **No thinness refusal ships here, and since 2026-12-27 that is settled
+// rather than deferred.** Task 8.6.2's own Gate struck it on a measurement:
+// breadth is a **complete count of a group, not a sample estimate**, so no
+// standard error grows as the group shrinks and there is nothing to derive a
+// floor from. `1 up, 1 down, 0 flat of 2 measured` is exactly as true as the
+// same sentence over two hundred, and the denominator is stated — which is
+// precisely why §9's own amendment ships counts rather than percentages. The
+// taxonomy is therefore complete at the three arms above.
 //
 // ## What every machine sees, and what none does
 //
 // On CI (zero bars, no provider) and on an unbackfilled developer store this
-// step answers `ok` with `0 up, 0 down, 0 flat of 20 measured` — an honest
+// step answers `ok` with `Semiconductors & Semiconductor Equipment — 0 up, 0
+// down, 0 flat of 20 measured` — an honest
 // count over an honest denominator. What no gated machine will ever see is a
 // NON-ZERO count: that needs stored bars and a live feed, so only the
 // deployment in session can draw one.
 
 import {
   FINDING_TYPE_FOR_TOOL,
-  breadthClaim,
   createEvidencedFinding,
   createUnevidencedFinding,
+  industryBreadthClaim,
   refusalClaim,
 } from "@marketpulse/shared";
 
@@ -227,16 +233,23 @@ export function toWireIndustryBreadthReading(
 const TYPE = FINDING_TYPE_FOR_TOOL.get_industry_breadth;
 
 /**
- * **This step's claim** — `12 up, 6 down, 2 flat of 20 measured in the last 5
- * min`, in `breadthClaim`'s own grammar.
+ * **This step's claim** — `Semiconductors & Semiconductor Equipment — 12 up, 6
+ * down, 2 flat of 20 measured in the last 5 min`, in `industryBreadthClaim`'s
+ * grammar (Task 8.6.2).
  *
- * ## The grammar is borrowed deliberately, and 8.6.2 owns what replaces it
+ * ## It names the group, which is the whole of what 8.6.2 changed here
  *
- * This task's boundary is explicit that the claim **wording** is Task 8.6.2's
- * in full, so the step ships drawing the shared breadth grammar — which is
- * honest about every figure in it and says nothing this tool cannot support.
- * What it does **not** yet say is the group's own name; `industry` travels on
- * the wire outcome, where 8.6.2's own grammar will read it.
+ * Task 8.6.1 shipped this row drawing `breadthClaim` unlabelled, deliberately,
+ * with the wording left to 8.6.2 — so on a store whose counts are all zero,
+ * which is CI's and every fresh laptop's permanent state, this row and the
+ * market-breadth row two above it were **byte-identical**. They no longer can
+ * be in any state: the population is named, and `industryBreadthClaim`
+ * delegates its figures to `breadthClaim` so the two rows still read as
+ * siblings rather than as two grammars for one quantity.
+ *
+ * The claim is **105 characters at its longest**, enumerated over the real
+ * curated file in this module's own suite rather than estimated, against a
+ * `CLAIM_CEILING` this task moved to 112 on a probe of the drawn line.
  *
  * ## Confidence: `POSSIBLE` at `measured === 0`
  *
@@ -273,7 +286,7 @@ export function toIndustryBreadthFinding(
   return createEvidencedFinding(
     {
       type: TYPE,
-      claim: breadthClaim(reading.counts),
+      claim: industryBreadthClaim(reading.industry, reading.counts),
       confidence: reading.counts.measured === 0 ? "POSSIBLE" : "SUPPORTED",
       evidence: [
         {

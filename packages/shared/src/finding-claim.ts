@@ -251,3 +251,53 @@ export function breadthClaim(counts: WireMarketBreadth): string {
     ? `${figures} in the last ${String(counts.windowMinutes)} min`
     : `${figures} on ${counts.session}`;
 }
+
+/**
+ * **The industry-breadth claim: {@link breadthClaim}'s own sentence with the
+ * group it was counted over named in front of it** (Task 8.6.2).
+ *
+ * `Semiconductors & Semiconductor Equipment — 12 up, 6 down, 2 flat of 20
+ * measured in the last 5 min`.
+ *
+ * ## It DELEGATES rather than restating, which is the whole design
+ *
+ * The two breadth rows sit two apart on one checklist and must read as
+ * siblings, so the figures are built by the function the market row already
+ * uses — one home for the grammar, both tails for the two bases for free, and
+ * a change to either row's wording is structurally a change to both. What this
+ * function adds is exactly one fact the market claim has no need of: **which
+ * population**. Before it, the two rows were byte-identical on every store
+ * whose counts are all zero, which is CI's and every fresh laptop's permanent
+ * state — a reader met the same sentence twice and nothing on the row said the
+ * denominators were different populations.
+ *
+ * ## The population leads, and the em dash is the one this file already spends
+ *
+ * `refusalClaim` and `inapplicableClaim` both read *subject — what about it*,
+ * and this is the same shape with a group's name as the subject. It also keeps
+ * {@link breadthClaim}'s own stated rule — *it opens with the POPULATION and
+ * never with a ticker* — which that claim could only honour implicitly, by
+ * having no ticker to open with. Here the population is named outright.
+ *
+ * ## No counted noun is introduced, deliberately
+ *
+ * `57 up, 57 down, 57 flat of 57 measured` carries no noun to pluralise, so
+ * there is no `1 are high` to ship wrong a third time — the smallest real group
+ * here is **two** members and `measured` can be **one**, both of which this
+ * function's own suite asserts as *distinct sentences* rather than against a
+ * table of expected strings. A noun would have cost characters and bought a
+ * verb-agreement bug.
+ *
+ * ## Length
+ *
+ * The group's name is curated, so the bound is enumerable rather than
+ * estimated: 25 labels, longest 46 characters, against a `measured` the
+ * universe caps at 57. The worst producible claim is **105 characters**,
+ * enumerated in `tool-industry-breadth.test.ts` over the real file rather than
+ * argued, and {@link CLAIM_CEILING} was moved to cover it — see that constant's
+ * own 2026-12-27 amendment for the probe behind the new figure.
+ */
+export const industryBreadthClaim = (
+  industry: string,
+  counts: WireMarketBreadth,
+): string => `${industry} — ${breadthClaim(counts)}`;

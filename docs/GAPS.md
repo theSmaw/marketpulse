@@ -7584,6 +7584,55 @@ third line, or the first claim a tool wants to mint that 72 refuses.**
 Neither happened — the Storybook probe wraps to exactly two lines at every
 width, by construction.
 
+**Discharged in full 2026-12-27 by Task 8.6.2 — the trigger's second half
+fired, the probe was taken against real prose, and the paragraph above was
+RIGHT about the number for the wrong reason.** `get_industry_breadth` wants
+to name the group it counted over and every grammar that does breaches 72,
+so the constant moved to **104** — the longest producible claim, enumerated
+by computation in `tool-industry-breadth.test.ts` over all 25 curated
+industry labels × both bases × every reachable partition of every reachable
+`measured`, and itself exactly the next multiple of eight.
+
+**The probe figure this entry has recorded as owed since 2026-11-23 now
+exists.** At 390, the binding width — at 768 and above every one of these
+claims is a single line — reading each row's resolved grid tracks in a 280px
+claim column:
+
+```
+105 chars   rows 18 35   two lines
+112 chars   rows 18 35   two lines
+114 chars   rows 18 36   two lines
+116 chars   rows 18 36   two lines
+117 chars   rows 18 52   THREE lines
+120 chars   rows 18 52   THREE lines
+```
+
+So the drawn budget is **116 characters in two lines** and the ceiling sits
+twelve inside it. The rows are **65–66 px** carrying a 104-character claim —
+**identical to the figure quoted above for a 72-character one**, so naming
+the industry costs no height at any width.
+
+**And the construction the paragraph above calls a guarantee was the
+defect.** `ClaimsAtTheCeiling` padded with `·c·c·c…`, which CSS line
+breaking treats as **one unbreakable token**: it overflowed the claim column
+rather than wrapping, so the row height was independent of the constant.
+Raising the ceiling and re-probing returned byte-identical grid tracks,
+which reads exactly like a stale build and was diagnosed as one on a first
+attempt. (A stale build was _also_ present and is worth knowing separately:
+plain `tsc -b` would not re-emit `packages/shared` under a running
+`tsc -b --watch`, and `tsc -b --force` plus a Storybook restart was needed.)
+The padding is now a space plus the level's initial, so the story moves when
+the constant does; the figures above were taken against real prose, because
+a character count is a proxy for a pixel budget and spaced single letters
+are narrower per character than a sentence.
+
+**What is still NOT discharged**, unchanged and re-owned: the probe target
+is a Storybook fixture rather than `/securities/NVDA` after a real
+`Investigate` press, so the 160 ms cover threshold, the real seven-tool
+pipeline's timing and a genuine zero-bar-store refusal are still unmeasured.
+**Re-measure** exactly as above. **Owner:** the first task that presses
+`Investigate` against `DATABASE_NAME=marketpulse_bare`.
+
 **Enforcement, added at Task 7.3.2**: the ceiling was already asserted
 per-tool at Task 7.3.1; `finding-claim.test.ts` now asserts it over the
 **whole** `FindingType` × `ToolRefusal` cross product in one place

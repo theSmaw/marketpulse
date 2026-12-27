@@ -1,5 +1,6 @@
 import {
   CLAIM_CEILING,
+  industryBreadthClaim,
   toFindingId,
   toInvestigationId,
   toMarketDate,
@@ -371,14 +372,18 @@ describe("toIndustryBreadthFinding", () => {
     return toIndustryBreadthFinding(outcome, STAMP);
   };
 
-  it("opens with the population and carries no security anywhere", async () => {
+  it("NAMES the population it counted over, and carries no security anywhere", async () => {
     const finding = await findingOver(MARKET);
     if (finding?.evidenced !== true) throw new Error("expected evidence");
 
+    // **The one thing Task 8.6.2 changed on this row.** Until it, the claim was
+    // `breadthClaim`'s unlabelled sentence and was byte-identical to the
+    // market-breadth row's on any store whose counts are all zero — which is
+    // CI's permanent state.
     expect(finding.claim).toBe(
-      "2 up, 1 down, 1 flat of 4 measured in the last 5 min",
+      "Semiconductors & Semiconductor Equipment — " +
+        "2 up, 1 down, 1 flat of 4 measured in the last 5 min",
     );
-    expect(finding.claim).toMatch(/^\d/u);
     expect(finding.claim).not.toContain("NVDA");
     expect("security" in finding.evidence[0]).toBe(false);
     // The raw reference names the POPULATION the count was taken over, which
@@ -422,6 +427,99 @@ describe("toIndustryBreadthFinding", () => {
     expect(finding.claim.length).toBeLessThanOrEqual(CLAIM_CEILING);
     expect(finding.confidence).toBe("UNKNOWN");
     expect(finding.because).toBe("no-aggregate-yet");
+  });
+});
+
+// **The ceiling's own enumeration lives here rather than in
+// `finding-claim.test.ts`** because what bounds the claim is a fact about the
+// curated universe — 25 labels and their member counts — rather than about the
+// grammar. The grammar's own rules (delegation, both bases, the all-zero
+// collision, the one-and-two distinctness) are asserted at the function's home
+// in `packages/shared`.
+describe("the longest industry-breadth claim this file can produce", () => {
+  /** Every curated industry label with its member count, from the real file. */
+  const GROUPS: ReadonlyMap<string, number> = (() => {
+    const sizes = new Map<string, number>();
+    for (const membership of industryMemberships().values())
+      sizes.set(membership.industry, membership.members.size);
+    return sizes;
+  })();
+
+  const observed = (
+    advancing: number,
+    declining: number,
+    unchanged: number,
+    measured: number,
+  ) =>
+    ({
+      basis: "observed",
+      advancing,
+      declining,
+      unchanged,
+      measured,
+      tracked: 501,
+      windowMinutes: BREADTH_WINDOW_MINUTES,
+    }) as const;
+
+  it("holds its LONGEST producible claim inside the ceiling — enumerated, not estimated", () => {
+    // **Done-when 2.** All 25 curated labels × both bases × every reachable
+    // partition of every reachable `measured`, by computation over the real
+    // file. The length depends only on the four figures' digit counts and the
+    // label, so a full brute force is cheap and leaves nothing to an eye.
+    let longest = "";
+
+    for (const [label, size] of GROUPS) {
+      for (let measured = 0; measured <= size; measured += 1) {
+        for (let advancing = 0; advancing <= measured; advancing += 1) {
+          for (
+            let declining = 0;
+            declining <= measured - advancing;
+            declining += 1
+          ) {
+            const unchanged = measured - advancing - declining;
+            const counts = observed(advancing, declining, unchanged, measured);
+            for (const claim of [
+              industryBreadthClaim(label, counts),
+              industryBreadthClaim(label, {
+                basis: "session",
+                advancing,
+                declining,
+                unchanged,
+                measured,
+                tracked: 501,
+                session: toMarketDate("2026-09-16"),
+              }),
+            ])
+              if (claim.length > longest.length) longest = claim;
+          }
+        }
+      }
+    }
+
+    // **104, and the hand arithmetic that predicts 105 is wrong in a way only
+    // the enumeration catches**: the longest LABEL and the largest GROUP are
+    // different groups — `Pharmaceuticals, Biotechnology & Life Sciences` is 46
+    // characters over **23** members, while the 57-member group is `Capital
+    // Goods` at **13** — so a worst case built by combining the two maxima
+    // describes a claim this product cannot produce. The binding constraint is
+    // the long label, where three two-digit counts cannot sum to 23 and the
+    // figures reach only 2+2+1+2 digits. Which of the several 104-character
+    // partitions wins is a tie, so the assertion is on the LENGTH and the
+    // shape rather than on one winning string.
+    expect(longest.length).toBe(104);
+    expect(
+      longest.startsWith("Pharmaceuticals, Biotechnology & Life Sciences"),
+    ).toBe(true);
+    // The `observed` tail is four characters longer than `on 2026-09-16`, so
+    // the worst case is always that basis — `finding-claim.test.ts`' own note.
+    expect(longest.endsWith(" in the last 5 min")).toBe(true);
+    expect(longest.length).toBeLessThanOrEqual(CLAIM_CEILING);
+
+    // **The compensation for raising the ceiling**, which loosened the bound
+    // for all seven producers at once: it must still be the next multiple of
+    // eight above a claim something can actually emit. Raise it further than a
+    // real producer needs and this goes red.
+    expect(longest.length).toBeGreaterThan(CLAIM_CEILING - 8);
   });
 });
 
