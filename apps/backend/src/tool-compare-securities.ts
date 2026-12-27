@@ -65,7 +65,7 @@ import { trackedSymbols } from "./universe.js";
 import type { AnalyticalTool } from "./analytical-tool.js";
 import type { PeerComparisonSources } from "./peer-comparison.js";
 import type {
-  Finding,
+  StepFinding,
   FindingStamp,
   JsonValue,
   MarketFeed,
@@ -359,7 +359,7 @@ const TYPE = FINDING_TYPE_FOR_TOOL.compare_securities;
 export function toCompareSecuritiesFinding(
   outcome: ToolOutcome<CompareSecuritiesReading>,
   stamp: FindingStamp,
-): Finding | undefined {
+): StepFinding | undefined {
   // **The inapplicable arm is this tool's own, and it is the reason AC 3 has
   // an exception at all.** `XLK` IS the fund its sector is measured against
   // and an `index_etf` has no sector — no backfill, repair or waiting will

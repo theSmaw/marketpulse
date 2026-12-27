@@ -69,7 +69,7 @@ import {
 import type { AnalyticalTool } from "./analytical-tool.js";
 import type { OverviewPass } from "./market-overview.js";
 import type {
-  Finding,
+  StepFinding,
   FindingStamp,
   JsonValue,
   ToolOutcome,
@@ -242,7 +242,7 @@ const TYPE = FINDING_TYPE_FOR_TOOL.get_market_breadth;
 export function toMarketBreadthFinding(
   outcome: ToolOutcome<MarketBreadthReading>,
   stamp: FindingStamp,
-): Finding | undefined {
+): StepFinding | undefined {
   if (outcome.kind === "inapplicable") return undefined;
 
   if (outcome.kind === "refused") {

@@ -203,10 +203,46 @@ export const CHECKLIST_RUN_STATES = [
 
 export type ChecklistRunState = (typeof CHECKLIST_RUN_STATES)[number];
 
+/**
+ * **What the composed claim draws, and it belongs to NO step** (Task 8.6.3).
+ *
+ * It sits on {@link ChecklistState} beside `steps` rather than in it, and the
+ * reason is the defect that placement prevents rather than tidiness:
+ * `updateStep`'s fallback matches `step.id === undefined` — *the earliest row
+ * still holding room* — so a finding with no `stepId` routed through the step
+ * path would paint its claim onto an unrelated **queued** row, invisibly, on a
+ * collision CI can never produce (it has zero bars, so its own seven rows all
+ * fill). `applyInvestigationEvent`'s `FINDING_CREATED` case therefore branches
+ * on the composed marker **before** it reaches `updateStep` at all, which
+ * `pnpm invariants`' `a-finding-names-a-step-that-was-started` holds.
+ *
+ * `sourceFindingIds` is what makes AC 5's navigation possible — a reader
+ * reaches the two source rows by pointer and by keyboard rather than meeting
+ * them restated in prose. **Nothing draws it yet**: Task 8.6.4 ships the block,
+ * and this task puts the value on the view so that component reads something
+ * real on its first commit rather than having a prop threaded through
+ * afterwards — Task 7.3.1's and Task 8.2.2's own arrangement, repeated
+ * deliberately.
+ */
+export interface SynthesisView {
+  readonly findingId: string;
+  readonly claim: string;
+  readonly confidence: Confidence | undefined;
+  readonly sourceFindingIds: readonly [string, ...string[]];
+  /** A previous press's composed claim, carried forward dimmed — the rows' own
+   * {@link ChecklistStepView.stale} idiom, so the block does not blank between
+   * a second press and the end of that run's own pipeline. */
+  readonly stale: boolean;
+}
+
 export interface ChecklistState {
   readonly symbol: string;
   readonly investigationId: string | undefined;
   readonly steps: readonly ChecklistStepView[];
+  /** **The composed claim, or nothing** — see {@link SynthesisView}. It is
+   * `undefined` until the run's own pipeline has settled, and on every run
+   * where either source minted no finding at all. */
+  readonly synthesis: SynthesisView | undefined;
   /** Which of the four — see {@link ChecklistRunState}. Anything other than
    * `running` means a terminal event has actually been seen, which is the
    * only thing that tells a dropped stream (never reaches one) from a
@@ -283,6 +319,10 @@ export function optimisticChecklist(symbol: string): ChecklistState {
     steps: Array.from({ length: INVESTIGATION_STEP_COUNT }, () => ({
       ...PLACEHOLDER_STEP,
     })),
+    // A first press has nothing composed and nothing to carry forward. No held
+    // room is reserved here: Task 8.6.4's block reserves its own, in CSS, for
+    // the reason `.ledgerRoom` does — this is the view, not the layout.
+    synthesis: undefined,
     runState: "running",
     connectionLost: false,
   };
@@ -312,6 +352,15 @@ export function resetForNewRun(previous: ChecklistState): ChecklistState {
     investigationId: undefined,
     runState: "running",
     connectionLost: false,
+    // **Carried forward dimmed, exactly as a row's own claim is** (Task
+    // 8.6.3). The block is the FIRST thing in the panel, so blanking it on a
+    // second press would move seven rows a reader is watching — which is the
+    // case ADR 0028 forbids by name and the reason this field exists on the
+    // view rather than being recomputed from the rows.
+    synthesis:
+      previous.synthesis === undefined
+        ? undefined
+        : { ...previous.synthesis, stale: true },
     steps: previous.steps.map((step) =>
       step.claim === undefined
         ? { ...PLACEHOLDER_STEP }
@@ -510,6 +559,36 @@ export function applyInvestigationEvent(
       // both arms for exactly this, and the decoder has already refused a
       // frame it could not place.
       const { finding } = event;
+
+      // **A composed claim belongs to no step, and is routed before
+      // `updateStep` is reached at all** (Task 8.6.3).
+      //
+      // This branch is first, and its position is the guarantee rather than a
+      // reading order: `updateStep`'s fallback matches `step.id === undefined`
+      // — *the earliest row still holding room* — so a finding with no `stepId`
+      // reaching that function would paint its claim onto an unrelated queued
+      // row, with nothing on screen saying so and CI structurally unable to
+      // produce the collision. Held by `pnpm invariants`'
+      // `a-finding-names-a-step-that-was-started`, whose frontend clause is
+      // exactly *this test precedes that call*.
+      //
+      // `stale: false` in the same write, for the rows' own stated reason: this
+      // IS the block's re-completion, so a second press's carried-forward
+      // composed claim is replaced by a real one here rather than covered by
+      // it.
+      if ("composed" in finding) {
+        return {
+          ...state,
+          synthesis: {
+            findingId: finding.id,
+            claim: finding.claim,
+            confidence: finding.confidence,
+            sourceFindingIds: finding.sourceFindingIds,
+            stale: false,
+          },
+        };
+      }
+
       const evidence: StepEvidenceView = finding.evidenced
         ? { evidenced: true, items: finding.evidence }
         : { evidenced: false, because: finding.because };

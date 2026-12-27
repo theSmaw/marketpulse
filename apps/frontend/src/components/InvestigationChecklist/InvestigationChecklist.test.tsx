@@ -60,6 +60,7 @@ const QUEUED: ChecklistState = {
     },
   ],
   runState: "running",
+  synthesis: undefined,
   connectionLost: false,
 };
 
@@ -84,6 +85,7 @@ const RUNNING: ChecklistState = {
     },
   ],
   runState: "running",
+  synthesis: undefined,
   connectionLost: false,
 };
 
@@ -108,6 +110,7 @@ const COMPLETED: ChecklistState = {
     },
   ],
   runState: "completed",
+  synthesis: undefined,
   connectionLost: false,
 };
 
@@ -650,6 +653,7 @@ describe("a failed row (Task 7.5.1)", () => {
       },
     ],
     runState: "completed",
+    synthesis: undefined,
     connectionLost: false,
   };
 
@@ -871,6 +875,7 @@ const runShaped = (
   symbol: "NVDA",
   investigationId: "inv-1",
   runState,
+  synthesis: undefined,
   connectionLost: false,
   steps: [
     ...Array.from({ length: completed }, (_, index) => ({
@@ -1363,6 +1368,7 @@ describe("the evidence disclosure (Task 8.2.3)", () => {
       },
     ],
     runState: "completed",
+    synthesis: undefined,
     connectionLost: false,
   };
 
@@ -1600,6 +1606,7 @@ describe("InvestigationChecklist — the timeline", () => {
       { ...SEEDED, description: "Never started" },
     ],
     runState: "running",
+    synthesis: undefined,
     connectionLost: false,
   };
 
@@ -1831,6 +1838,7 @@ describe("InvestigationChecklist — the timeline", () => {
       investigationId: "inv-1",
       steps: [SEEDED, SEEDED],
       runState: "running",
+      synthesis: undefined,
       connectionLost: false,
     };
 

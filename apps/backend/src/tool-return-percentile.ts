@@ -51,7 +51,7 @@ import type { AnalyticalTool } from "./analytical-tool.js";
 import type { ReturnRefusal } from "./five-minute-return.js";
 import type { PriceAnomalySources } from "./price-anomaly.js";
 import type {
-  Finding,
+  StepFinding,
   FindingStamp,
   JsonValue,
   MarketFeed,
@@ -279,7 +279,7 @@ const TYPE = FINDING_TYPE_FOR_TOOL.calculate_return_percentile;
 export function toReturnPercentileFinding(
   outcome: ToolOutcome<ReturnPercentileReading>,
   stamp: FindingStamp,
-): Finding | undefined {
+): StepFinding | undefined {
   if (outcome.kind === "inapplicable") return undefined;
 
   if (outcome.kind === "refused") {

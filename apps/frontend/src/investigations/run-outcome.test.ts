@@ -50,6 +50,7 @@ const run = (
   investigationId: "inv-1",
   steps,
   runState,
+  synthesis: undefined,
   connectionLost: false,
 });
 

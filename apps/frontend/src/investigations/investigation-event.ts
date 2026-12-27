@@ -335,11 +335,25 @@ export interface WireEvidence {
  */
 interface WireFindingFacts {
   readonly id: string;
+  readonly claim: string;
+  readonly confidence?: Confidence;
+}
+
+/**
+ * **What a finding a STEP produced carries, and the composed arm does not**
+ * (Task 8.6.3) — the backend's own `StepFindingFacts`, as JSON.
+ *
+ * `stepId` and `type` are here rather than above because a
+ * {@link WireSynthesisFinding} has neither: a claim no step produced has no
+ * step to name, and a `FindingType` is one per step by that vocabulary's own
+ * first sentence. The reducer's `updateStep` falls back to *the earliest row
+ * still holding room*, so the absence is what stops a composed claim being
+ * painted onto an unrelated queued row.
+ */
+interface WireStepFindingFacts extends WireFindingFacts {
   readonly stepId: string;
   readonly type?: FindingType;
   readonly comparedWith?: string;
-  readonly claim: string;
-  readonly confidence?: Confidence;
 }
 
 /**
@@ -352,14 +366,36 @@ interface WireFindingFacts {
  * and that meaning is reserved for the `because` arm by name.
  */
 export type WireFinding =
-  | (WireFindingFacts & {
+  | (WireStepFindingFacts & {
       readonly evidenced: true;
       readonly evidence: readonly [WireEvidence, ...WireEvidence[]];
     })
-  | (WireFindingFacts & {
+  | (WireStepFindingFacts & {
       readonly evidenced: false;
       readonly because: string;
-    });
+    })
+  | WireSynthesisFinding;
+
+/**
+ * **A claim composed from other claims, as JSON** (Task 8.6.3) — the backend's
+ * `SynthesisFinding`, and the first finding on this wire that no tool produced.
+ *
+ * `composed: true` is the marker, read with `"composed" in finding` rather than
+ * as a third value of `evidenced`: widening that boolean would have made
+ * `!finding.evidenced` — shipped at four reading sites including a browser spec
+ * — silently answer *this one is evidenced* for a finding carrying no evidence
+ * at all.
+ *
+ * `sourceFindingIds` is a non-empty tuple here and a plain array on the wire,
+ * with the non-emptiness enforced **on the read** — `evidence`'s own shipped
+ * arrangement one field over, and for its own reason: an empty array from a
+ * server this product wrote is a malformed frame, not *a synthesis with no
+ * sources*, which is a state the domain type makes untypeable.
+ */
+export interface WireSynthesisFinding extends WireFindingFacts {
+  readonly composed: true;
+  readonly sourceFindingIds: readonly [string, ...string[]];
+}
 
 /** A command, as it travels. See the event member above for the duplication
  * rule this follows. */
@@ -600,6 +636,48 @@ export function readInvestigationEvent(
         return { kind: "unreadable", reason: "missing finding" };
       }
       const { id, stepId, claim, confidence } = finding;
+
+      // **The composed arm, read before anything step-bound** (Task 8.6.3).
+      //
+      // It carries no `stepId` and no `type` at all, so the required-field
+      // check below would refuse a perfectly well-formed synthesis frame. The
+      // marker is `composed` rather than a third value of `evidenced`, for the
+      // reason {@link WireSynthesisFinding} gives.
+      //
+      // **The deploy window this opens is real and is named rather than
+      // discovered**: `deploy.yml` rolls the backend before the frontend, so
+      // for the length of one deploy a bundle that predates this arm meets a
+      // frame with no `evidenced` on it and answers `unreadable`. That is the
+      // honest degradation of the two available — the alternative, sending
+      // `evidenced: false`, would have had an older bundle draw a composed
+      // claim as a **refusal**, which is a lie rather than an absence.
+      if (finding.composed === true) {
+        const sourceFindingIds = readSourceFindingIds(finding.sourceFindingIds);
+        if (!isNonEmptyString(id) || !isNonEmptyString(claim)) {
+          return { kind: "unreadable", reason: "malformed FINDING_CREATED" };
+        }
+        if (sourceFindingIds === undefined) {
+          return { kind: "unreadable", reason: "malformed FINDING_CREATED" };
+        }
+        return {
+          kind: "event",
+          event: {
+            type,
+            seq,
+            investigationId,
+            finding: {
+              composed: true,
+              id,
+              claim,
+              // The same drop-the-field-keep-the-claim rule as every other
+              // confidence read on this wire.
+              ...(isConfidence(confidence) ? { confidence } : {}),
+              sourceFindingIds,
+            },
+          },
+        };
+      }
+
       // `id` joins the two fields that were already required (Task 8.5.1): the
       // backend sends it on both arms of every finding it has ever minted, so a
       // frame without one is malformed from a server this product wrote — and a
@@ -911,6 +989,35 @@ function readFindingEvidence(
   // `items.length === raw.length >= 1`, so `head` exists — the destructuring is
   // what turns that fact into the tuple type, since `length` tells the compiler
   // nothing.
+  return head === undefined ? undefined : [head, ...rest];
+}
+
+/**
+ * **A synthesis's sources, read as a non-empty tuple or not at all** (Task
+ * 8.6.3) — {@link readFindingEvidence}'s own shape and its own reason.
+ *
+ * The backend holds the non-emptiness in a tuple the compiler enforces, so a
+ * `sourceFindingIds: []` reaching a reader is a malformed frame from a server
+ * this product wrote rather than *a synthesis with no sources* — a state the
+ * domain type makes untypeable, and a block saying *this rests on nothing*
+ * would be ADR 0029's fully-formed claim about nothing. One unreadable id
+ * therefore takes the frame rather than being dropped from the list, which is
+ * also the one route to an empty tuple a length check could not see.
+ */
+function readSourceFindingIds(
+  raw: unknown,
+): readonly [string, ...string[]] | undefined {
+  if (!Array.isArray(raw) || raw.length === 0) return undefined;
+
+  const ids: string[] = [];
+  for (const candidate of raw) {
+    if (!isNonEmptyString(candidate)) return undefined;
+    ids.push(candidate);
+  }
+
+  const [head, ...rest] = ids;
+  // As above: `length` tells the compiler nothing, and the destructuring is
+  // what turns `ids.length >= 1` into the tuple type.
   return head === undefined ? undefined : [head, ...rest];
 }
 

@@ -119,6 +119,17 @@ interface WireFindingFrame {
         readonly evidenced: false;
         readonly stepId: string;
         readonly because: string;
+      }
+    // **The composed arm** (Task 8.6.3) — a claim no step produced, so it
+    // carries no `stepId`, no `evidenced` and nothing to disclose. It is
+    // declared here rather than ignored because `findingsFromTheBackend` has
+    // to recognise it in order to drop it: `!finding.evidenced` is `true` for
+    // a frame with no such key at all, so a reader that did not know about
+    // this arm would count the composed claim as a REFUSAL and then assert
+    // its `because` against `TOOL_REFUSALS`.
+    | {
+        readonly composed: true;
+        readonly sourceFindingIds: readonly string[];
       };
 }
 
@@ -152,23 +163,36 @@ async function startRun(page: Page, symbol: string): Promise<string> {
 async function findingsFromTheBackend(
   page: Page,
   id: string,
-): Promise<readonly WireFindingFrame["finding"][]> {
+): Promise<readonly StepBoundFinding[]> {
   const stream = await page.request.get(
     `${backendOrigin}/investigations/${id}/events?from=0`,
   );
   expect(stream.ok()).toBe(true);
   const text = await stream.text();
-  const findings: WireFindingFrame["finding"][] = [];
+  const findings: StepBoundFinding[] = [];
   for (const line of text.split("\n")) {
     if (!line.startsWith("data: ")) continue;
     const frame = JSON.parse(line.slice("data: ".length)) as {
       type: string;
     } & Partial<WireFindingFrame>;
-    if (frame.type === "FINDING_CREATED" && frame.finding !== undefined)
-      findings.push(frame.finding);
+    if (frame.type !== "FINDING_CREATED" || frame.finding === undefined)
+      continue;
+    // **The composed arm is dropped here, once** (Task 8.6.3) — every
+    // assertion in this spec is about a step's own ROW, and a claim no step
+    // produced has no row, no chevron and no ledger. Dropping it at the reader
+    // rather than at each call site is what keeps `!finding.evidenced` meaning
+    // *refused* everywhere below.
+    if ("composed" in frame.finding) continue;
+    findings.push(frame.finding);
   }
   return findings;
 }
+
+/** A finding a step produced — the two arms this spec asserts about. */
+type StepBoundFinding = Exclude<
+  WireFindingFrame["finding"],
+  { readonly composed: true }
+>;
 
 /** The row whose description is this one — rows carry no role and no name, so
  * `data-step` plus the drawn description is the handle. */

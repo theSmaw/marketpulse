@@ -7865,4 +7865,113 @@ export const BREAKS = [
     command: ["node", "scripts/check-invariants.mjs"],
     expect: "one-chart-axis-per-route",
   },
+  {
+    name: "a-synthesis-with-a-borrowed-step-id",
+    proves:
+      "`a-finding-names-a-step-that-was-started` goes red when a composed " +
+      "finding is given somewhere to receive a `stepId` — the mint's stamp " +
+      'widened from `Pick<FindingStamp, "findingId">` back to the whole ' +
+      "stamp.\n\n" +
+      "**The plant is the repair the NEXT author reaches for.** A composed " +
+      "claim that does not appear on screen looks exactly like a claim with " +
+      "nowhere to land, and the shortest fix is to give it a step id *so it " +
+      "has somewhere to land*. It then lands: `updateStep`'s fallback " +
+      "matches `step.id === undefined` — **the earliest row still holding " +
+      "room** — so the composed claim is painted onto an unrelated **queued** " +
+      "row, under that row's own description, with nothing on screen saying " +
+      "so.\n\n" +
+      "**Nothing else sees it, and CI structurally cannot.** The collision " +
+      "needs a run where a row is still queued when the synthesis arrives, " +
+      "and the synthesis is composed after the whole pipeline has settled — " +
+      "so on CI (zero bars, every step refusing fast) all seven rows are " +
+      "full before it exists. `pnpm test` passes because every fixture that " +
+      "builds a composed finding goes through the mint, and the mint would " +
+      "then accept the id. `tsc -b` passes once the stamp is widened, which " +
+      "is the whole point of the plant.\n\n" +
+      "**Three clauses, and each was confirmed red on its own plant** " +
+      "(2026-12-27): this one on the mint's stamp; a second `toStepId` call " +
+      "in the shipped backend; and the reducer reaching `updateStep` before " +
+      'it tests `"composed" in finding`. A multi-clause guard needs its ' +
+      "clause read, not only its verdict line — check WHICH one failed.\n\n" +
+      "**The plant KEEPS the found line and rewrites only the type** " +
+      "(2026-10-16's rule in its narrow form: the `find` text survives its " +
+      "own break, because the parameter name is what is anchored on).",
+    file: "packages/shared/src/finding.ts",
+    find: '  stamp: Pick<FindingStamp, "findingId">,\n): SynthesisFinding {',
+    replace: "  stamp: FindingStamp,\n): SynthesisFinding {",
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "a-finding-names-a-step-that-was-started",
+  },
+  {
+    name: "a-figure-in-the-composed-claim",
+    proves:
+      "`the-synthesis-claim-states-no-figure` goes red when the composed " +
+      "claim's builder is given a second parameter — a reading it can take a " +
+      "figure from.\n\n" +
+      "**The plant is the change that reads as an improvement in review.** " +
+      "AC 3 was corrected twice before settling on *no figure at all*, and " +
+      "the next author's instinct is that a summary sentence ought to carry " +
+      "the numbers it summarises. It would put the subject's move and the " +
+      "group's counts a **second** time on a screen that already draws both " +
+      "a hundred pixels below, where two copies read at different instants " +
+      "can disagree — ADR 0029's *one fact has one home*.\n\n" +
+      "**The ARITY clause is the one that cannot be routed around, and that " +
+      "is a measured property rather than a claim** (2026-12-27). Three " +
+      "plants were run: a literal (`over 5 min`) — caught by the digit " +
+      "clause; a `formatCount` import — caught by the import clause; and " +
+      "`${String(counts.advancing)}`, which contains **no digit and needs no " +
+      "import** and was caught by the arity clause **alone**. A check with " +
+      "only the first two would have been green on the third.\n\n" +
+      "**Nothing else sees it.** `comparison-absence.test.ts`'s precedent " +
+      "— a test that the produced sentence does not match `/\\d/` — is green " +
+      "the moment the new parameter is optional or the caller passes a " +
+      "zero-count reading, which on CI's zero-bar store is every call.",
+    file: "packages/shared/src/synthesis-claim.ts",
+    find: "export const synthesisClaim = (industry: string): string =>",
+    replace:
+      "export const synthesisClaim = (\n" +
+      "  industry: string,\n" +
+      "  // pnpm break: reverted automatically\n" +
+      "  counts: { readonly advancing: number },\n" +
+      "): string =>",
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "the-synthesis-claim-states-no-figure",
+  },
+  {
+    name: "a-synthesiser-registered-as-a-tool",
+    proves:
+      "`the-synthesiser-is-not-a-tool` goes red when a synthesiser is added " +
+      "to `TOOL_NAMES`.\n\n" +
+      "**Half of this is already covered and the record says so rather than " +
+      "claiming a new guard does all the work.** " +
+      "`a-tool-takes-no-channel-to-another-step` holds the **channel** — a " +
+      "tool's `run` takes its own input and a `ToolContext` and nothing else, " +
+      "on the contract file itself — so a function receiving a list of " +
+      "findings cannot be an `AnalyticalTool` without that check going red " +
+      "first. What it cannot see is the **registration**, which is a " +
+      "different file and a different failure: the checklist gains an eighth " +
+      "row for a producer that measures nothing, seeded by " +
+      "`INVESTIGATION_STEP_COUNT`, and the thing acquires a `stepId` the " +
+      "composed arm deliberately has no member for.\n\n" +
+      "**The second clause is the positive half, and its first draft passed " +
+      "WRONGLY** (2026-12-27). It scanned the whole of " +
+      "`finding-synthesiser.ts` for `findings: readonly Finding[]`; the " +
+      "module's own private `claimOfKind` helper takes exactly that, so a " +
+      "plant that changed the SEAM's parameter to a `ReadonlyMap` left the " +
+      "run reporting `110 invariants hold.` and exit 0 with the channel gone. " +
+      "The shipped clause is anchored on the `FindingSynthesiser` interface's " +
+      "own `compose` signature instead, and went red on the same plant " +
+      "naming the file and the member.\n\n" +
+      "**The plant APPENDS beside the found line and keeps it** " +
+      "(2026-10-16's rule), so the registry's own `find` survives its own " +
+      "break.",
+    file: "packages/shared/src/investigation.ts",
+    find: '  "get_industry_breadth",',
+    replace:
+      '  "get_industry_breadth",\n' +
+      "  // pnpm break: reverted automatically\n" +
+      '  "synthesize_finding",',
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "the-synthesiser-is-not-a-tool",
+  },
 ];

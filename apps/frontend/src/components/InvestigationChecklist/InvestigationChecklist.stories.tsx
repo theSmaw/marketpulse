@@ -51,6 +51,7 @@ const queued: ChecklistState = {
     },
   ],
   runState: "running",
+  synthesis: undefined,
   connectionLost: false,
 };
 
@@ -75,6 +76,7 @@ const running: ChecklistState = {
     },
   ],
   runState: "running",
+  synthesis: undefined,
   connectionLost: false,
 };
 
@@ -99,6 +101,7 @@ const completed: ChecklistState = {
     },
   ],
   runState: "completed",
+  synthesis: undefined,
   connectionLost: false,
 };
 
@@ -148,6 +151,7 @@ const inapplicable: ChecklistState = {
     },
   ],
   runState: "completed",
+  synthesis: undefined,
   connectionLost: false,
 };
 
@@ -172,6 +176,7 @@ const dropped: ChecklistState = {
     },
   ],
   runState: "running",
+  synthesis: undefined,
   connectionLost: true,
 };
 
@@ -302,6 +307,7 @@ const wholePipeline: ChecklistState = {
     },
   ],
   runState: "running",
+  synthesis: undefined,
   connectionLost: false,
 };
 

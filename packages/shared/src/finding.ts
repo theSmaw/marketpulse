@@ -45,9 +45,35 @@ import type { JsonValue } from "./wire-serialiser.js";
  * `UNKNOWN`* — a type-level statement.
  *
  * `AnomalyScore`/`UnscoredAnomaly`'s shape exactly, including the real-symbol
- * brand and exactly two exported mint sites, held by `pnpm invariants`'
- * `two-mint-sites-for-a-finding` with the break
+ * brand and exactly ~~two~~ **three** exported mint sites, held by
+ * `pnpm invariants`' `two-mint-sites-for-a-finding` with the break
  * `a-third-mint-site-for-a-finding`.
+ *
+ * ## Amended 2026-12-27 (Task 8.6.3) — THREE arms and three mints, and the
+ * ## third is the first claim in this product no tool produced
+ *
+ * {@link SynthesisFinding} is a claim composed from claims rather than from a
+ * read: it carries `sourceFindingIds` as a non-empty tuple, **no `stepId`**,
+ * **no `Evidence`** and a real {@link Confidence}. Everything above this
+ * amendment is the 2026-11-23 record and is left standing.
+ *
+ * Three consequences worth stating here rather than discovering:
+ *
+ * - **`stepId` and `type` moved off the shared facts** onto
+ *   {@link StepFindingFacts}, which only the two step-bound arms extend. A
+ *   `FindingType` is *one per step* by {@link FINDING_TYPES}' own first
+ *   sentence, so a finding with no step has no step-kind — which is why no
+ *   eighth `FINDING_TYPES` member was minted for the synthesis and why three
+ *   total records keyed on that vocabulary gained no dead entry.
+ * - **The mint count in the check's own prose is now THREE.** A third mint
+ *   *inside this module* is green under `two-mint-sites-for-a-finding` with
+ *   no edit at all — it counts `[brand]:` lines only as an anchor and then
+ *   forbids type assertions elsewhere — so the check gained a clause
+ *   asserting the three **named** mints exist, and its `BRANDED` list gained
+ *   `SynthesisFinding`, without which a cast to the one new shape escapes it
+ *   entirely.
+ * - **The brand still dies at `JSON.parse` and is still never restored**, for
+ *   the reason three paragraphs down, and the new arm adds no reader.
  *
  * ## There is no `security` field on either arm
  *
@@ -400,11 +426,46 @@ export interface FindingStamp {
  */
 const brand = Symbol("finding");
 
-/** What both arms carry. Never minted on its own — see the two arms. */
+/** What all three arms carry. Never minted on its own — see the arms. */
 interface FindingFacts {
   readonly id: FindingId;
-  /** Which step produced it. **The one home for that fact** — the
-   * `FINDING_CREATED` envelope deliberately carries no second copy. */
+  /**
+   * **One clause, past tense, the figure and its denominator stated, no
+   * verdict adjective and no terminal stop** — the claim voice Story 7.3's
+   * Gate 1 settled, and the investigated ticker is omitted.
+   *
+   * Bounded by {@link CLAIM_CEILING}, enforced in each producer's own unit
+   * tests rather than thrown here — see that constant.
+   *
+   * **The synthesis arm states no figure at all** and that is a narrower rule
+   * rather than this one relaxed — see {@link SynthesisFinding}.
+   */
+  readonly claim: string;
+}
+
+/**
+ * **What a finding a STEP produced carries, and the other arm does not**
+ * (Task 8.6.3).
+ *
+ * `stepId` and `type` live here rather than on {@link FindingFacts} because
+ * {@link SynthesisFinding} has neither and must not be able to acquire one:
+ * the reducer's `updateStep` falls back to *the earliest row still holding
+ * room*, so a synthesis carrying a borrowed or minted `stepId` would paint its
+ * claim onto an unrelated queued row with nothing on screen saying so, on a
+ * collision CI can never produce. The absence is the mechanism.
+ */
+interface StepFindingFacts extends FindingFacts {
+  /**
+   * Which step produced it. **The one home for that fact** — the
+   * `FINDING_CREATED` envelope deliberately carries no second copy.
+   *
+   * **Corrected 2026-12-27 (Task 8.6.3):** *the one home* is still exact, and
+   * *both arms* is not. This field is required on the two **step-bound** arms
+   * and does not exist on {@link SynthesisFinding}, which no step produced.
+   * The sentence was true of a two-arm union and was written before a third
+   * existed; it is narrowed here rather than deleted, because *one home* is
+   * the part later readers rely on.
+   */
   readonly stepId: StepId;
   readonly type: FindingType;
   /**
@@ -432,15 +493,6 @@ interface FindingFacts {
    * comparison chart is the first reader.
    */
   readonly comparedWith?: Ticker;
-  /**
-   * **One clause, past tense, the figure and its denominator stated, no
-   * verdict adjective and no terminal stop** — the claim voice Story 7.3's
-   * Gate 1 settled, and the investigated ticker is omitted.
-   *
-   * Bounded by {@link CLAIM_CEILING}, enforced in each tool's own unit tests
-   * rather than thrown here — see that constant.
-   */
-  readonly claim: string;
 }
 
 /**
@@ -451,7 +503,7 @@ interface FindingFacts {
  * gathered nothing is {@link UnevidencedFinding}, which is a different type
  * with no `evidence` member at all.
  */
-export interface EvidencedFinding extends FindingFacts {
+export interface EvidencedFinding extends StepFindingFacts {
   readonly evidenced: true;
   readonly confidence: Confidence;
   readonly evidence: readonly [Evidence, ...Evidence[]];
@@ -471,7 +523,7 @@ export interface EvidencedFinding extends FindingFacts {
  * which is AC 3's rule stated in the type: a refused outcome cannot be minted
  * as anything else.
  */
-export interface UnevidencedFinding extends FindingFacts {
+export interface UnevidencedFinding extends StepFindingFacts {
   readonly evidenced: false;
   readonly confidence: "UNKNOWN";
   /**
@@ -485,8 +537,170 @@ export interface UnevidencedFinding extends FindingFacts {
   readonly [brand]: "UnevidencedFinding";
 }
 
-/** A claim with its evidence, or a claim with the refusal it answered. */
-export type Finding = EvidencedFinding | UnevidencedFinding;
+/**
+ * **A claim composed from other claims — the first finding in this product
+ * that no tool produced** (Task 8.6.3, Story 8.6's own exit criterion).
+ *
+ * ## What it is, and the three absences that make it honest
+ *
+ * **`sourceFindingIds` is a non-empty tuple**, so a synthesis with no sources
+ * is **untypeable** rather than merely untested — the branded convention's own
+ * rule 2, and the same shape {@link EvidencedFinding.evidence} already uses for
+ * the same reason. It is the machine-readable half of *what this claim rests
+ * on*, which is what lets a reader reach the two sources by pointer and by
+ * keyboard (AC 5) rather than meeting them restated in prose.
+ *
+ * **No `stepId`** — see {@link StepFindingFacts}. **No `type`**: a
+ * {@link FindingType} is *one per step* by {@link FINDING_TYPES}' own first
+ * sentence, so a finding no step produced has no step-kind, and minting an
+ * eighth member would have put a dead entry in each of the three total records
+ * keyed on that vocabulary (`FINDING_SUBJECTS`,
+ * `COMPARISON_NO_CHART_REASONS`, `COMPARATOR_STROKES`) — a declared member with
+ * no producer, which is ADR 0029's own subject.
+ *
+ * **No `Evidence` and no new `EVIDENCE_KINDS` member.** A composition has no
+ * honest `source` (invariant 6 names a **feed**, and *an investigation* is not
+ * one), no honest `observedAt` and no honest `rawData` — §16's remaining
+ * undeclared members keep their conditions intact. What licenses this claim is
+ * two findings, and those are named by id above rather than copied into an
+ * evidence record that would have had to invent three fields to hold them.
+ *
+ * ## `composed: true` is the discriminant, and it is read with `in`
+ *
+ * The two step-bound arms are discriminated on `evidenced: true | false`, and
+ * widening that boolean to a third value would have made `!finding.evidenced`
+ * — shipped at four reading sites including a browser spec — silently answer
+ * *this one is evidenced* for a finding carrying no evidence at all. So the
+ * third arm declares its own marker instead and every reader narrows with
+ * `"composed" in finding` before touching `evidenced`, which is the idiom this
+ * wire already uses for `comparedWith`.
+ *
+ * ## The claim states no figure, which is a NARROWER rule than the claim voice
+ *
+ * Settled with the Product Owner on 2026-12-27 (AC 3's second correction):
+ * `PRODUCT_SPEC.md` §15's own claim line is figure-free and its three figures
+ * sit in the evidence list beneath it. Restating the subject's move and the
+ * group's counts would put them a **second** time on a screen that already
+ * draws them a hundred pixels below, where two copies read at different
+ * instants can disagree — ADR 0029's *one fact has one home*. The claim names
+ * **what was compared and in which direction**, and nothing more; it is built
+ * in `synthesis-claim.ts`, a module with no digit in it and no import of any
+ * number formatter, held by `pnpm invariants`'
+ * `the-synthesis-claim-states-no-figure`.
+ */
+export interface SynthesisFinding extends FindingFacts {
+  readonly composed: true;
+  readonly confidence: Confidence;
+  readonly sourceFindingIds: readonly [FindingId, ...FindingId[]];
+  readonly [brand]: "SynthesisFinding";
+}
+
+/**
+ * **A finding a STEP produced** (Task 8.6.3) — the two arms a tool's own
+ * `toFinding` can return, and the type every one of them declares.
+ *
+ * It is the analytical-tool contract's half of
+ * `pnpm invariants`' `the-synthesiser-is-not-a-tool`: a tool structurally
+ * cannot mint a composed claim, because `ToolRun.mintFinding` answers this type
+ * rather than {@link Finding} and {@link SynthesisFinding} is not assignable to
+ * it. The seam the orchestrator hands the synthesiser takes the wider
+ * {@link Finding} instead, which is also what keeps that producer's own
+ * *a synthesis is never composed from a synthesis* guard live rather than dead
+ * code.
+ */
+export type StepFinding = EvidencedFinding | UnevidencedFinding;
+
+/** A claim with its evidence, a claim with the refusal it answered, or a claim
+ * composed from other claims. */
+export type Finding = StepFinding | SynthesisFinding;
+
+/**
+ * **How well evidenced a composed claim is, as a stated TOTAL RECORD over its
+ * two sources' own levels — never a judgement** (Task 8.6.3, AC 4).
+ *
+ * Read it as *first source, then second*. It is symmetric, so the order of the
+ * two lookups cannot change the answer, and it is total over
+ * {@link Confidence} in both positions, so a fifth level is a compile error
+ * naming the missing member rather than an `undefined` reaching a reader's
+ * card. `TOOL_REFUSAL_CLAIMS`' own guard, nested once.
+ *
+ * ## The four reasons it is never stronger than `SUPPORTED`
+ *
+ * 1. **It is a conjunction.** The claim says two things were compared, so it
+ *    is no better evidenced than its weakest conjunct; a composition cannot
+ *    manufacture evidence neither source had.
+ * 2. **`CONFIRMED` is reserved by name.** §5.3's ladder grades evidence
+ *    *quality*, and its one rung above `SUPPORTED` means *corroborated against
+ *    a primary source* — Epic 9's filings. A synthesis reads no source at all,
+ *    so the `CONFIRMED` rows below collapse to `SUPPORTED` rather than passing
+ *    it through.
+ * 3. **ADR 0046's governing rule**: a reduced account *"can only understate,
+ *    never overstate"*. The composite score's own refusal to renormalise is
+ *    the same decision one surface over.
+ * 4. **The marks sit on one screen, one keyboard walk apart.** The synthesis
+ *    block is first in the `Findings` panel and its sources are rows a few
+ *    centimetres below with their own {@link CONFIDENCE_LEVELS} marks, so a
+ *    `SUPPORTED` above two `POSSIBLE`s is a visible contradiction rather than
+ *    an abstract one.
+ *
+ * ## Where AC 4's two sentences meet, stated rather than smoothed over
+ *
+ * AC 4 enumerates three cases *and* states the principle *never stronger than
+ * its weakest input*, and the two are not identical at one cell: **one source
+ * `SUPPORTED` and the other `UNKNOWN` answers `POSSIBLE`**, which is one rung
+ * above the weaker input. The enumeration governs, and the reason it is right
+ * is that a refused source is *an absence*, not a contradicting measurement —
+ * one real figure beside one absence is some evidence for the comparison, and
+ * `UNKNOWN` there would say *we know nothing*, which would be false of the
+ * half we do know. The principle holds on the rung it is about: nothing above
+ * `SUPPORTED` is reachable, and `SUPPORTED` needs **both** sources at
+ * `SUPPORTED` or better.
+ *
+ * ## The tie-break the acceptance criteria do not mention
+ *
+ * Two sources refusing for different reasons do not produce two words: the
+ * synthesis carries no refusal word at all (it has no `because` — it is not a
+ * refusal, it is a weakly-evidenced composition). Where a producer does need
+ * to name one of two refusing sources, it names **the earliest refusing step in
+ * pipeline order** — the order a reader's eye runs down the checklist and the
+ * order Story 8.4 made the keyboard walk.
+ */
+export const SYNTHESIS_CONFIDENCE = {
+  CONFIRMED: {
+    CONFIRMED: "SUPPORTED",
+    SUPPORTED: "SUPPORTED",
+    POSSIBLE: "POSSIBLE",
+    UNKNOWN: "POSSIBLE",
+  },
+  SUPPORTED: {
+    CONFIRMED: "SUPPORTED",
+    SUPPORTED: "SUPPORTED",
+    POSSIBLE: "POSSIBLE",
+    UNKNOWN: "POSSIBLE",
+  },
+  POSSIBLE: {
+    CONFIRMED: "POSSIBLE",
+    SUPPORTED: "POSSIBLE",
+    POSSIBLE: "POSSIBLE",
+    UNKNOWN: "POSSIBLE",
+  },
+  UNKNOWN: {
+    CONFIRMED: "POSSIBLE",
+    SUPPORTED: "POSSIBLE",
+    POSSIBLE: "POSSIBLE",
+    UNKNOWN: "UNKNOWN",
+  },
+} satisfies Record<Confidence, Record<Confidence, Confidence>>;
+
+/**
+ * **The composed level for one pair of sources** — a lookup, never a branch,
+ * so there is nothing here to get wrong that {@link SYNTHESIS_CONFIDENCE}'s own
+ * totality does not already catch.
+ */
+export const synthesisConfidence = (
+  first: Confidence,
+  second: Confidence,
+): Confidence => SYNTHESIS_CONFIDENCE[first][second];
 
 /**
  * **How long a claim may be: 104 characters** (72 until 2026-12-27 — see the
@@ -704,6 +918,61 @@ export function createUnevidencedFinding(
   };
 }
 
+/**
+ * **The third and last mint site** (Task 8.6.3) — a claim composed from claims.
+ *
+ * ## It takes a NARROWED stamp, and what that buys is stated precisely
+ *
+ * `Pick<FindingStamp, "findingId">`. A `stepId` **spelled in the stamp literal
+ * at the call site** is an excess-property error, which is the one defect
+ * Story 8.6's Gate 1 named — a synthesis carrying a borrowed or minted step id
+ * *so it has somewhere to land* — written the obvious way.
+ *
+ * **It is not a wall, and the test beside it says so rather than implying
+ * one.** A whole `FindingStamp` held in a variable is structurally assignable
+ * to this parameter, because the excess-property check fires only on a fresh
+ * literal. What the narrowing really buys is that **this function's own body
+ * cannot read a `stepId`**, so it cannot write one onto the finding whatever a
+ * caller passes — and `pnpm invariants`'
+ * `a-finding-names-a-step-that-was-started` keeps the narrowing in place and
+ * closes the remaining route with a second clause (one `StepId` mint in the
+ * whole shipped backend, assigned to a `Step`'s own `id`).
+ *
+ * `retrievedAt` is excluded for a different reason: it exists to stamp
+ * evidence items, this arm has none, and a field nothing reads is ADR 0029's
+ * own subject.
+ *
+ * ## It takes no `type` and no `because`
+ *
+ * See {@link SynthesisFinding} for both. There is no `confidence` default
+ * either — it is a required argument, because the one honest value is
+ * {@link synthesisConfidence} over the two sources' own levels and a default
+ * here would be a second place to decide a thing that is not a decision.
+ *
+ * **Nothing here validates that the claim matches its sources**, exactly as
+ * neither mint above validates a claim against its evidence: the brand is a
+ * compile error about which module minted the value, and the match is a test.
+ */
+export function createSynthesisFinding(
+  facts: {
+    readonly claim: string;
+    readonly confidence: Confidence;
+    readonly sourceFindingIds: readonly [FindingId, ...FindingId[]];
+  },
+  stamp: Pick<FindingStamp, "findingId">,
+): SynthesisFinding {
+  return {
+    composed: true,
+    id: stamp.findingId,
+    claim: facts.claim,
+    confidence: facts.confidence,
+    sourceFindingIds: facts.sourceFindingIds,
+    // **The mint.** A checked object construction rather than a type
+    // assertion — see `createEvidencedFinding`'s own note.
+    [brand]: "SynthesisFinding",
+  };
+}
+
 /** One item with the orchestrator's instant and its own derived id written onto
  * it. Two branches rather than a spread of a possibly-`undefined` value,
  * because `exactOptionalPropertyTypes` makes *absent* and *present as
@@ -775,10 +1044,38 @@ function evidenceToWire(item: Evidence): Readonly<Record<string, JsonValue>> {
  * `evidenced` travels as the discriminant so a browser that decodes only part
  * of this shape can still tell the two arms apart without inferring it from
  * which field is present.
+ *
+ * **A third branch since 2026-12-27 (Task 8.6.3), and the deploy order is the
+ * thing to know about it.** `deploy.yml` rolls the backend **before** the
+ * frontend, and a synthesis frame carries `composed: true` with no `evidenced`
+ * at all — so for the length of one deploy a bundle that predates this arm
+ * decodes it as `unreadable` and drops it. That is the honest degradation of
+ * the two available: the alternative, sending `evidenced: false`, would have
+ * had an older bundle draw a composed claim as a **refusal**, which is a lie
+ * rather than an absence. Named here rather than discovered, and it is the same
+ * window `every-serialised-event-type-has-a-decoder-case` already describes for
+ * a new event type.
  */
 export function toWireFinding(
   finding: Finding,
 ): Readonly<Record<string, JsonValue>> {
+  // **Narrowed with `in` rather than on a discriminant property**, because
+  // `evidenced` does not exist on this arm at all — see
+  // {@link SynthesisFinding}. First, so the two reads below stay exactly the
+  // code they were.
+  if ("composed" in finding) {
+    return {
+      composed: true,
+      id: finding.id,
+      claim: finding.claim,
+      confidence: finding.confidence,
+      // A plain array on the wire; the non-emptiness is a property of the
+      // domain tuple here and is enforced **on the read** in the browser, which
+      // is `evidence`'s own shipped arrangement one field over.
+      sourceFindingIds: [...finding.sourceFindingIds],
+    };
+  }
+
   if (!finding.evidenced) {
     return {
       evidenced: false,

@@ -83,7 +83,7 @@ import type { AnalyticalTool } from "./analytical-tool.js";
 import type { OverviewPass } from "./market-overview.js";
 import type { IndustryMembership } from "./universe.js";
 import type {
-  Finding,
+  StepFinding,
   FindingStamp,
   JsonValue,
   Ticker,
@@ -247,9 +247,16 @@ const TYPE = FINDING_TYPE_FOR_TOOL.get_industry_breadth;
  * delegates its figures to `breadthClaim` so the two rows still read as
  * siblings rather than as two grammars for one quantity.
  *
- * The claim is **105 characters at its longest**, enumerated over the real
+ * The claim is **104 characters at its longest**, enumerated over the real
  * curated file in this module's own suite rather than estimated, against a
- * `CLAIM_CEILING` this task moved to 112 on a probe of the drawn line.
+ * `CLAIM_CEILING` this task moved to 104 on a probe of the drawn line.
+ *
+ * **Both figures corrected 2026-12-27 by Task 8.6.3, the same day they were
+ * written**, and they were wrong in opposite directions: this file's own suite
+ * asserts `longest.length === 104` (the enumeration refuted the hand
+ * arithmetic's 105), and the ceiling shipped at **104** rather than the 112 a
+ * draft of the probe had proposed. Neither is a measurement that moved — both
+ * were stale quotations of a superseded draft.
  *
  * ## Confidence: `POSSIBLE` at `measured === 0`
  *
@@ -265,7 +272,7 @@ const TYPE = FINDING_TYPE_FOR_TOOL.get_industry_breadth;
 export function toIndustryBreadthFinding(
   outcome: ToolOutcome<IndustryBreadthReading>,
   stamp: FindingStamp,
-): Finding | undefined {
+): StepFinding | undefined {
   if (outcome.kind === "inapplicable") return undefined;
 
   if (outcome.kind === "refused") {

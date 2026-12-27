@@ -6,15 +6,23 @@ import {
   EVIDENCE_KINDS,
   FINDING_TYPES,
   FINDING_TYPE_FOR_TOOL,
+  SYNTHESIS_CONFIDENCE,
   createEvidencedFinding,
+  createSynthesisFinding,
   createUnevidencedFinding,
+  synthesisConfidence,
   toFindingId,
   toWireFinding,
 } from "./finding.js";
 import { TOOL_NAMES, toStepId } from "./investigation.js";
 import { toTicker } from "./ticker.js";
 
-import type { EvidenceFacts, Finding, FindingStamp } from "./finding.js";
+import type {
+  Confidence,
+  EvidenceFacts,
+  Finding,
+  FindingStamp,
+} from "./finding.js";
 
 const STAMP: FindingStamp = {
   findingId: toFindingId("finding-1"),
@@ -487,6 +495,194 @@ describe("toWireFinding", () => {
       "id",
       "stepId",
       "type",
+    ]);
+  });
+});
+
+describe("createSynthesisFinding", () => {
+  const SOURCES = [
+    toFindingId("finding-price"),
+    toFindingId("finding-group"),
+  ] as const;
+
+  it("carries the claim, a real confidence and its sources — with no stepId and no evidence", () => {
+    const finding = createSynthesisFinding(
+      {
+        claim:
+          "Semiconductors & Semiconductor Equipment — the price move set against its breadth",
+        confidence: "POSSIBLE",
+        sourceFindingIds: SOURCES,
+      },
+      { findingId: toFindingId("finding-8") },
+    );
+
+    expect(finding.composed).toBe(true);
+    expect(finding.id).toBe("finding-8");
+    expect(finding.confidence).toBe("POSSIBLE");
+    expect(finding.sourceFindingIds).toStrictEqual([
+      "finding-price",
+      "finding-group",
+    ]);
+    // **No step and no evidence, as ABSENCES rather than as empty values** —
+    // the two facts that make this arm a different shape rather than the
+    // others with fields blanked.
+    expect("stepId" in finding).toBe(false);
+    expect("evidence" in finding).toBe(false);
+    expect("evidenced" in finding).toBe(false);
+    expect("because" in finding).toBe(false);
+    expect("type" in finding).toBe(false);
+  });
+
+  it("does NOT typecheck with an empty source tuple", () => {
+    createSynthesisFinding(
+      {
+        claim: "a claim",
+        confidence: "UNKNOWN",
+        // @ts-expect-error — a sourceless synthesis is untypeable, which is
+        // the branded convention's own rule 2 and the whole reason the field
+        // is `[FindingId, ...FindingId[]]` rather than an array.
+        sourceFindingIds: [],
+      },
+      { findingId: toFindingId("finding-9") },
+    );
+
+    expect(true).toBe(true);
+  });
+
+  it("refuses a stepId written at the call site, and CANNOT READ one handed in", () => {
+    // **Two halves, and the second is the load-bearing one.**
+    //
+    // A `stepId` spelled in the stamp literal is an excess-property error —
+    // that is the defect Story 8.6's Gate 1 named, written the obvious way.
+    createSynthesisFinding(
+      {
+        claim: "a claim",
+        confidence: "UNKNOWN",
+        sourceFindingIds: SOURCES,
+      },
+      // @ts-expect-error — `Pick<FindingStamp, "findingId">` has no `stepId`.
+      { findingId: toFindingId("finding-9"), stepId: toStepId("step-1") },
+    );
+
+    // **But a whole `FindingStamp` held in a VARIABLE is assignable to the
+    // narrowed type** — structural typing, since the excess-property check
+    // fires only on a fresh literal. So the narrowing is not a wall at the
+    // boundary; what it buys is that the mint's own body cannot **read** a
+    // `stepId` at all, and therefore cannot write one onto the finding
+    // whatever a caller passes. `pnpm invariants`'
+    // `a-finding-names-a-step-that-was-started` is what keeps that narrowing
+    // in place, and its second clause (one `StepId` mint in the whole shipped
+    // backend) is what closes the route this line leaves open.
+    const composed = createSynthesisFinding(
+      {
+        claim: "a claim",
+        confidence: "UNKNOWN",
+        sourceFindingIds: SOURCES,
+      },
+      STAMP,
+    );
+
+    expect("stepId" in composed).toBe(false);
+  });
+});
+
+describe("the composed confidence", () => {
+  it("is NEVER stronger than its weakest input on the rung that matters", () => {
+    // **The named test Done-when 3 asks for, and it asserts the two clauses
+    // that are exactly true rather than the loose sentence.**
+    //
+    // `CONFIDENCE_LEVELS` is ordered strongest first, so a lower index is a
+    // stronger claim. Two things hold over the whole 4×4 table: nothing
+    // reaches `CONFIRMED` (reserved for Epic 9's primary sources), and
+    // `SUPPORTED` requires BOTH sources at `SUPPORTED` or better — a
+    // composition cannot manufacture evidence neither source had.
+    //
+    // The one cell where AC 4's enumeration and its own *never stronger than
+    // its weakest input* sentence differ is asserted below rather than
+    // smoothed over.
+    const rank = (level: Confidence) => CONFIDENCE_LEVELS.indexOf(level);
+
+    for (const first of CONFIDENCE_LEVELS) {
+      for (const second of CONFIDENCE_LEVELS) {
+        const composed = synthesisConfidence(first, second);
+        expect(composed).not.toBe("CONFIRMED");
+        if (composed === "SUPPORTED") {
+          expect(rank(first)).toBeLessThanOrEqual(rank("SUPPORTED"));
+          expect(rank(second)).toBeLessThanOrEqual(rank("SUPPORTED"));
+        }
+      }
+    }
+  });
+
+  it("answers AC 4's three enumerated cases", () => {
+    expect(synthesisConfidence("SUPPORTED", "SUPPORTED")).toBe("SUPPORTED");
+    // Exactly one settled with a figure — the other refused.
+    expect(synthesisConfidence("SUPPORTED", "UNKNOWN")).toBe("POSSIBLE");
+    expect(synthesisConfidence("UNKNOWN", "SUPPORTED")).toBe("POSSIBLE");
+    // Both refused, which is CI's and every zero-bar store's state for the
+    // price source and therefore the common one on a gated machine.
+    expect(synthesisConfidence("UNKNOWN", "UNKNOWN")).toBe("UNKNOWN");
+  });
+
+  it("is SYMMETRIC, so which source is read first cannot change the answer", () => {
+    for (const first of CONFIDENCE_LEVELS) {
+      for (const second of CONFIDENCE_LEVELS) {
+        expect(synthesisConfidence(first, second)).toBe(
+          synthesisConfidence(second, first),
+        );
+      }
+    }
+  });
+
+  it("is total over the vocabulary in both positions", () => {
+    // A fifth level is already a compile error (`satisfies Record<Confidence,
+    // Record<Confidence, Confidence>>`); this is the runtime half, which
+    // catches a member declared and then deleted from one inner record.
+    expect(Object.keys(SYNTHESIS_CONFIDENCE).sort()).toStrictEqual(
+      [...CONFIDENCE_LEVELS].sort(),
+    );
+    for (const row of Object.values(SYNTHESIS_CONFIDENCE)) {
+      expect(Object.keys(row).sort()).toStrictEqual(
+        [...CONFIDENCE_LEVELS].sort(),
+      );
+    }
+  });
+});
+
+const SOURCE_IDS = [
+  toFindingId("finding-price"),
+  toFindingId("finding-group"),
+] as const;
+
+describe("toWireFinding, the composed arm", () => {
+  it("sends `composed` and the sources, and no step-bound field at all", () => {
+    const wire = toWireFinding(
+      createSynthesisFinding(
+        {
+          claim: "Capital Goods — the price move set against its breadth",
+          confidence: "POSSIBLE",
+          sourceFindingIds: SOURCE_IDS,
+        },
+        { findingId: toFindingId("finding-8") },
+      ),
+    );
+
+    const round = JSON.parse(JSON.stringify(wire)) as Record<string, unknown>;
+    expect(Object.getOwnPropertySymbols(round)).toHaveLength(0);
+    // **No `evidenced` key**, which is what an older bundle meets across a
+    // deploy and answers `unreadable` for — the honest degradation, named in
+    // `toWireFinding`'s own docblock, rather than a composed claim drawn as a
+    // refusal.
+    expect(Object.keys(round).sort()).toStrictEqual([
+      "claim",
+      "composed",
+      "confidence",
+      "id",
+      "sourceFindingIds",
+    ]);
+    expect(round.sourceFindingIds).toStrictEqual([
+      "finding-price",
+      "finding-group",
     ]);
   });
 });

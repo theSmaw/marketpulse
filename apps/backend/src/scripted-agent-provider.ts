@@ -24,6 +24,7 @@ import {
 import type {
   CompletedStep,
   FailedStep,
+  Finding,
   Investigation,
   InvestigationEvent,
   InvestigationId,
@@ -36,6 +37,7 @@ import type {
   WorkspaceCommandOutcome,
 } from "@marketpulse/shared";
 import type { RunnableTool, ToolContext } from "./analytical-tool.js";
+import type { FindingSynthesiser } from "./finding-synthesiser.js";
 import type { InvestigationStore } from "./investigation-store.js";
 import type { WorkspaceCommandProducer } from "./workspace-command-pipeline.js";
 
@@ -143,6 +145,25 @@ export interface ScriptedAgentProviderOptions {
    * also owning the promise it is racing.
    */
   readonly stepDeadlineMs?: number;
+  /**
+   * **The one producer of a claim composed from claims** (Task 8.6.3), asked
+   * once after the pipeline rather than after a step.
+   *
+   * A seam rather than a call, and optional with no default, for
+   * {@link workspaceCommands}' own two reasons: this module is the
+   * orchestrator Epic 10 replaces and must know nothing about industries or
+   * breadth, and every existing construction of this provider — including
+   * twenty in tests — stays correct, with a run that has no synthesiser
+   * emitting no composed finding at all rather than an empty one.
+   *
+   * **Singular rather than a list**, which is the one place this diverges from
+   * `workspaceCommands`' shape: Story 8.6's own *Out of scope* says this story
+   * ships the one sentence the exit criterion names and not a general synthesis
+   * framework, and a list would be scaffolding for a second producer nobody has
+   * asked for. The reversal trigger is the first composed claim this product
+   * wants beside the one below.
+   */
+  readonly synthesis?: FindingSynthesiser;
 }
 
 /**
@@ -257,6 +278,7 @@ export function createScriptedAgentProvider(
     store,
     now,
     workspaceCommands = [],
+    synthesis,
     stepDeadlineMs = STEP_DEADLINE_MS,
     warn = () => {
       // See `ScriptedAgentProviderOptions.warn`. A no-op is correct for a
@@ -296,6 +318,18 @@ export function createScriptedAgentProvider(
      * actually skipped, and a run that ran every step is `completed` however
      * late a request arrives. */
     let stoppedEarly: boolean;
+
+    /** **Every finding this run actually minted, in the order the steps
+     * produced them** (Task 8.6.3) — the whole of what the synthesiser below
+     * receives.
+     *
+     * It is a record of emissions rather than a second home for them: each
+     * entry is pushed in the same block that appends that step's own
+     * `FINDING_CREATED`, so a step whose outcome was `inapplicable` (which
+     * mints nothing) or which failed (which emits nothing) is absent here for
+     * the same reason it is absent from the log. Nothing reads it but the
+     * synthesiser, and nothing writes to it afterwards. */
+    const findings: Finding[] = [];
 
     const queuedSteps: QueuedStep[] = tools.map((tool) => ({
       id: toStepId(randomUUID()),
@@ -383,6 +417,52 @@ export function createScriptedAgentProvider(
       // a genuine failure would be a second, quieter lie than the stuck
       // state this net exists to prevent.
       throw error;
+    }
+
+    // **The composed claim, after the pipeline rather than after a step** (Task
+    // 8.6.3) — this product's first `Finding` that no tool produced.
+    //
+    // **Before either terminal event and inside no step's own `try`.** A
+    // synthesis is a claim about the run rather than about a step, so it
+    // belongs after the last step has settled and before the event that says
+    // the run is over — a reader must not meet `INVESTIGATION_COMPLETED` and
+    // then grow an eighth claim underneath it.
+    //
+    // **Its own local `try`/`catch`**, which is `get_related_securities`'
+    // precedent and the same reasoning: this path is purely additive, it runs
+    // after every step has already been reported, and an unwrapped throw here
+    // would reach Task 7.5.1's outer net and terminate a fully-successful
+    // seven-step run `failed` over a sentence nobody asked for.
+    //
+    // **Attempted on a cancelled run too**, deliberately: if both sources
+    // settled before the reader pressed `Stop`, the composition is as true as
+    // it would have been, and if either did not the function answers
+    // `undefined` on its own. There is nothing here that needs to know which
+    // way the loop exited.
+    if (synthesis !== undefined) {
+      try {
+        const composed = synthesis.compose(subjectSymbols, findings, {
+          // **The whole stamp this mint takes** — `Pick<FindingStamp,
+          // "findingId">`, so there is no `stepId` to borrow here even by
+          // accident. `a-finding-names-a-step-that-was-started` holds the
+          // other half: `toStepId` has exactly one call site in this backend,
+          // and it is the queued-steps construction above.
+          findingId: toFindingId(randomUUID()),
+        });
+        if (composed !== undefined) {
+          store.appendEvent(id, {
+            type: "FINDING_CREATED",
+            seq: nextSeq(),
+            investigationId: id,
+            finding: composed,
+          });
+        }
+      } catch (error) {
+        warn(
+          { investigationId: id, err: error },
+          "the finding synthesiser failed; the investigation continues",
+        );
+      }
     }
 
     // **A cancelled run's own terminal event** (Task 7.5.2), and it is a
@@ -587,6 +667,9 @@ export function createScriptedAgentProvider(
           });
 
           if (finding !== undefined) {
+            // Pushed in the same block that appends the event, so the list and
+            // the log cannot disagree about which claims this run made.
+            findings.push(finding);
             store.appendEvent(id, {
               type: "FINDING_CREATED",
               seq: nextSeq(),

@@ -897,6 +897,7 @@ describe("TOOL_CALL_COMPLETED's inapplicable sentence (Task 7.3.5, closing AC 3'
         },
       ],
       runState: "running",
+      synthesis: undefined,
       connectionLost: false,
     };
 
@@ -1056,6 +1057,7 @@ describe("applyInvestigationEvent — STEP_FAILED", () => {
         },
       ],
       runState: "running",
+      synthesis: undefined,
       connectionLost: false,
     };
 
@@ -1455,5 +1457,85 @@ describe("the row's own finding id, kind and comparator (Task 8.5.1)", () => {
     expect(state.steps[0]?.findingId).toBeUndefined();
     expect(state.steps[0]?.findingType).toBeUndefined();
     expect(state.steps[0]?.comparedWith).toBeUndefined();
+  });
+});
+
+describe("applyInvestigationEvent — the composed finding (Task 8.6.3)", () => {
+  const COMPOSED: WireInvestigationEvent & { type: "FINDING_CREATED" } = {
+    type: "FINDING_CREATED",
+    seq: 9,
+    investigationId: "inv-1",
+    finding: {
+      composed: true,
+      id: "finding-8",
+      claim:
+        "Semiconductors & Semiconductor Equipment — the price move set" +
+        " against its breadth",
+      confidence: "POSSIBLE",
+      sourceFindingIds: ["finding-2", "finding-6"],
+    },
+  };
+
+  it("holds it beside the steps and NEVER through updateStep's placeholder path", () => {
+    // **The test Done-when 4 asks for, and it fails if the routing changes.**
+    // Every seeded row is a placeholder with `id: undefined`, which is exactly
+    // what `updateStep`'s fallback matches — *the earliest row still holding
+    // room*. Routed through that function, row one would quietly acquire this
+    // claim under an unrelated step's own description.
+    const before = optimisticChecklist("NVDA");
+    const state = applyInvestigationEvent(before, COMPOSED);
+
+    expect(state.steps).toStrictEqual(before.steps);
+    expect(state.steps).toHaveLength(INVESTIGATION_STEP_COUNT);
+    expect(state.synthesis?.claim).toBe(COMPOSED.finding.claim);
+    expect(state.synthesis?.confidence).toBe("POSSIBLE");
+    expect(state.synthesis?.findingId).toBe("finding-8");
+    expect(state.synthesis?.sourceFindingIds).toStrictEqual([
+      "finding-2",
+      "finding-6",
+    ]);
+    expect(state.synthesis?.stale).toBe(false);
+  });
+
+  it("adds no row where the steps are already full either", () => {
+    const started = applyInvestigationEvent(optimisticChecklist("NVDA"), {
+      type: "STEP_STARTED",
+      seq: 2,
+      investigationId: "inv-1",
+      stepId: "step-1",
+      description: "Measure price anomaly",
+      tool: "calculate_return_percentile",
+      startedAt: "2026-12-27T14:00:00.000Z",
+    });
+
+    const state = applyInvestigationEvent(started, COMPOSED);
+
+    expect(state.steps).toStrictEqual(started.steps);
+    expect(state.synthesis).not.toBeUndefined();
+  });
+
+  it("carries a previous run's composed claim forward DIMMED on a second press", () => {
+    // The block is the first thing in the panel, so blanking it would move
+    // seven rows a reader is watching — ADR 0028's own case.
+    const settled = applyInvestigationEvent(
+      optimisticChecklist("NVDA"),
+      COMPOSED,
+    );
+    const again = resetForNewRun(settled);
+
+    expect(again.synthesis?.claim).toBe(COMPOSED.finding.claim);
+    expect(again.synthesis?.stale).toBe(true);
+
+    // And this run's own composed finding replaces it rather than covering it.
+    expect(applyInvestigationEvent(again, COMPOSED).synthesis?.stale).toBe(
+      false,
+    );
+  });
+
+  it("holds nothing on a first press", () => {
+    expect(optimisticChecklist("NVDA").synthesis).toBeUndefined();
+    expect(
+      resetForNewRun(optimisticChecklist("NVDA")).synthesis,
+    ).toBeUndefined();
   });
 });
