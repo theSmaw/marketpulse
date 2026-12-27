@@ -7,6 +7,7 @@ import {
   TOOL_REFUSAL_CLAIMS,
   breadthClaim,
   inapplicableClaim,
+  industryBreadthClaim,
   refusalClaim,
 } from "./finding-claim.js";
 import { TOOL_INAPPLICABILITIES, TOOL_REFUSALS } from "./investigation.js";
@@ -250,5 +251,92 @@ describe("breadthClaim", () => {
     expect(breadthClaim(OBSERVED)).toMatch(
       /^\d+ up, \d+ down, \d+ flat of \d+ measured/u,
     );
+  });
+});
+
+describe("the industry-breadth claim (Task 8.6.2)", () => {
+  const observed = (
+    advancing: number,
+    declining: number,
+    unchanged: number,
+    measured: number,
+  ): WireMarketBreadth => ({
+    basis: "observed",
+    advancing,
+    declining,
+    unchanged,
+    measured,
+    tracked: 501,
+    windowMinutes: 5,
+  });
+
+  it("delegates its figures, so the two breadth rows cannot drift apart", () => {
+    // One home for the grammar: this is `breadthClaim`'s own sentence with the
+    // population named in front of it, in both bases — so a change to either
+    // row's wording is structurally a change to both.
+    for (const counts of [OBSERVED, SESSION]) {
+      expect(industryBreadthClaim("Banks", counts)).toBe(
+        `Banks — ${breadthClaim(counts)}`,
+      );
+    }
+  });
+
+  it("is no longer byte-identical to the market row where every count is zero", () => {
+    // **The collision this claim exists to dissolve.** With real data the
+    // denominators separate the two rows (`of 501` against `of 20`); with no
+    // data at all both are `0 … of 0`, and before the group was named a reader
+    // met the same sentence twice on one checklist. That is CI's permanent
+    // state and every fresh laptop's.
+    const nothing = observed(0, 0, 0, 0);
+
+    expect(breadthClaim(nothing)).toBe(
+      "0 up, 0 down, 0 flat of 0 measured in the last 5 min",
+    );
+    expect(industryBreadthClaim("Banks", nothing)).not.toBe(
+      breadthClaim(nothing),
+    );
+  });
+
+  it("says something DIFFERENT at a denominator of one and of two", () => {
+    // **Asserted by distinctness rather than against a table of expected
+    // strings.** This product has shipped `1 are high` twice, in two separate
+    // builders, in the one sentence a listener hears — so a counted noun owes
+    // agreement with its own count. The answer here is that the grammar
+    // introduces **no counted noun at all** (`measured` is a participle), so
+    // there is nothing to agree; a two-member group is real (`Real Estate
+    // Management & Development`) and `measured` can be one, and both are
+    // checked.
+    const one = industryBreadthClaim("Banks", observed(1, 0, 0, 1));
+    const two = industryBreadthClaim("Banks", observed(1, 1, 0, 2));
+
+    expect(one).not.toBe(two);
+    expect(new Set([one, two]).size).toBe(2);
+    for (const claim of [one, two])
+      expect(claim).not.toMatch(/securit|member|stock/iu);
+  });
+
+  it("leads with the population rather than with a figure, unlike its sibling", () => {
+    // `breadthClaim`'s own docblock says it *opens with the population and
+    // never with a ticker*, which it could only honour implicitly by having no
+    // ticker to open with. Here the population is named outright, in the em
+    // dash shape `refusalClaim` and `inapplicableClaim` already spend.
+    expect(breadthClaim(OBSERVED)).toMatch(/^\d/u);
+    expect(industryBreadthClaim("Capital Goods", OBSERVED)).toMatch(
+      /^Capital Goods — /u,
+    );
+  });
+
+  it("fits the ceiling at the longest curated label", () => {
+    // The enumeration over the REAL curated file — all 25 labels, both bases,
+    // every reachable partition — lives in `tool-industry-breadth.test.ts`,
+    // because the labels and the group sizes are facts about
+    // `apps/backend/src/universe.ts` rather than about this package. What is
+    // asserted here is the half this module can see on its own.
+    const longest = industryBreadthClaim(
+      "Pharmaceuticals, Biotechnology & Life Sciences",
+      observed(10, 10, 3, 23),
+    );
+
+    expect(longest.length).toBe(CLAIM_CEILING);
   });
 });

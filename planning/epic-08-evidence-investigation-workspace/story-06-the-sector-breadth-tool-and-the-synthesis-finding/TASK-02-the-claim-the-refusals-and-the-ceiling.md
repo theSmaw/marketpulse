@@ -1,6 +1,19 @@
 # Task 8.6.2 — What the row says: the claim, the refusals, and the ceiling
 
-**Status:** In progress — 2026-12-27
+**Status:** Complete — 2026-12-27 — the row names its group, and the
+ceiling moved to **104 on a probe of a drawn line** rather than on an
+argument. **The prediction handed to this task was refuted by a factor of
+about three, and the diagnosis beside it was wrong too**: a 105-character
+claim draws **two** lines at 390, not three, because the confidence mark
+is inline at the head of the first line — and the byte-identical probe the
+Gate blamed on a stale shared build was really `ClaimsAtTheCeiling`'s
+`·c·c·c…` padding being **one unbreakable token** that overflows instead of
+wrapping, so that story's row height was independent of the constant it
+exists to measure. (A stale build was present too, separately, and needed
+`tsc -b --force` plus a Storybook restart.) The ceiling cost **no pixels**:
+rows are 65–66 px at 390 with a 104-character claim, identical to the
+figure recorded for a 72-character one.
+
 **Story:** [8.6 The Industry-Breadth Tool & the Synthesis Finding](STORY.md)
 **Depends on:** 8.6.1
 
@@ -188,6 +201,269 @@ answer, marked `POSSIBLE` rather than refused.
    confidence mark** — Task 7.3.5's shipped treatment, reused.
 6. `pnpm verify` green; `pnpm probe` output quoted verbatim in this file's
    record.
+
+## What was done
+
+**One thing, as the Gate settled it: the claim names its industry group,
+and `CLAIM_CEILING` moved to a probed figure to let it.** No outcome was
+added, no refusal was added, and `get_industry_breadth`'s three-arm
+taxonomy is untouched.
+
+### The claim
+
+`industryBreadthClaim(industry, counts)` in
+`packages/shared/src/finding-claim.ts` — **grammar A**, the group's name,
+an em dash, and `breadthClaim`'s own sentence:
+
+```
+Semiconductors & Semiconductor Equipment — 18 up, 2 down, 0 flat of 20 measured on 2026-09-11
+```
+
+It **delegates** rather than restating, which is the whole design: the
+figures are built by the function the market-breadth row already uses, so
+the two rows two apart on one checklist cannot drift into two grammars for
+one quantity, and **both tails come for free**. What it adds is exactly the
+one fact the market claim has no need of — which population.
+
+**Why A rather than C or D.** All four candidates fit the probed budget
+(below), so the budget did not force a tightening, and A is the only one
+that keeps `breadthClaim`'s own stated rule — _it opens with the POPULATION
+and never with a ticker_ — **literally** rather than implicitly, in the
+`subject — what about it` em-dash shape `refusalClaim` and
+`inapplicableClaim` already spend. C drops the tail, which deletes the
+basis a reader needs to know whether they are looking at the last five
+minutes or at a session; D drops `measured`, which is the denominator the
+three counts partition.
+
+**No counted noun was introduced, deliberately.** `57 up, 57 down, 57 flat
+of 57 measured` has no noun to pluralise — `measured` is a participle — so
+there is no `1 are high` to ship a third time. Done-when 4 is met in the
+form it was asked for: the sentences at a denominator of **1** and of **2**
+are asserted **distinct** rather than against a table of expected strings,
+plus an assertion that neither contains a noun that would have had to
+agree.
+
+### The ceiling: 72 → 104
+
+**Enumerated, not estimated** (Done-when 2), in
+`tool-industry-breadth.test.ts` over the real curated file: all 25 industry
+labels × both bases × **every reachable partition of every reachable
+`measured`**. The longest producible claim is **104 characters**, and 104
+is _itself_ the next multiple of eight, so the rounding rule the original
+figure used lands exactly on the measurement — the ceiling is the longest
+producible claim and not a character more.
+
+**The enumeration earned its keep by refuting the hand arithmetic beside
+it, which said 105.** A worst case built from the longest label and the
+largest group describes a claim this product cannot produce:
+`Pharmaceuticals, Biotechnology & Life Sciences` is 46 characters over
+**23** members, while the 57-member group is `Capital Goods` at **13**. The
+two maxima are in different rows of the curated file and never meet, and
+the long label binds — three two-digit counts cannot sum to 23, so its
+figures reach 2+2+1+2 digits rather than 2+2+2+2.
+
+### The probe, which this constant has owed since 2026-11-23
+
+`pnpm probe --story investigations-investigationchecklist--claims-at-the-ceiling`,
+at 390 — the binding width; at 768, 1024 and 1440 every one of these claims
+is a **single** line (`rows 18 19`/`18 20`). Reading each row's resolved
+grid tracks in the 280px claim column, against **real prose** of each
+length:
+
+```
+105 chars   rows 18 35   two lines
+112 chars   rows 18 35   two lines
+114 chars   rows 18 36   two lines
+116 chars   rows 18 36   two lines
+117 chars   rows 18 52   THREE lines
+120 chars   rows 18 52   THREE lines
+```
+
+**The drawn budget at 390 is 116 characters in two lines.** The ceiling
+sits twelve inside it, and so does the longest claim the mint can emit. At
+the ceiling, verbatim from the final run:
+
+```
+=== 390 × 780   document scrollHeight 780
+  checklist             358×450  @16,16  ⚠ scrolls 450/454 (+4)
+  row                    374×65  @8,12  flex 0 1 auto  grid 13 280 49  rows 18 35
+  row                    374×66  @8,77  flex 0 1 auto  grid 13 280 49  rows 18 36
+  row                    374×66  @8,143  flex 0 1 auto  grid 13 280 49  rows 18 36
+  row                    374×66  @8,208  flex 0 1 auto  grid 13 280 49  rows 18 36
+  row                    374×65  @8,274  flex 0 1 auto  grid 13 280 49  rows 18 35
+  row                    374×66  @8,339  flex 0 1 auto  grid 13 280 49  rows 18 36
+  row                    374×66  @8,404  flex 0 1 auto  grid 13 280 49  rows 18 36
+```
+
+**65–66 px, grid `13 280 49`, tracks `18 35`/`18 36` — byte-identical to
+the baseline this task was handed at a 72-character ceiling.** Naming the
+industry costs **no height at any width**. The baseline was reproduced
+first, before anything moved, exactly as the Gate's hand-off asked.
+
+**A character count is a proxy for a pixel budget**, and the figures above
+were taken against prose rather than against padding; a claim of unusually
+wide glyphs could break one character earlier, which is part of why the
+ceiling sits twelve short of the boundary rather than at it.
+
+### The prediction, refuted — and the diagnosis beside it, also wrong
+
+The Gate handed down _72 characters drew 2 lines in 280px, so ~36
+characters a line, so a 103-character claim is 3 lines, about +18px on the
+affected row_. **It is wrong by roughly a factor of three**, and the reason
+is visible in the screenshot and in nothing else: the **confidence mark is
+drawn inline at the head of the first line** (`CONFIRMED` is 86px of the
+280px column, `POSSIBLE` 71px). So a 72-character claim was never filling
+two lines — it was ~30 characters on a mark-shortened first line and the
+rest on a full-width second, with most of line two empty.
+
+**And the byte-identical probe the Gate attributed to a stale build was
+really a defect in the probe target.** `ClaimsAtTheCeiling` padded with
+`·c·c·c…`, a run with no space in it, which CSS line breaking treats as
+**one unbreakable token**: it overflowed the claim column rather than
+wrapping, so the row height was _independent of the constant the story
+exists to measure_. Proved rather than assumed — the constant was raised,
+the package rebuilt, Storybook restarted with its Vite dep cache cleared,
+and the screenshot showed the new, visibly longer `·c` tail **drawn** while
+the grid tracks did not move by a pixel. The padding is now a **space plus
+the level's own initial**, so the story moves when the constant does, with
+a dated amendment in its docblock saying why.
+
+**A stale build was ALSO present, separately, and is worth knowing.** Under
+a running `pnpm dev` (`tsc -b --watch`), a plain
+`pnpm --filter @marketpulse/shared build` did **not** re-emit — `dist/`
+still read `CLAIM_CEILING = 72` three seconds later. `tsc -b --force` did.
+So the Gate's instinct was right about the mechanism existing and wrong
+about it being the cause; both had to be cleared before the figure could be
+believed.
+
+### What moving the constant cost, stated rather than passed over
+
+Every tool's suite bounds its claims with
+`toBeLessThanOrEqual(CLAIM_CEILING)`, on every arm it can reach. Raising
+the constant **loosens that bound for all seven producers at once** — six
+of which did not need it and whose longest claim remains **66** characters.
+That is a real loss of grip, not a formality. **No producer's test asserts
+the exact value**, checked across all seven suites, so nothing else moved.
+
+The compensation is a new assertion beside the enumeration:
+
+```ts
+expect(longest.length).toBeLessThanOrEqual(CLAIM_CEILING);
+expect(longest.length).toBeGreaterThan(CLAIM_CEILING - 8);
+```
+
+which fails the build if this constant is ever raised **further than a real
+producer needs**, and keeps it a measurement rather than a headroom
+allowance. It has already done real work: it is what refused the first
+draft's `112` and forced the enumeration that produced 104.
+
+### Checks, documents and the one instrument repaired
+
+- `packages/shared/src/finding.ts` — the constant, with a **dated
+  amendment** carrying the new figure, the probe table and both refutations.
+  The 2026-11-23 argument above it is left standing rather than rewritten.
+- `packages/shared/src/index.ts` — the export, and a live `72-character
+ceiling` comment corrected to carry no figure of its own.
+- `apps/backend/src/tool-industry-breadth.ts` — the claim, and the module
+  header's _8.6.2 owns that taxonomy_ deferral replaced with the Gate's own
+  strike and its reasoning.
+- `apps/frontend/src/components/InvestigationChecklist/InvestigationChecklist.stories.tsx`
+  — the padding repair, and the seventh illustration row updated to the
+  shipped grammar verbatim.
+- `docs/GAPS.md` — _`CLAIM_CEILING` is a measurement of the PRODUCERS, not
+  the probe figure AC 6 asks for_ is **discharged in full**, with the probe
+  table, the padding defect and a re-owned residue (the probe target is
+  still a Storybook fixture rather than `/securities/NVDA` after a real
+  press against `marketpulse_bare`).
+
+**No `pnpm invariants` check was added, so no `pnpm break` entry was
+added.** Stated explicitly rather than left to inference: what this task
+adds is a claim grammar and a bound, and the bound is held by a unit
+assertion over the real curated file — a grep cannot enumerate 25 labels ×
+both bases × every partition, and a `pnpm invariants` entry that only
+checked the constant's spelling would be the kind of check this repository
+records as green on its own defect. `pnpm invariants` holds **107**,
+unchanged.
+
+## Gates
+
+```
+$ pnpm lint
+$ eslint . --max-warnings 0
+   (silent — clean)
+
+$ pnpm format:check
+$ prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+
+$ pnpm invariants
+107 invariants hold.
+
+$ pnpm test
+packages/shared test:  Test Files  42 passed (42)
+packages/shared test:       Tests  852 passed (852)
+apps/backend test:  Test Files  86 passed (86)
+apps/backend test:       Tests  1620 passed (1620)
+apps/frontend test:  Test Files  124 passed (124)
+apps/frontend test:       Tests  2483 passed (2483)
+
+$ pnpm e2e security-investigate.spec.ts
+Running 4 tests using 1 worker
+  ✓  1 … pressing Investigate paints every row immediately, then reaches complete with a real duration (1.9s)
+  ✓  2 … three rapid presses leave exactly one checklist of seven rows, whatever the control said in between (1.3s)
+  ✓  3 … a second press after completion keeps the prior claims on screen rather than blanking them (Task 7.3.3, AC 11) (1.3s)
+  ✓  4 … the region stays a tab stop with the checklist showing (1.1s)
+  4 passed (6.4s)
+```
+
+**No `Unhandled Errors` block in any of the three package suites.**
+
+**`pnpm test:database` was not run and is not owed** — this task touches no
+query, no migration and no row mapper; its only backend change is one
+argument to a pure claim builder, and its one new test reads the curated
+universe module rather than a database.
+
+**`pnpm verify` whole and the full `pnpm e2e` were deliberately not run** —
+the Product Owner takes those. `pnpm build` ran clean (it is what
+`pnpm invariants` reads `dist/` for).
+
+### The claim against a real backend, not only a fixture
+
+Not a story and not a furnished frame — a real `POST /investigations` on
+this developer's own running backend, read off the real SSE stream:
+
+```
+UNKNOWN   | Last price — nothing observed to measure
+UNKNOWN   | 5-minute move — nothing observed to measure
+UNKNOWN   | Volume rate — no stored distribution to rank against
+UNKNOWN   | Sector comparison — no five-minute move to compare
+SUPPORTED | 334 up, 165 down, 2 flat of 501 measured on 2026-09-11
+SUPPORTED | Semiconductors & Semiconductor Equipment — 18 up, 2 down, 0 flat of 20 measured on 2026-09-11
+SUPPORTED | Positive co-movement with SPY — 4,620 anchors, 60 sessions
+```
+
+Then **looked at** on the real route, `/investigations/:id`, at 1440 and
+390 — the two breadth rows read as siblings and are visibly different
+rows, which is the whole point of the change. The all-zero collision the
+Gate named is dissolved in every state rather than only where the data is
+thick.
+
+## For a stakeholder
+
+The seventh row of an investigation used to say _18 up, 2 down, 0 flat of
+20 measured_ — true, and silent about **which twenty**. It now says
+**which**: `Semiconductors & Semiconductor Equipment — 18 up, 2 down, 0
+flat of 20 measured`, two rows under the market-wide count it is a subset
+of. On a machine with no market data — which is every machine a build runs
+on — the two rows were previously the **same sentence twice**; they can no
+longer be identical in any state.
+
+Fitting the group's name in needed the one-line limit on a claim to move,
+and that limit was moved by **measuring a drawn line** rather than by
+choosing a number: 72 → 104, which is exactly the longest sentence this
+tool can produce, computed over all 25 industry groups rather than
+estimated. It costs no space on screen at any width.
 
 <!-- Amendments from later tasks are appended here as:
 ## Amended by Task N.M.K — YYYY-MM-DD: <what changed> -->
