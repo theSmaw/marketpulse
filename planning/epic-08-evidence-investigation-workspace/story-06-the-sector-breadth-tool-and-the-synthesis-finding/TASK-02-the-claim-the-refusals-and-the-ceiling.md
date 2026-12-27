@@ -132,6 +132,60 @@ with the restart done.
 > 104-character claim — identical to the figure recorded above for a
 > 72-character one.
 
+### The gates I own, and two errors of my own in taking them
+
+**`pnpm verify` green, whole**, on a machine at load **3.76**:
+`107 invariants hold.` · shared **852** · backend **1620** · frontend
+**2483** · scripts 21 (`fail 0`) · process 64 · `exit=0`. No
+`Unhandled Errors` block in any suite.
+
+**The longest producible claim was re-enumerated independently** — over all
+25 curated labels × both bases × every reachable partition of every
+reachable `measured` — and reproduces the implementer's figure exactly:
+**104 characters, with zero headroom**, at
+`Pharmaceuticals, Biotechnology & Life Sciences — 0 up, 10 down, 13 flat
+of 23 measured in the last 5 min`. So the ceiling is the longest producible
+claim and not a character more, and 104 is the next multiple of eight.
+
+**`pnpm e2e` whole: 4 failed · 17 skipped · 369 passed (11.8m)**, begun at
+load **3.76** — a genuinely settled machine, unlike the previous run's
+41.79. All four pass at one worker:
+
+| Spec                                       | Full run (4 workers) | Scoped (1 worker)                  |
+| ------------------------------------------ | -------------------- | ---------------------------------- |
+| `overview-degraded-grid` @1440 / 768 / 390 | failed               | **4 passed (1.9m)**, at load 14.16 |
+| `investigation-workspace.spec.ts:308`      | failed               | **9 passed (7.3s)**                |
+
+**So the discriminator is worker count, not load** — it failed from 3.76
+and passed from 14.16, which is the opposite of what a load explanation
+predicts. The degraded grid's own `docs/GAPS.md` entry already names
+`--workers=1` isolation, consistent with this.
+
+**One new characterisation worth recording rather than absorbing**:
+`investigation-workspace.spec.ts:308` has now failed in **two consecutive
+full runs at four workers and passed scoped in both** — a reproducible
+concurrency sensitivity rather than a rare flake, and **local-only**, since
+CI's own `e2e` passed that spec on PR #780. Routed to **Task 8.6.5**, which
+owns the `docs/GAPS.md` sweep, with these figures.
+
+**Two errors of mine in taking these gates, named rather than tidied:**
+
+1. **I destroyed the first full run's diagnostics with my own pipe** —
+   `pnpm e2e 2>&1 | tail -8`, so the background job retained eight lines
+   and no failure messages. That is this repository's own _read the
+   runner's output, not the verdict line_, and I piped the output away.
+   The re-runs had to establish by experiment what the log would have
+   stated.
+2. **One commit landed with its `pnpm links` gate not actually run.** The
+   shell's `node` had become **v23.2.0** — Homebrew's default `node` link,
+   where `node@24` is keg-only — and pnpm cannot bootstrap under it at all
+   (`ERR_UNKNOWN_BUILTIN_MODULE`), exactly as `CLAUDE.md` records. `git
+commit` needs no pnpm, so the commit succeeded while the gate had
+   silently not executed. Re-run afterwards under
+   `/opt/homebrew/opt/node@24/bin`: **728 documents, 2,153 links, 0
+   broken.** The lesson is the shape of it — **a gate that cannot start
+   and a gate that passes look identical when its output is piped away.**
+
 ## What the user can see when this lands
 
 **The seventh row's own sentence, and its confidence mark, in every state

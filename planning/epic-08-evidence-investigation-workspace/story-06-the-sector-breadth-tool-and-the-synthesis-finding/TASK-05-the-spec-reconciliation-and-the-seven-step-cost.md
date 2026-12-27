@@ -145,6 +145,19 @@ re-run (`30 passed (4.8m)`, then `18 passed (3.4m)`) with the machine
 running count this task must increment rather than leave stale. Task
 8.6.1's own Gates section holds the full per-spec list.
 
+**A new characterisation owed from Task 8.6.2, and it is not the usual
+contention note.** `investigation-workspace.spec.ts:308` ("a stream that
+stops mid-run…") failed in **two consecutive full `pnpm e2e` runs at four
+workers** — one begun at load 41.79, one at **3.76** — and **passed scoped
+at one worker in both cases** (`9 passed (7.3s)` the second time). It is
+therefore a **reproducible concurrency sensitivity rather than a rare
+flake**, and it is **local-only**: CI's own `e2e` passed that spec on PR
+#780. The degraded grid's three widths behaved the same way (`4 passed
+(1.9m)` scoped, at load 14.16 — a _higher_ load than the run that failed
+them), which is why the discriminator is **worker count and not load**.
+This wants an entry of its own rather than another line on an existing
+contention note, because the existing notes all reason from load.
+
 Entries to **re-own with a condition rather than a story name**: the
 zero-peers/no-sentence gap, arriving a **third** time (a no-industry
 subject gets no synthesis and no sentence) — Story 6.9 found two entries
