@@ -94,6 +94,44 @@ rather than reported**, and the constant was reverted to 72.
 at **3 lines — about +18px on the one affected row**. Confirm or refute it
 with the restart done.
 
+> **Amended 2026-12-27 — BOTH halves of the paragraph above are wrong, and
+> the real cause is a better finding than the one I guessed.** Left
+> standing as the record of what I did and concluded; corrected here rather
+> than rewritten.
+>
+> **The prediction was refuted by about a factor of three.** The budget at
+> 390 is **116 characters in two lines**, not ~72, measured by escalating
+> real prose: 105/112/114/116 chars all draw **two** lines (`rows 18 35`,
+> `18 36`), and 117 is the first to draw three (`rows 18 52`). The reason
+> my arithmetic was out is that **the confidence mark is drawn inline at
+> the head of the first line** (`CONFIRMED` is 86 px of the 280 px
+> column) — so a 72-character claim was never filling two lines; it was
+> ~30 characters on a mark-shortened first line and the rest on a
+> mostly-empty second. At 768/1024/1440 every one of these is a **single**
+> line.
+>
+> **And the stale build was not what made the probe byte-identical.** The
+> restart was done — Storybook killed, `node_modules/.vite` cleared — and
+> the output was **still** identical at 104, with a screenshot showing 38
+> padding characters visibly drawn. The real cause is
+> `ClaimsAtTheCeiling`'s own `·c·c·c…` padding: **a run with no space in it
+> is one unbreakable token**, so it overflows the claim column instead of
+> wrapping, and that story's row height was therefore **independent of the
+> constant it exists to measure**. Repaired by making the pad unit a space
+> plus the level's initial.
+>
+> **A stale build was real, separately, and is worth keeping:** under a
+> running `pnpm dev` (`tsc -b --watch`), a plain
+> `pnpm --filter @marketpulse/shared build` does **not** re-emit —
+> `dist/` still read 72 seconds later. `tsc -b --force` did. So my
+> instinct was right about a stale build existing and wrong about it being
+> the cause, which is the worst shape a diagnosis can take: a true
+> observation attached to the wrong effect.
+>
+> **The ceiling cost no pixels at all.** Rows are 65–66 px at 390 with a
+> 104-character claim — identical to the figure recorded above for a
+> 72-character one.
+
 ## What the user can see when this lands
 
 **The seventh row's own sentence, and its confidence mark, in every state
