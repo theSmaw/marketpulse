@@ -830,6 +830,21 @@ export function InvestigationRun({
                */
               timeline
               /*
+               * **This page draws the composed claim** (Task 8.6.4, Story 8.6's
+               * exit criterion) — first in this panel, above the seven rows.
+               *
+               * The fourth flag in a row answering *which surface am I*, and the
+               * same answer for the same reason: a claim composed from two of
+               * this run's own findings is a fact about the **run**, which is
+               * this page's whole subject, and the two rows it rests on are in
+               * this very panel — a summary and its parts in two boxes is the
+               * relationship undrawn. `/securities/:symbol` gets the seventh row
+               * and not the block (that prop's own docblock carries Gate 1's
+               * decision and its reversal condition), and the flag's default is
+               * what holds it.
+               */
+              showSynthesis
+              /*
                * **Which row the reader is standing on, reported upward** (Task
                * 8.5.2) — the whole of the wiring between the timeline and the
                * comparison region beside it, and the only prop in this call that

@@ -483,3 +483,246 @@
   font-size: var(--font-size-micro);
   line-height: var(--line-height-micro);
 }
+
+/*
+ * ============================================================================
+ * The composed claim (Task 8.6.4, Story 8.6's exit criterion)
+ * ============================================================================
+ *
+ * First in the panel, above the `<ul>`. See `SynthesisBlock`'s own docblock for
+ * the whole treatment argument; what is here is the geometry and the room.
+ */
+
+/*
+ * **The room, held in every state** — `.ledgerRoom`'s own mechanism, and for a
+ * sharper reason than that one has: this block is the FIRST thing in the panel,
+ * so everything below it moves when it changes height, including seven rows a
+ * reader is watching fill.
+ *
+ * Three slots: the eyebrow (one micro line), the claim, and the qualification
+ * line carrying the mark and the two source controls. Plus the two `--space-4`
+ * gaps between them, which `.synthesis` declares as its own `row-gap` and which
+ * the reserved state therefore has to carry here instead, and plus
+ * `--synthesis-settle` — 4px that nothing here declares and no arithmetic
+ * predicts.
+ *
+ * **Every term below is PROBED, not computed**, and three of them were wrong in
+ * the first draft:
+ *
+ *   - The qualification line is **20px, not 16px**, because `ConfidenceMark` is
+ *     `inline-flex` and an inline-level flex box's baseline grows the line box
+ *     it sits in. That is `--synthesis-settle`, measured by subtraction against
+ *     a drawn block (`.mark` reports `71×16` inside a 20px line).
+ *   - **The claim is ONE line at 1440, 1024 and 768 and two at 390** — taken
+ *     against the longest string this producer can make, 95 characters, which
+ *     is `SynthesisAtTheCeiling`'s own story because no store here can produce
+ *     the `neither` relation on a real route. Gate 1 predicted exactly this and
+ *     flagged it as the most likely prediction to fail; it held.
+ *   - **The qualification line ALSO wraps at 390**, to two lines, which nothing
+ *     in Gate 1's table predicted — so the narrow tier is `2 + 2` rather than
+ *     `2 + 1`. Measured on the real route: the drawn block is **64px at 1440,
+ *     1024 and 768 and 100px at 390**, and the first draft of this rule
+ *     reserved 80px and left the checklist starting 20px higher in the reserved
+ *     state than in the drawn one at 390 — found by probing the two side by
+ *     side, invisible to every test.
+ *
+ * **The tiers are keyed on the VIEWPORT while the block's width is the
+ * PANEL's**, which is the one thing this rule cannot do honestly and says so.
+ * At the four widths this product tests the reservation is exact; in the
+ * untested 480–767 band the drawn block is 84px against a reserved 100px, so it
+ * **over**-reserves by up to 16px. That is the safe direction — a hole never
+ * steps the lower page, and under-reserving moves seven rows a reader is
+ * watching. A container query is the repair if this block ever lands in a
+ * column whose width does not track the viewport.
+ */
+.synthesisRoom {
+  --synthesis-claim-lines: 1;
+  --synthesis-from-lines: 1;
+  --synthesis-settle: 4px;
+
+  min-height: calc(
+    var(--line-height-micro) + var(--synthesis-claim-lines) *
+      var(--line-height-body) + var(--synthesis-from-lines) *
+      var(--line-height-micro) + var(--synthesis-settle) + 2 * var(--space-4)
+  );
+  margin-bottom: var(--space-12);
+}
+
+/*
+ * The narrow tier — `@media (width < 48rem)`, the breakpoint this product
+ * already spells in three other stylesheets rather than a fourth number.
+ */
+@media (width < 48rem) {
+  .synthesisRoom {
+    --synthesis-claim-lines: 2;
+    --synthesis-from-lines: 2;
+  }
+}
+
+/*
+ * **One structural edge and nothing else.**
+ *
+ * 2px `--rule-strong` on the left — `tokens.css` names *"the left edge of a
+ * callout"* among that token's own uses, `--border-width`'s own comment reserves
+ * 2px for a structural marker, and nothing in this product had drawn the idiom
+ * as a `border-left` before this block (the one near relative is
+ * `SecuritySearch`'s own `inset 2px 0 0` spine on an active option, which is a
+ * transient pointer state inside a popover rather than a standing mark on a
+ * page).
+ *
+ * **No ground, no border box, no radius, no shadow, no colour** — see the
+ * component docblock for all five arguments. The only other declarations are
+ * the spine's own clearance and the three slots' rhythm.
+ *
+ * **The spine sits in the rows' own bleed zone.** `.row` carries
+ * `margin: … calc(var(--space-8) * -1)`, so every row's ground reaches 8px left
+ * of this container's content edge; pulling the block the same 8px puts the
+ * spine outside the rows' text rather than in a track of its own. **Figure 4 of
+ * this task's table is the check that this moves no row sideways**: the block is
+ * a sibling `<div>`, so it cannot, and the figure is what proves it rather than
+ * this sentence (`.row`'s own left edge reads `x=33.00` at all four widths with
+ * the block drawn and with it suppressed).
+ *
+ * **The gutter is `--space-16` and was `--space-8` until figure 6 was taken.**
+ * 8px put the claim's first glyph exactly where a row's glyph starts, which was
+ * the nicer alignment and is **wrong**: at 390 the second source control wraps
+ * onto a line of its own and starts at the gutter, and the global
+ * `:focus-visible` ring (2px at a 2px offset) then drew its left edge **4.00px**
+ * from the spine's right edge — measured by difference at 8×, two near-black 2px
+ * verticals 4px apart, which is the exact picture Gate 1 refused when it declined
+ * a `--rule-strong` spine on the source ROWS. Gate 1 predicted ≥10px here and
+ * that prediction was **falsified**. 16px measures **12.00px** at the same
+ * width and keeps the ring clear of the spine on the one line that can collide
+ * with it; the cost is that the claim now indents 8px past a row's glyph, which
+ * is what a callout gutter looks like anyway.
+ */
+.synthesis {
+  display: flex;
+  flex-direction: column;
+  row-gap: var(--space-4);
+  margin-left: calc(var(--space-8) * -1);
+  padding-left: var(--space-16);
+  border-left: 2px solid var(--rule-strong);
+}
+
+/*
+ * The eyebrow. **Not a heading** — `<h2> Findings` stays the one heading over
+ * both this and the rows (see the component docblock).
+ *
+ * `microLabel` carries the size, the leading, the tracking and the
+ * upper-casing; this rule declares only what that class cannot know, which is
+ * `a-compose-never-carries-an-override`'s own rule and the reason there is no
+ * `font-size` or `text-transform` here. `2026-09-11 · CLOSING PRICES` shipped
+ * for a day on exactly that mistake.
+ */
+.synthesisEyebrow {
+  composes: microLabel from "../../styles/type.module.css";
+  margin: 0;
+  color: var(--ink-secondary);
+}
+
+/*
+ * **The claim itself — one step below the panel title and two above a row's
+ * claim.** 13px at `--font-weight-medium` in `--ink-primary`, against the
+ * title's 16px, a row's description at 13px regular, and a row's claim at 11px
+ * secondary. Four legible steps, all of them weight, size and ink.
+ *
+ * **No truncation, no `max-width` and no narrow-width hiding**, which is
+ * `.claim`'s own rule one register up: the bound is fixed at the MINT
+ * (`CLAIM_CEILING` in `packages/shared/src/finding.ts`), and a CSS ceiling here
+ * would make the limit a property of the viewport — which is how a figure
+ * disappears on the one screen that needed it.
+ *
+ * **No animation.** `.claim` settles with one fade because a row's claim
+ * arrives into a row that was already there; this block holds reserved room in
+ * every state, so nothing arrives into anything, and a primary-ink sentence
+ * fading in at the top of a panel reads as a notification.
+ */
+.synthesisClaim {
+  margin: 0;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  font-weight: var(--font-weight-medium);
+  color: var(--ink-primary);
+}
+
+/*
+ * The qualification line: the confidence mark, the word, and the two source
+ * controls, wrapping as ordinary text.
+ *
+ * A `<p>` with inline children rather than a flex row, deliberately — the
+ * controls have to wrap *within* the line at 390, and a flex `gap` is invisible
+ * to a screen reader, so the separations are spaces in the markup either way
+ * (`ConfidenceMark`'s own two-mechanisms note). `ConfidenceMark` is itself
+ * `inline-flex`, so it flows here without this rule knowing anything about it.
+ */
+.synthesisFrom {
+  margin: 0;
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-micro);
+  color: var(--ink-secondary);
+}
+
+/*
+ * The word before the controls. `microLabel`'s tracking and upper-casing put it
+ * in the same register as the mark beside it, which is what keeps the two
+ * reading as one qualification rather than as a label and a sentence.
+ */
+.synthesisFromWord {
+  composes: microLabel from "../../styles/type.module.css";
+}
+
+/*
+ * **A source control: the step's own sentence, as a control.**
+ *
+ * A bare `<button>` rather than a `Button` or a `linkClassName` anchor, and the
+ * difference from `Open investigation` directly below the rows is the whole
+ * reason: that one goes somewhere — a real `href`, middle-clickable, copyable —
+ * and this one **moves focus within this panel**. An anchor would promise a
+ * destination and a bordered control would read as a second `Open
+ * investigation` at the top of the same panel.
+ *
+ * So it draws as the text it is, with an underline to say it can be pressed:
+ * the type, the leading and the ink are inherited from `.synthesisFrom`, and
+ * the only colour step is on hover, towards `--ink-primary` — the same pair
+ * `.toggle` already spends.
+ *
+ * **The focus ring is the token layer's one global `:focus-visible` rule** — a
+ * component declaring its own is answering a question already answered — and
+ * its clearance of the 2px spine 8px to its left is figure 6 of this task's
+ * table, measured by difference rather than computed, because the two verticals
+ * are the same colour and the same weight.
+ */
+.synthesisSource {
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.synthesisSource:hover {
+  color: var(--ink-primary);
+}
+
+/*
+ * **The acknowledgement on the two rows the claim rests on** — a weight step on
+ * the description and nothing else.
+ *
+ * Declared after `.description` so it wins on equal specificity, which is this
+ * file's own `.claimStale` idiom. No geometry, no box, no ink change: the row's
+ * height is `.description`'s line box and a 500-weight line in the same size and
+ * the same ink cannot move it.
+ *
+ * Deliberately weak, and the second-choice answer — `Row`'s own
+ * `isSynthesisSource` prop carries the refused stronger one and its reversal
+ * condition. Whether it reads at all is figure 7 of this task's table, which is
+ * a looking question rather than a figure.
+ */
+.descriptionSource {
+  font-weight: var(--font-weight-medium);
+}
