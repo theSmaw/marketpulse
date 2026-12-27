@@ -1,6 +1,6 @@
 # Task 8.6.2 — What the row says: the claim, the refusals, and the ceiling
 
-**Status:** Not started
+**Status:** In progress — 2026-12-27
 **Story:** [8.6 The Industry-Breadth Tool & the Synthesis Finding](STORY.md)
 **Depends on:** 8.6.1
 
@@ -18,6 +18,68 @@ of **72**, and industry labels are longer still
 grammar changes or the ceiling does, and the ceiling's own wording says
 the new figure comes from **a probe of a drawn claim**, not from a number
 chosen.
+
+## Settled at this task's own Gate — 2026-12-27
+
+Three decisions, each taken with a measurement in front of the Product
+Owner rather than from the task file's predictions. **Two of this task's
+own premises were false.**
+
+**1. The claim NAMES the industry, and `CLAIM_CEILING` is raised to a
+PROBED figure.** Measured against the real curated labels: **every**
+grammar that names the group breaches 72, because industry labels run to
+**46 characters** (`Pharmaceuticals, Biotechnology & Life Sciences`) where
+sector labels run to 22. The task file's own prediction — that a sector
+grammar breaches at 80 — understated it by a third:
+
+```
+A  label — figures + tail      103  BREACH
+B  figures in label + tail     104  BREACH
+C  label — figures, no tail     85  BREACH
+D  tightest expressible          77  BREACH
+shipped (unlabelled, 8.6.1)     54  fits
+```
+
+So the constant moves, and it moves to **the figure `pnpm probe` returns
+for a drawn claim**, which is what that constant's own reversal trigger
+asks for and what `docs/GAPS.md` records as owed and never taken. **Design
+the grammar to the probed budget**, not the other way round: if the budget
+is under 103 the full label does not fit and the grammar tightens.
+
+**2. There is NO thinness refusal — AC 2's first bullet is struck, on a
+measurement.** See `STORY.md`'s own dated strike. Breadth is a **census of
+a group, not a sample estimate**, so no standard error grows as the group
+shrinks and there is nothing to derive. The outcome taxonomy is therefore
+**already complete as 8.6.1 shipped it** — three arms, not four:
+`ok` (+`POSSIBLE` at `measured === 0`), `refused: no-aggregate-yet`, and
+`inapplicable: no-industry`. **This task adds no outcome.**
+
+**3. The all-zero collision dissolves for free.** The two breadth rows
+only read identically when both are all-zero — with real data the
+denominators separate them (`of 501` against `of 20`). Naming the group
+fixes it in every state, so there is no second state to design.
+
+### The measurement I attempted, got wrong, and am handing on
+
+I probed `ClaimsAtTheCeiling` (which pads to `CLAIM_CEILING` by
+construction, so it self-adjusts when the constant moves — the right probe
+target). Baseline at 390: rows **374×65–66**, grid `13 280 49`, row tracks
+`18 35` — an 18px description line over a **2-line** claim in a **280px**
+column.
+
+Then I raised the constant to 104, rebuilt `@marketpulse/shared`, re-probed
+— **and got byte-identical output.** Storybook served a **stale build of
+the shared package**, so the probe measured the old constant. That is the
+same trap `CLAUDE.md` records for `composes` changes: _restart the dev
+server before believing any measurement_. **The figure was discarded
+rather than reported**, and the constant was reverted to 72.
+
+**So the probe is still owed, and the method matters:** **restart
+`pnpm dev`** after moving the constant, then re-probe. Treat as a
+**prediction to falsify**, not a figure: 72 characters drew 2 lines in a
+280px column, so ~36 characters a line, which puts a 103-character claim
+at **3 lines — about +18px on the one affected row**. Confirm or refute it
+with the restart done.
 
 ## What the user can see when this lands
 
