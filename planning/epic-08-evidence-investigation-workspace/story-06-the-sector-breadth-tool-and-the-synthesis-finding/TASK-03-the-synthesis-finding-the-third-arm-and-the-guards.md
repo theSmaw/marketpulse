@@ -1,6 +1,6 @@
 # Task 8.6.3 — The synthesis finding: the third arm, the orchestrator, the guards
 
-**Status:** Not started
+**Status:** In progress — 2026-12-27
 **Story:** [8.6 The Industry-Breadth Tool & the Synthesis Finding](STORY.md)
 **Depends on:** 8.6.1, 8.6.2
 

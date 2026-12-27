@@ -274,15 +274,47 @@ of 2 measured` is exactly as true as the same sentence over two
      graded `POSSIBLE` on `get_market_breadth`'s own derived
      `measured > 0` floor — never a refusal. **This is the answer every
      gated machine meets, permanently.**
-3. **(corrected)** A synthesis finding appears once the price finding and
-   the industry-breadth finding have both **settled — answered, refused,
-   or failed** — stating how broad the move is and where it is
-   concentrated **in this product's own claim register**: counts with a
-   stated population, no verdict adjective, no percentage, within
-   `CLAIM_CEILING`. §15's example is reconciled to what ships under AC 7
-   rather than matched; the clause requiring its exact shape is **struck**,
-   because that example cites a figure no tool here produces and is itself
-   74 characters against a 72-character ceiling.
+3. **(corrected TWICE — see the note below)** A synthesis finding appears
+   once the price finding and the industry-breadth finding have both
+   **settled — answered, refused, or failed** — stating **the relation
+   between them and no figure at all**: it names what was compared and in
+   which direction, carries **no digit**, **no verdict adjective** and no
+   percentage, and stays well inside `CLAIM_CEILING`. §15's example is
+   reconciled to what ships under AC 7 rather than matched; the clause
+   requiring its exact shape is **struck**, because that example cites a
+   figure no tool here produces and is itself 74 characters against the
+   then-ceiling of 72.
+
+   > **Corrected a second time on 2026-12-27, and the first correction was
+   > mine.** At Gate 1 I replaced this criterion's unproducible clause with
+   > _"counts with a stated population"_ — carrying `breadthClaim`'s own
+   > register across without asking whether a **claim about claims** should
+   > carry figures at all. In the same session I wrote a guard into Task
+   > 8.6.3 requiring the minted claim to **contain no digit**. Both are
+   > mine and they cannot both hold.
+   >
+   > **Settled: no figure.** `PRODUCT_SPEC.md` §15's own claim line is
+   > already figure-free — _"The decline is broader than NVDA but
+   > concentrated in semiconductor stocks"_ carries no numbers, and its
+   > three figures sit in the `evidence:` list beneath it. Restating the
+   > subject's move, the breadth counts and the market's move would put
+   > all three a **second** time on a screen that already draws them a
+   > hundred pixels below, where two copies read at different instants can
+   > disagree — ADR 0029's _one fact has one home_, and this repository's
+   > most-repeated defect class. A reader reaches the figures by AC 5's
+   > navigation, which is what that criterion is for.
+   >
+   > **And no verdict word either.** The exit criterion's own _broader_ and
+   > _concentrated_ are verdict adjectives `finding-claim.ts`' register
+   > forbids, and **neither has a derived threshold** — §9's amendment and
+   > Story 5.6's own refusals mean this product cannot say how broad is
+   > broad. Deriving one is a nightly baseline pass of its own, and Gate 1
+   > already refused the nightly shape on invariant 4. So the claim states
+   > **what was compared and in which direction**, and this epic's exit
+   > criterion is met **in substance while diverging from its own two
+   > adjectives** — to be presented plainly at Gate 2, as Epic 7's close
+   > did for its three divergences, rather than smoothed over.
+
 4. **(corrected)** The synthesis finding carries a real `ConfidenceMark`
    derived as a **stated total function** of its sources' own levels,
    written down beside the type and never a judgement: both `SUPPORTED` →
