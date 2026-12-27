@@ -2636,6 +2636,40 @@ were the edit. Each of these cost real time that session.
   arrow turned: check **which** assertion failed, not only that one did, and on
   a multi-clause guard check **which clause**.
 
+- **A gate PIPED through `tail` reports its tail's exit code, so a gate that
+  could not start and a gate that passed are one observable.** Added 2026-12-27,
+  and it cost a commit that landed with `pnpm links` never having run. Two shell
+  lines are the whole proof:
+
+  ```
+  false | tail -1   → exit 0     ← the pipe reports tail's status, not false's
+  false             → exit 1
+  ```
+
+  So `pnpm links 2>&1 | tail -1 && git commit …` **continues past a failed
+  gate**. That is exactly what happened: the shell's `node` had become v23.2.0 —
+  Homebrew's default link, `node@24` being keg-only — pnpm cannot bootstrap at
+  all under Node 23 (`ERR_UNKNOWN_BUILTIN_MODULE`, as the toolchain section
+  above records), so the gate died on its own first line. `tail` showed one line
+  of the stack trace, exited 0, `&&` continued, and `git commit` — which needs
+  no pnpm — succeeded. **Nothing anywhere objected.**
+
+  **Nothing in this repository could have caught it, and that is the point.**
+  `.nvmrc` pins `24.20.0`, `engines` requires `>=24.20.0 <25` and
+  `engineStrict` is on — and none of it runs, because pnpm dies while loading
+  its own bundle, upstream of every config the repo controls. A Node-version
+  guard script would be a guard that cannot execute, which is the defect class
+  this file names most often. The fix is `nvm use`, in the shell, by a person.
+
+  The cure for the gate, which is the part that generalises: **capture to a
+  file and read the file**, or put `echo "exit=$?"` on the command itself, or
+  `set -o pipefail` — and **never pipe a gate whose result you are about to act
+  on**. This is the same shape as two hazards already above: _a
+  `long-animation-frame` entry only exists above 50 ms, so zero-observed and
+  observer-broken are one output_, and _a break that does not go red is equally
+  evidence the break did not land_. Each is an instrument whose silence is
+  indistinguishable from a pass.
+
 **Every story and task states what the user will be able to see**, and the honest answer is often "nothing". Three rules: say "nothing visible" plainly and name the story that pays it off; describe what is _on the screen_ rather than what was built; and say what the user still cannot do.
 
 **Decisions are recorded with their alternatives and a reversal trigger.** A trigger is a _condition_ ("the first check that fails without a database", "a fifth pinned action"), never a story number — story numbers move, and a trigger written against something that has already happened will never fire.
