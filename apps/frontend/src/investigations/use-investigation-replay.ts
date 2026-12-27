@@ -96,7 +96,7 @@ export type InvestigationReplay =
    *
    * **This is also the window between the stream opening and its first
    * `INVESTIGATION_STARTED`**, deliberately: the page draws nothing (then a
-   * cover) rather than `optimisticChecklist`'s six blank placeholder rows. Those
+   * cover) rather than `optimisticChecklist`'s seven blank placeholder rows. Those
    * rows are a client-optimistic paint for a reader who has just **pressed**
    * something and whose press is the warrant for them; drawn here they would be
    * a fully-formed claim about the shape of a run this page has not yet read —
@@ -134,7 +134,7 @@ export type InvestigationReplay =
    * that then ends without a terminal event becomes `connectionLost` on the
    * checklist itself (`withConnectionLost`), which is a fact about this
    * browser's own knowledge and never a claim about the run's real status
-   * (`PRODUCT_SPEC.md` §13). A reader who has six claims on screen must not
+   * (`PRODUCT_SPEC.md` §13). A reader who has seven claims on screen must not
    * have them replaced by a failure sentence because the connection dropped
    * afterwards.
    */
@@ -160,16 +160,16 @@ export interface UseInvestigationReplayResult {
    * ## Exactly one sentence class, and that is a decision Story 8.4 inherits
    *
    * `describeRunOutcome`'s own sentence, or {@link CONNECTION_LOST_SENTENCE} —
-   * never a per-step sentence, never a confidence count. This page draws six
+   * never a per-step sentence, never a confidence count. This page draws seven
    * claims at once from a replay; a transcript of the rows as they land would be
-   * six polite writes no listener can parse, which is the structural argument
+   * seven polite writes no listener can parse, which is the structural argument
    * Task 7.3.3 already made one surface over for replacing a transcript with a
    * summary. Story 8.4 adds the timeline to this page and inherits **one owned,
    * single-writer region** rather than discovering it needs one after a second
    * writer already exists.
    *
    * **A run where every step completed says nothing at all**, which is
-   * `run-outcome.ts`'s own `undefined` and its own recorded argument: six ticks
+   * `run-outcome.ts`'s own `undefined` and its own recorded argument: seven ticks
    * already say it on screen, and a line counting them is a second home for a
    * fact a reader can count. It is deliberately **not**
    * `use-investigation.ts`' confidence-count summary — that region belongs to a
@@ -453,7 +453,7 @@ export function useInvestigationReplay(
    * **Is this page holding a run that is genuinely in flight right now?** —
    * `use-investigation.ts`' own four conditions, in one place: a checklist
    * exists, it is not terminal, the connection has not been lost, and **any**
-   * step is `running` (never `steps[0]`, which on a six-step pipeline is the
+   * step is `running` (never `steps[0]`, which on a seven-step pipeline is the
    * row that finished first).
    */
   const runInFlight =

@@ -22,7 +22,7 @@ import {
 // ## Why a gated machine can run this
 //
 // Most of Epic 7 is unreachable on CI — 516 securities, zero bars, no
-// provider, so five of the pipeline's six steps refuse for ever. None of that
+// provider, so five of the pipeline's seven steps refuse for ever. None of that
 // matters here: a **refusal is an outcome**, the run completes, and
 // `GET /investigations` reports a status rather than a figure. This region is
 // the first surface in this epic whose whole subject is reachable on a store

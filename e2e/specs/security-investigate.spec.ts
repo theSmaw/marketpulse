@@ -36,8 +36,9 @@ import {
 
 const EXPLORER = "/securities/NVDA";
 
-// **The pipeline's own six steps, in the order `index.ts`' `investigationTools`
-// runs them** — the snapshot plus `EPIC.md`'s five named steps. Each sentence
+// **The pipeline's own seven steps, in the order `index.ts`' `investigationTools`
+// runs them** — the snapshot, `EPIC.md`'s five named steps, and Story 8.6's
+// industry-breadth step inserted beside its market-wide sibling (Task 8.6.1). Each sentence
 // is the owning tool's own `description`; the one home for every one of them is
 // that tool, and this list is a browser spec's copy of what it expects to read
 // on screen. The ORDER is asserted as well as the membership, because a
@@ -57,6 +58,13 @@ const STEPS = [
   // its `ok` arm, because breadth over a store with zero bars is an honest
   // count of zero over a stated denominator rather than a refusal.
   "Calculate market breadth",
+  // **The same quantity over one GICS industry group** (Task 8.6.1) — twenty
+  // securities for `NVDA` against technology's seventy-three — and **adjacent
+  // to the row above on purpose**: two populations of one quantity read as
+  // siblings only when they are next to each other. On this runner it answers
+  // `ok` with every count zero over a stated denominator, which is CI's
+  // permanent state and the correct answer rather than a shortfall.
+  "Calculate industry breadth",
   // **The compare-market step** (Task 7.2.6), and the one step in the pipeline
   // that reads a database. On this runner it completes by refusing — CI's store
   // has zero bars, so no tape has reached a frontier and the overlap is zero —
@@ -100,8 +108,8 @@ test("pressing Investigate paints every row immediately, then reaches complete w
   // "still queued" from "complete".
   //
   // **Scoped per step rather than counted over the region** (Task 7.2.7).
-  // The count alone was true of six rows in any order, with any six
-  // sentences — and with six real steps it cannot say WHICH step failed to
+  // The count alone was true of seven rows in any order, with any seven
+  // sentences — and with seven real steps it cannot say WHICH step failed to
   // finish. Each assertion below is a duration inside the row that carries
   // that step's own sentence, so a step left queued names itself.
   for (const [index, description] of STEPS.entries()) {
@@ -118,7 +126,7 @@ test("pressing Investigate paints every row immediately, then reaches complete w
     );
   }
 
-  // And nothing beyond the six — a seventh row would mean the client seeded
+  // And nothing beyond the seven — an eighth row would mean the client seeded
   // fewer than the pipeline runs and the reducer appended the remainder
   // mid-run, which is exactly the growth this task removed.
   await expect(region.locator("[data-step]")).toHaveCount(STEPS.length);
@@ -129,7 +137,7 @@ test("pressing Investigate paints every row immediately, then reaches complete w
   await expectNothingFailedToRender(page);
 });
 
-test("three rapid presses leave exactly one checklist of six rows, whatever the control said in between", async ({
+test("three rapid presses leave exactly one checklist of seven rows, whatever the control said in between", async ({
   page,
 }) => {
   await page.goto(EXPLORER);
@@ -148,8 +156,8 @@ test("three rapid presses leave exactly one checklist of six rows, whatever the 
   // no longer reachable from the UI at all: `start()` is wired to the control
   // only while the run is NOT in flight, so a press during a run is a `Stop`
   // press, and the next press is a legitimate second investigation. What is
-  // still true and still worth holding is the shape — one checklist, six
-  // rows, never a second seeded set of six appended beneath the first —
+  // still true and still worth holding is the shape — one checklist, seven
+  // rows, never a second seeded set of seven appended beneath the first —
   // which holds under every ordering these three presses can land in
   // (Story 7.2 measured the pipeline at p50 32.0 ms, so which state each
   // press meets is genuinely timing-dependent on a loaded runner).
@@ -165,7 +173,7 @@ test("three rapid presses leave exactly one checklist of six rows, whatever the 
 
   // Exactly one checklist, however many times the control was pressed.
   // **Both halves since Task 7.2.7**: one row per step (not two), and
-  // `STEPS.length` rows in total rather than a second seeded set of six
+  // `STEPS.length` rows in total rather than a second seeded set of seven
   // appended beneath the first, which is the shape a re-press that slipped
   // past the guard would take.
   await expect(region.getByText("Measure move", { exact: true })).toHaveCount(
@@ -208,7 +216,7 @@ test("a second press after completion keeps the prior claims on screen rather th
   // the case ADR 0028 forbids by name the moment a row carries a real
   // finding rather than a never-yet-answered placeholder. No `waitFor`
   // here deliberately: `resetForNewRun`'s paint is client-optimistic, in
-  // the same commit as the click, same as the six rows' own first paint
+  // the same commit as the click, same as the seven rows' own first paint
   // already is.
   await expect(firstRow.locator("p").nth(2)).toHaveText(
     claimBeforeSecondPress ?? "",

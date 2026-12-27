@@ -60,7 +60,7 @@ describe("comparisonSubjectFor", () => {
     ).toStrictEqual({ symbol: "NVDA" });
   });
 
-  it("accepts every claim kind the product has, so a seventh is a compile error rather than a silent drop", () => {
+  it("accepts every claim kind the product has, so an eighth is a compile error rather than a silent drop", () => {
     for (const kind of FINDING_TYPES) {
       expect(
         comparisonSubjectFor({ focused: true, kind, symbol: "NVDA" })?.kind,

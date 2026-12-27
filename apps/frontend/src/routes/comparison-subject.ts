@@ -45,7 +45,7 @@ export interface ComparisonSubject {
    * **Absent where the focused row has reported no claim yet** — queued,
    * running, `failed`, or a carried-forward row whose stale claim was dropped.
    * That is a fact about the **run** rather than about a claim, which is why it
-   * is the absence of this field rather than a seventh `FindingType`:
+   * is the absence of this field rather than an eighth `FindingType`:
    * `NO_CLAIM_ON_THIS_STEP` and the two `describeComparisonAbsence` sentences
    * say different things and this product already keeps them apart.
    */
@@ -56,7 +56,7 @@ export interface ComparisonSubject {
    * (Task 8.5.1).
    *
    * **Absent, never `undefined`-as-present**, which under
-   * `exactOptionalPropertyTypes` are different types: four of the six claim
+   * `exactOptionalPropertyTypes` are different types: five of the seven claim
    * kinds have no comparator at all, and a **refused** comparison carries none
    * either, because `createUnevidencedFinding` mints none by decision. The
    * region reads that absence beside a comparing kind as the refusal it is.

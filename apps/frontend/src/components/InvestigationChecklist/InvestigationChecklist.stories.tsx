@@ -176,14 +176,15 @@ const dropped: ChecklistState = {
 };
 
 /**
- * **The whole pipeline, mid-run — Task 7.2.7's own subject.** Six rows, which
+ * **The whole pipeline, mid-run — Task 7.2.7's own subject.** Seven rows since
+ * Task 8.6.1, which
  * is what a reader meets from the first frame after a press: `optimisticChecklist`
- * seeds `INVESTIGATION_STEP_COUNT` rows rather than one that grows into six, so
+ * seeds `INVESTIGATION_STEP_COUNT` rows rather than one that grows into seven, so
  * the checklist's HEIGHT is settled before any response arrives.
  *
- * The sentences below are the six tools' own `description`s copied for a
+ * The sentences below are the seven tools' own `description`s copied for a
  * workshop illustration; each one's single home is the tool that declares it
- * (`tool-return-percentile.ts` and five beside it), and nothing reads this
+ * (`tool-return-percentile.ts` and six beside it), and nothing reads this
  * story — a sentence that changes there and not here makes a story look dated,
  * never the product wrong.
  */
@@ -281,12 +282,30 @@ const wholePipeline: ChecklistState = {
       comparedWith: undefined,
       stale: false,
     },
+    // **The seventh row** (Task 8.6.1) — queued, like the one above it,
+    // because the industry-breadth step runs between market breadth and the
+    // correlation and this illustration is mid-run.
+    {
+      id: undefined,
+      description: undefined,
+      status: "queued",
+      startedAt: undefined,
+      completedAt: undefined,
+      durationMs: undefined,
+      claim: undefined,
+      confidence: undefined,
+      evidence: undefined,
+      findingId: undefined,
+      findingType: undefined,
+      comparedWith: undefined,
+      stale: false,
+    },
   ],
   runState: "running",
   connectionLost: false,
 };
 
-/** The same six rows as a reader meets them in the FIRST frame after the
+/** The same seven rows as a reader meets them in the FIRST frame after the
  * press — every one queued, every one holding room for a sentence that has
  * not arrived yet. */
 const wholePipelineQueued: ChecklistState = {
@@ -313,13 +332,38 @@ const wholePipelineQueued: ChecklistState = {
  * **One step failed, the rest unharmed — Task 7.5.1, and AC 8's own subject.**
  *
  * `compare_securities` threw; the three steps before it kept their claims,
- * the two after it ran normally, and the investigation completed. What to look
- * at: whether *succeeded*, *failed* and *never ran* are distinguishable at a
- * glance, and whether one `alert` triangle among five ticks reads as *this one
+ * the three after it ran normally, and the investigation completed. What to
+ * look at: whether *succeeded*, *failed* and *never ran* are distinguishable at
+ * a glance, and whether one `alert` triangle among six ticks reads as *this one
  * step could not be done* rather than as *something is wrong with the
  * product*. There is deliberately no `Retry?` — struck from this story at Gate
  * 1 — and no colour anywhere: the triangle is the whole encoding.
  */
+
+/**
+ * **The three rows after the failed one, in the pipeline's own order** — the
+ * description and claim each draws, named rather than derived from an index.
+ *
+ * One entry per row from position 4 onward, so adding an eighth tool is a
+ * missing entry (the row keeps its seeded description) rather than a row
+ * silently drawing the wrong tool's name.
+ */
+const TAIL_ROWS: readonly { description: string; claim: string }[] = [
+  {
+    description: "Calculate market breadth",
+    claim: "Market breadth — 214 up, 287 down of 501",
+  },
+  {
+    description: "Calculate industry breadth",
+    claim:
+      "Semiconductors & Semiconductor Equipment — 4 up, 16 down, 0 flat of 20",
+  },
+  {
+    description: "Calculate return correlation",
+    claim: "Market correlation — r = 0.78 against SPY over 60 sessions",
+  },
+];
+
 const oneStepFailed: ChecklistState = {
   ...wholePipeline,
   runState: "completed",
@@ -335,28 +379,30 @@ const oneStepFailed: ChecklistState = {
       };
     }
     if (index < 3) return step;
+    // **Keyed on the row rather than on `index === 4`** (Task 8.6.1). The
+    // branch this replaces read *market breadth at 4, correlation otherwise*,
+    // so the day a seventh tool went in at position 5 the sixth and seventh
+    // rows BOTH drew `Calculate return correlation` — a story that names a
+    // tool the pipeline does not run at that row, with nothing asserting it
+    // and nobody reading it but a person. The same defect shape this task
+    // found in `investigation-timeline-keyboard.spec.ts`: a position
+    // expressed as arithmetic over a count that moved.
+    const tail = TAIL_ROWS[index - 4];
     return {
       ...step,
       id: `step-${String(index + 1)}`,
-      description:
-        index === 4
-          ? "Calculate market breadth"
-          : "Calculate return correlation",
+      ...(tail ?? {}),
       status: "completed" as const,
       completedAt: "2026-11-30T14:00:00.003Z",
       durationMs: 1,
-      claim:
-        index === 4
-          ? "Market breadth — 214 up, 287 down of 501"
-          : "Market correlation — r = 0.78 against SPY over 60 sessions",
       confidence: "SUPPORTED" as const,
     };
   }),
 };
 
 /** Every step failed — AC 2's own limiting case, and still a `completed`
- * investigation. Worth a look because six triangles is the state that most
- * easily reads as a broken product rather than as six honest absences. */
+ * investigation. Worth a look because seven triangles is the state that most
+ * easily reads as a broken product rather than as seven honest absences. */
 const everyStepFailed: ChecklistState = {
   ...oneStepFailed,
   steps: oneStepFailed.steps.map((step, index) => ({
@@ -376,8 +422,8 @@ const everyStepFailed: ChecklistState = {
  * **A run the reader stopped, with steps that never started — Task 7.5.3, and
  * the common cancelled shape.**
  *
- * Three steps ran, three never did, and the investigation's own terminal event
- * was `INVESTIGATION_CANCELLED`. What to look at: whether the three
+ * Three steps ran, four never did, and the investigation's own terminal event
+ * was `INVESTIGATION_CANCELLED`. What to look at: whether the four
  * never-started rows read as *this never happened* rather than as *still
  * waiting* — the marker is deliberately the same dashed one a queued row
  * draws, so the `not run` word in the duration column and the sentence beneath
@@ -412,7 +458,7 @@ const stoppedWithStepsNeverRun: ChecklistState = {
  * **The narrower cancelled race — Task 7.5.3's second shape.**
  *
  * The step that was running when `Stop` was pressed finished anyway, because
- * the orchestrator never interrupts a call in flight (AC 1): four of six ran
+ * the orchestrator never interrupts a call in flight (AC 1): four of seven ran
  * rather than three. Visually it differs from {@link stoppedWithStepsNeverRun}
  * by one row and by one numeral, which is the point — the picture must not
  * claim three where four happened.
@@ -471,7 +517,7 @@ const orchestratorFailed: ChecklistState = {
  *
  * Refusal claims are the longest sentences this product draws and a zero-bar
  * store refuses every step, which is why the empty store is the measurement's
- * worst case — and why these six rows, rather than `WholePipeline`'s, are what
+ * worst case — and why these seven rows, rather than `WholePipeline`'s, are what
  * `pnpm probe` was pointed at.
  */
 const atTheCeiling = (level: Confidence): string =>
@@ -527,7 +573,7 @@ export const Queued: Story = {
     pastCoverThreshold: false,
   },
 };
-/** First paint, all six rows — Task 7.2.7's Done-when 1. */
+/** First paint, all seven rows — Task 7.2.7's Done-when 1. */
 export const SeededOnPress: Story = {
   args: {
     checklist: wholePipelineQueued,
@@ -735,8 +781,8 @@ export const Dropped: Story = {
  * not react at all. Without the sentence beneath the rows, that absence is
  * indistinguishable from the feature being broken.
  *
- * What to look at: whether a quiet, uncoloured, markerless sentence under six
- * completed rows reads as *this question does not arise for this security*
+ * What to look at: whether a quiet, uncoloured, markerless sentence under
+ * seven rows reads as *this question does not arise for this security*
  * rather than as a failure. It deliberately carries no `Marker` and spends no
  * ink from the status palette, and it is drawn only once a run has been pressed
  * — compare {@link Invisible}, where nothing has.

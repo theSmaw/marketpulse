@@ -99,7 +99,7 @@ export function describeEvidenceSource(source: string): string {
  * — so the totality guarantee `FINDING_TYPE_FOR_TOOL` gets is not available
  * here, and claiming one with an index signature would be the kind of guard
  * `CLAUDE.md` records going blind at the fifth tool. What stands in its place
- * is the verbatim fallback: a seventh tool with a new bare source draws its own
+ * is the verbatim fallback: an eighth tool with a new bare source draws its own
  * slug rather than nothing.
  */
 const NAMED_SOURCES: Readonly<Record<string, string>> = {

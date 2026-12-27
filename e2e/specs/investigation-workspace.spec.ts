@@ -36,7 +36,7 @@ import { backendOrigin } from "../support/pair.js";
 // All of it, which is unusual for this product: the workspace draws a **run**,
 // and a run is a fact about this process rather than about the tape. CI's store
 // has zero bars and no provider, so every tool refuses — but a refusal is an
-// outcome with a duration and a claim, not a throw, so six rows complete here
+// outcome with a duration and a claim, not a throw, so seven rows complete here
 // exactly as they do on the deployment (`security-investigate.spec.ts`' own
 // account). What no machine can check is whether the single-column page reads
 // well, which is `pnpm probe`'s and a person's.
@@ -53,11 +53,11 @@ const TAB_STOP_SUBJECT = "MDLZ";
  * event. */
 const DEGRADED_SUBJECT = "KMB";
 
-/** The pipeline's own six steps — `INVESTIGATION_STEP_COUNT`, which this
+/** The pipeline's own seven steps — `INVESTIGATION_STEP_COUNT`, which this
  * package cannot import (the frontend's module graph is not in this program).
  * `security-investigate.spec.ts` names each sentence; what matters here is the
- * count. */
-const STEP_COUNT = 6;
+ * count. Six until Task 8.6.1 inserted the industry-breadth step. */
+const STEP_COUNT = 7;
 
 /**
  * **One clause of each attachment sentence**, never the whole paragraph.
@@ -119,7 +119,8 @@ function findings(page: Page) {
  * completed*.
  *
  * Measured rather than assumed, and it is an environment difference this spec
- * must not be sensitive to: the sixth step is the only one that reads
+ * must not be sensitive to: the correlation step (the seventh since Task
+ * 8.6.1) is the only one that reads
  * `market_bars`, so on CI — a reachable store with zero bars — it **refuses**,
  * which is a `completed` row with a duration, while on a developer's machine
  * with no database reachable at all it **throws**, which is `STEP_FAILED` and a
@@ -194,7 +195,7 @@ test("pressing Investigate and following the new link lands on that run's own wo
 
 // --- AC 2 and AC 3: the replay, and the reload ---
 
-test("a finished run replays its six claims, and a reload draws the identical ones", async ({
+test("a finished run replays its seven claims, and a reload draws the identical ones", async ({
   page,
 }) => {
   const id = await startRun(page, REPLAY_SUBJECT);
@@ -329,7 +330,7 @@ test("a stream that stops mid-run says nothing more is arriving, not that the ru
 
   await page.goto(`/investigations/${id}`);
 
-  // The checklist is on screen and KEEPS its claims — a reader holding six
+  // The checklist is on screen and KEEPS its claims — a reader holding seven
   // rows must not have them replaced by a failure sentence because the
   // connection dropped afterwards.
   await expect(page.locator("[data-step]")).toHaveCount(STEP_COUNT, {
@@ -385,7 +386,7 @@ test("a wait with nothing back yet draws a cover rather than a claim or a senten
   await expect(findings(page).locator('div[aria-hidden="true"]')).toHaveCount(
     1,
   );
-  // No rows: six blank placeholder rows here would be a fully-formed claim
+  // No rows: seven blank placeholder rows here would be a fully-formed claim
   // about the shape of a run this page has not read.
   await expect(page.locator("[data-step]")).toHaveCount(0);
   await expect(page.getByText(NOT_HELD)).toHaveCount(0);
@@ -395,7 +396,7 @@ test("a wait with nothing back yet draws a cover rather than a claim or a senten
 
   // **And the held state resolves into the real one**, which is what keeps the
   // assertions above from passing against a page that is simply broken: the
-  // same request, released, draws the run's own six rows.
+  // same request, released, draws the run's own seven rows.
   release();
   await expect(page.locator("[data-step]")).toHaveCount(STEP_COUNT, {
     timeout: 10_000,

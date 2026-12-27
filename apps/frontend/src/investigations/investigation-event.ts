@@ -457,7 +457,7 @@ function isConfidence(value: unknown): value is Confidence {
 }
 
 /**
- * **One of the six claim kinds this bundle knows** (Task 8.5.1).
+ * **One of the seven claim kinds this bundle knows** (Task 8.5.1).
  *
  * {@link isConfidence}'s own shape and its own reason, read off the SHARED
  * `FINDING_TYPES` rather than a local seventh copy: a claim kind is a closed
@@ -629,7 +629,7 @@ export function readInvestigationEvent(
       // rule reaching a second field rather than a new decision.
       //
       // **`comparedWith` is absent rather than empty where there is none** —
-      // four of the six kinds compare nothing, and the backend omits the key
+      // five of the seven kinds compare nothing, and the backend omits the key
       // instead of sending `null`, so this omits it too and a reader asks
       // `"comparedWith" in finding`. It is not re-narrowed against the
       // universe here; a ticker is checked where a surface uses it.

@@ -1817,7 +1817,7 @@ if (invokedDirectly) {
     // **A settle, and NOT a guarantee that the runs have finished.** Story
     // 7.2 measured the six-step pipeline at p50 32.0 ms — but that is a warm
     // pipeline against a populated store, and this harness drives
-    // `marketpulse_bare`, where five of the six steps refuse on an absent
+    // `marketpulse_bare`, where five of the seven steps refuse on an absent
     // read, and a bare store's first runs have been observed still `running`
     // well past it. So the statuses below are **whatever the store says at
     // this instant**, recorded rather than asserted, and the byte figure

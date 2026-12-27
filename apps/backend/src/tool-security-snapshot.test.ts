@@ -237,8 +237,8 @@ describe("toSecuritySnapshotFinding", () => {
   it("produces pairwise-DISTINCT claims across every arm it can reach", async () => {
     // **Done-when 2 / AC 10, and the defect it catches is a claim templated
     // from the tool's NAME rather than from its outcome.** On a zero-bar
-    // store — CI's permanent state — every step refuses, so six rows reading
-    // six identical labels would look exactly like six rows reading six
+    // store — CI's permanent state — every step refuses, so seven rows reading
+    // seven identical labels would look exactly like seven rows reading seven
     // measurements, and no gated machine could tell them apart.
     const empty = createCurrentMarketState({ now: () => READ_AT });
     const emptyTool = createSecuritySnapshotTool(empty, new Set([NVDA]));

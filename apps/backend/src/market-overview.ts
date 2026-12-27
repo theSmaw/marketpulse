@@ -666,6 +666,39 @@ export interface OverviewPass {
    * entries the sections threw away.
    */
   readonly figureOf: (symbol: string) => WireOverviewFigure | undefined;
+  /**
+   * **This pass's breadth count over one GICS industry group** (Task 8.6.1) —
+   * {@link figureOf}'s sibling, and a **tally out, never entries**.
+   *
+   * Computed **lazily** out of the eligibility pass this frame's own
+   * `Market breadth` section was tallied from, so there is no second join, no
+   * second `asOf`, no second eligibility predicate and no `market_bars` read.
+   * The answer is a subset of the market count on the same frame by
+   * construction.
+   *
+   * The arithmetic itself is `market-breadth.ts`' `industryBreadth`, handed to
+   * {@link overviewPassOf} as an argument rather than imported here — see that
+   * function for the two guarantees that buys.
+   *
+   * ## It hands out a `WireMarketBreadth` and never a `MarketOverviewEntry`
+   *
+   * For this interface's own stated reason one paragraph up: an entry carries
+   * a {@link BarSource}, which stays behind this module's door. A consumer
+   * that cannot see an entry structurally cannot grade a security — the same
+   * guarantee `MarketBreadthReading` gets from declaring no symbol.
+   *
+   * ## Keyed on the industry's NAME, not the `Set`'s identity
+   *
+   * `figureOf`'s memo keys on the string it is handed; identity-keying a `Set`
+   * would mirror that literally and be correct only while every caller
+   * presents the same instance — a caller constructing one inline would miss
+   * the memo silently, with a correct answer and no reuse. The name is
+   * self-documenting and survives that, so both travel together.
+   */
+  readonly industryBreadthOf: (
+    industry: string,
+    members: ReadonlySet<string>,
+  ) => WireMarketBreadth;
 }
 
 /**
@@ -691,17 +724,64 @@ export interface OverviewPass {
  * that cost ~1,000 comparisons. The two answers are memoised for the pass's
  * own lifetime, which is what makes *the subject and its benchmark came from
  * one pass* true even if a caller asks twice.
+ *
+ * ## The tally arrives as an ARGUMENT, and that is two guarantees rather than
+ * ## a style (Task 8.6.1, amended at review)
+ *
+ * {@link countIndustry} is `market-breadth.ts`' `industryBreadth`, passed in
+ * by `index.ts` — `closesAsOf`, `sectorLadderStep` and `excessReferenceOf`'s
+ * own idiom at this exact seam, inherited rather than invented.
+ *
+ * The first draft imported it instead, which **worked** — both sides are
+ * hoisted `export function`s called lazily — and was still wrong twice over.
+ * It would have been the **first value-import cycle in the whole repository**
+ * (`apps/backend/src`, `apps/frontend/src` and `packages/shared/src` have
+ * none), in a tree with no `import/no-cycle` rule and no written convention to
+ * notice the next one, which may not be benign. And it forced a **per-name
+ * carve-out** in `breadth-is-counted-over-the-equities-alone`, whose own
+ * comment says in terms that *"`market-overview.ts` is deliberately NOT
+ * exempt"* — so the one file whose guard says it has no exemption would have
+ * been the one file with one. An argument needs neither: this module names
+ * `industryBreadth` nowhere, so that check keeps one home set for all three
+ * names and its comment stays literally true.
  */
-export function overviewPassOf(inputs: WireMarketOverviewInputs): OverviewPass {
+export function overviewPassOf(
+  inputs: WireMarketOverviewInputs,
+  /**
+   * How a group's breadth is counted — `market-breadth.ts`' `industryBreadth`.
+   * **Required rather than optional**, so a call site that forgets it is a
+   * `tsc -b` failure rather than a pass whose accessor throws when a tool
+   * finally asks.
+   */
+  countIndustry: (
+    eligible: EligibleMoves,
+    members: ReadonlySet<string>,
+  ) => WireMarketBreadth,
+): OverviewPass {
   const frame = toWireMarketOverview(inputs);
 
   // **Read by nothing.** See the docblock: a focused security's tape is not
   // this frame's provenance.
   const aside: MarketFeed[] = [];
   const figures = new Map<string, WireOverviewFigure>();
+  // Keyed on the industry's own name — see {@link OverviewPass.industryBreadthOf}
+  // for why not on the `Set`'s identity.
+  const breadths = new Map<string, WireMarketBreadth>();
 
   return {
     frame,
+    // **One delegating line**, to the injected tally: this module names no
+    // counting function at all, which is what keeps
+    // `breadth-is-counted-over-the-equities-alone`'s own comment —
+    // *"`market-overview.ts` is deliberately NOT exempt"* — literally true.
+    industryBreadthOf(industry, members) {
+      const held = breadths.get(industry);
+      if (held !== undefined) return held;
+
+      const counted = countIndustry(inputs.movers, members);
+      breadths.set(industry, counted);
+      return counted;
+    },
     figureOf(symbol) {
       const held = figures.get(symbol);
       if (held !== undefined) return held;

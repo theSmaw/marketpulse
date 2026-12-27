@@ -110,10 +110,10 @@ describe("applyInvestigationEvent", () => {
   });
 
   it("fills the seeded rows in order, one per step, without growing the list", () => {
-    // Six steps, started and completed in the order the orchestrator runs
+    // Every step, started and completed in the order the orchestrator runs
     // them — the shape Task 7.2.7 cares about: the row COUNT never moves,
-    // which is what stops the panel beneath this checklist stepping six
-    // times during one run.
+    // which is what stops the panel beneath this checklist stepping once per
+    // step during one run.
     let state = applyInvestigationEvent(optimisticChecklist("NVDA"), BASE);
 
     for (let index = 0; index < INVESTIGATION_STEP_COUNT; index += 1) {
@@ -151,17 +151,21 @@ describe("applyInvestigationEvent", () => {
     }
 
     expect(state.steps).toHaveLength(INVESTIGATION_STEP_COUNT);
-    expect(state.steps.map((step) => step.description)).toStrictEqual([
-      "Step 1",
-      "Step 2",
-      "Step 3",
-      "Step 4",
-      "Step 5",
-      "Step 6",
-    ]);
-    expect(state.steps.map((step) => step.durationMs)).toStrictEqual([
-      1, 2, 3, 4, 5, 6,
-    ]);
+    // **Derived from the constant rather than listed** (Task 8.6.1): the loop
+    // above is driven by `INVESTIGATION_STEP_COUNT`, so a literal list here is
+    // a second copy of the pipeline's length that goes stale on its own.
+    expect(state.steps.map((step) => step.description)).toStrictEqual(
+      Array.from(
+        { length: INVESTIGATION_STEP_COUNT },
+        (_unused, index) => `Step ${String(index + 1)}`,
+      ),
+    );
+    expect(state.steps.map((step) => step.durationMs)).toStrictEqual(
+      Array.from(
+        { length: INVESTIGATION_STEP_COUNT },
+        (_unused, index) => index + 1,
+      ),
+    );
   });
 
   it("TOOL_CALL_STARTED and TOOL_CALL_COMPLETED do not change the checklist", () => {
@@ -1115,8 +1119,8 @@ describe("the run-level state, widened from a boolean (Task 7.5.2)", () => {
 });
 
 describe("applyInvestigationEvent — INVESTIGATION_CANCELLED (Task 7.5.2)", () => {
-  /** A run with one completed row, one failed row and four never started —
-   * the exact shape a `Stop` press on the real six-step pipeline leaves. */
+  /** A run with one completed row, one failed row and five never started —
+   * the exact shape a `Stop` press on the real seven-step pipeline leaves. */
   function partlyRun(): ChecklistState {
     let state = optimisticChecklist("NVDA");
     for (const [index, stepId] of ["step-1", "step-2"].entries()) {
@@ -1181,7 +1185,7 @@ describe("applyInvestigationEvent — INVESTIGATION_CANCELLED (Task 7.5.2)", () 
       cancelled({
         completedStepCount: 1,
         failedStepCount: 1,
-        notRunStepCount: 4,
+        notRunStepCount: INVESTIGATION_STEP_COUNT - 2,
       }),
     );
 
@@ -1190,7 +1194,7 @@ describe("applyInvestigationEvent — INVESTIGATION_CANCELLED (Task 7.5.2)", () 
     expect(after.connectionLost).toBe(false);
     // **Nothing already drawn disappears or is marked invalid.** The completed
     // row keeps its claim and its duration, the failed row keeps its status,
-    // and the four that never started stay `queued` — never a fifth row state.
+    // and every row that never started stays `queued` — never a fifth state.
     expect(after.steps).toStrictEqual(before.steps);
   });
 
@@ -1202,7 +1206,10 @@ describe("applyInvestigationEvent — INVESTIGATION_CANCELLED (Task 7.5.2)", () 
     const event = cancelled({
       completedStepCount: 1,
       failedStepCount: 1,
-      notRunStepCount: 4,
+      // **Derived, never a literal** (Task 8.6.1) — `partlyRun()` seeds
+      // `INVESTIGATION_STEP_COUNT` rows and drives two of them, so *the rest*
+      // is the count this event has to agree with.
+      notRunStepCount: INVESTIGATION_STEP_COUNT - 2,
     });
     const after = applyInvestigationEvent(partlyRun(), event);
     if (event.type !== "INVESTIGATION_CANCELLED") {
@@ -1231,7 +1238,7 @@ describe("applyInvestigationEvent — INVESTIGATION_CANCELLED (Task 7.5.2)", () 
       cancelled({
         completedStepCount: 1,
         failedStepCount: 1,
-        notRunStepCount: 4,
+        notRunStepCount: INVESTIGATION_STEP_COUNT - 2,
       }),
     );
 
@@ -1245,7 +1252,7 @@ describe("applyInvestigationEvent — INVESTIGATION_CANCELLED (Task 7.5.2)", () 
       cancelled({
         completedStepCount: 1,
         failedStepCount: 1,
-        notRunStepCount: 4,
+        notRunStepCount: INVESTIGATION_STEP_COUNT - 2,
       }),
     );
 

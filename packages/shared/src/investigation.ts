@@ -162,6 +162,22 @@ export const TOOL_NAMES = [
   // ticker at all — breadth is a group fact, and AC 5's *never a verdict on
   // the investigated security* is held by that absence.
   "get_market_breadth",
+  // Story 8.6's industry-breadth step (Task 8.6.1) — `industryBreadth` read
+  // through the tool contract, off the same retained overview pass
+  // `get_market_breadth` reads, so the two counts are a subset and a superset
+  // of one pass rather than two answers at two instants. **Beside its sibling
+  // rather than at the end of this list**: two populations of one quantity
+  // read as siblings only when they are adjacent, which is what tells a reader
+  // of a seven-row checklist what the difference between the two rows is.
+  //
+  // `get_` rather than `calculate_` for `get_market_breadth`'s own stated
+  // reason, and `industry` rather than `sector` because this product has no
+  // `semiconductors` sector: the population is the GICS **industry group**,
+  // twenty securities for `NVDA` against technology's seventy-three. It is the
+  // only tool in this list whose `Input` carries a ticker while its `Output`
+  // declares none — the subject scopes the population and is never graded by
+  // it.
+  "get_industry_breadth",
   // Story 7.2's compare-market step (Task 7.2.6) — a Pearson correlation
   // between the investigated security and the broad-market proxy, computed
   // **on demand** over the same 60-session grid Story 6.5's nightly pass
@@ -316,11 +332,21 @@ export type ToolRefusal = (typeof TOOL_REFUSALS)[number];
  *   `excess-move.ts`, because it is not an excess-move word — it belongs to
  *   `calculate_rolling_correlation` (Task 7.2.6), which reuses this union
  *   unchanged rather than deriving its own shape.
+ * - `no-industry` — the security carries no GICS **industry group** at all.
+ *   **15 of 516** today, and that figure is the whole reason this is a fourth
+ *   word rather than a reuse of the first (Task 8.6.1, counted rather than
+ *   read off a criterion that said four): `industry` is `null` for the eleven
+ *   **sector SPDRs** as well as the four index ETFs, and `XLK` carries
+ *   `sector: "technology"` **with** `industry: null`. So `no-sector` would
+ *   claim a security has no sector when it demonstrably has one — Task 3.4.9's
+ *   *two true halves, one contradiction* met again — and the honest detection
+ *   rule is the null itself, never a ticker list and never a `kind` branch.
  */
 export const TOOL_INAPPLICABILITIES = [
   "no-sector",
   "is-benchmark",
   "is-the-market-proxy",
+  "no-industry",
 ] as const;
 
 export type ToolInapplicability = (typeof TOOL_INAPPLICABILITIES)[number];

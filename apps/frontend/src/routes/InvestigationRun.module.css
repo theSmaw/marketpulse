@@ -37,7 +37,7 @@
  * The four widths this product tests are 1440, 1024, 768 and 390, and three of
  * them are below this line. That is the decision rather than an oversight: the
  * chart this column exists for draws a legend above a plot with two series in
- * it, and splitting 1024 px of page between six claim rows and a plot leaves
+ * it, and splitting 1024 px of page between seven claim rows and a plot leaves
  * neither legible. `MarketOverview.module.css`' own grid collapses for the same
  * reason at its own two lines, and the figure there is likewise a width at which
  * a picture stops being a picture of anything.
@@ -70,7 +70,7 @@
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     /*
      * **`start`, so the two panels do not stretch to one another's height.**
-     * The findings panel grows with six rows and six open evidence cards; the
+     * The findings panel grows with seven rows and seven open evidence cards; the
      * comparison panel holds one sentence today and a plot later. Stretched,
      * the shorter of the two would draw a tall empty box beneath its content —
      * a surface claiming room it has nothing to put in, which is the hatch

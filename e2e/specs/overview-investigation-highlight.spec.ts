@@ -10,8 +10,8 @@ import { backendOrigin } from "../support/pair.js";
 // ## Why a gated machine can run this at all
 //
 // Most of Epic 7 is unreachable on CI: the store has 516 securities and zero
-// bars and there is no provider, so five of the pipeline's six steps refuse
-// for ever. This one is not, by Story 7.4's own AC 3: the orchestrator asks
+// bars and there is no provider, so five of the pipeline's seven steps refuse
+// for ever (the two breadth counts answer an honest zero rather than refusing). This one is not, by Story 7.4's own AC 3: the orchestrator asks
 // for the command **regardless of the peer-comparison step's own outcome**,
 // deriving it from the subject's curated sector rather than from anything
 // measured — so a `highlightNodes` command is produced on a zero-bar store
@@ -39,6 +39,12 @@ const EXPLORER = "/securities/NVDA";
 /** The peer-comparison step, by the sentence its own tool owns. */
 const COMPARE_STEP = "Compare against sector benchmark";
 
+/** The pipeline's own seven steps — `INVESTIGATION_STEP_COUNT`, which this
+ * package cannot import. Named here rather than spelled at the one assertion
+ * that reads it, because a literal is what a grep for the constant misses
+ * (Task 8.6.1). */
+const STEP_COUNT = 7;
+
 /**
  * **Run an investigation on `/securities/NVDA` and arrive on `/` with its
  * highlight in force** — the journey the first test asserts, as a helper the
@@ -63,7 +69,7 @@ async function highlightOnTheOverview(page: Page): Promise<string> {
   // **Wait for the step the command is sequenced BEHIND, completed.**
   // `scripted-agent-provider.ts` appends the command after that step's own
   // `STEP_COMPLETED`, so a reader must not meet the consequence before the
-  // step has finished — and the six rows are painted client-optimistically
+  // step has finished — and the seven rows are painted client-optimistically
   // in the same frame as the press, so the row's own presence proves nothing
   // at all. A duration is what distinguishes *queued* from *complete*
   // (`security-investigate.spec.ts`' own account), and waiting on it is what
@@ -547,7 +553,9 @@ test("the cancel route is reachable, idempotent, 404s an unknown id, and the str
 // **What this deliberately does NOT claim, and cannot.** That the cancel
 // arrived in time to stop a step — Task 7.5.2 measured `POST /investigations`
 // at 24.9 ms against a cancel answered at 28.3 ms, with all six steps already
-// started, 5 of 5 times. And that a step FAILED: no tool in this pipeline
+// started, 5 of 5 times (six, at the time — the pipeline has run seven since
+// Task 8.6.1, and the measurement above is left exactly as it was taken).
+// And that a step FAILED: no tool in this pipeline
 // throws on any store this product has (CI's has zero bars and no provider, so
 // every tool refuses, which is an outcome rather than a throw). So the
 // partly-failed and stopped pictures are unreachable from a browser, and this
@@ -584,7 +592,10 @@ test("a settled run draws no outcome sentence, and a stop request changes nothin
         (row) => `${row.getAttribute("data-step") ?? "?"}|${row.textContent}`,
       ),
     );
-  expect(rowsBefore).toHaveLength(6);
+  // **The constant, not a literal** (Task 8.6.1) — this was the second
+  // hard-coded `6` in this file that a grep for `STEP_COUNT` missed, and the
+  // one a scoped run would never have reached.
+  expect(rowsBefore).toHaveLength(STEP_COUNT);
   // Every tool answers on this store — refusals are outcomes, not throws — so
   // the run completed with nothing failed, which is the one shape that draws
   // no sentence at all.
@@ -602,7 +613,11 @@ test("a settled run draws no outcome sentence, and a stop request changes nothin
 
   // Nothing already drawn disappeared, was marked invalid, or grew a sentence
   // about a stop that stopped nothing.
-  await expect(region.locator("[data-step]")).toHaveCount(6);
+  // **`STEP_COUNT`, not a literal** (Task 8.6.1) — this assertion was a
+  // hard-coded `6` that a grep for the constant missed entirely when the
+  // pipeline grew a seventh tool, which is the exact defect
+  // `the-checklist-seeds-one-row-per-tool` guards one process over.
+  await expect(region.locator("[data-step]")).toHaveCount(STEP_COUNT);
   expect(
     await region
       .locator("[data-step]")

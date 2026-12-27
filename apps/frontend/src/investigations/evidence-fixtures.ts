@@ -55,7 +55,8 @@ import type { StepEvidenceView } from "./investigation-checklist-state.js";
 // exact case AC 5 names, available on any machine.
 //
 // The other four are refusals with **four distinct words**, all four below.
-// The sixth step (`calculate_rolling_correlation`, the only one reading
+// The sixth step of that run (`calculate_rolling_correlation` — the seventh
+// since Task 8.6.1, and still the only one reading
 // `market_bars`) throws rather than refusing with no database, so it produces
 // **no finding at all** — `STEP_FAILED`, which is why a row in that state grows
 // no disclosure: there is nothing for it to disclose.

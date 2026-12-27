@@ -1082,6 +1082,78 @@ export const sectorEtfTickers = (
 };
 
 /**
+ * **One security's GICS industry group, with every other active equity in
+ * it** (Task 8.6.1).
+ *
+ * The group's own curated name travels beside the set because the accessor
+ * that counts over it memoises on that name — see
+ * `OverviewPass.industryBreadthOf`.
+ */
+export interface IndustryMembership {
+  readonly industry: string;
+  readonly members: ReadonlySet<string>;
+}
+
+/**
+ * **Which active equities share each security's industry group** (Task
+ * 8.6.1) — `get_industry_breadth`'s population, resolved once per process
+ * from the curated file.
+ *
+ * ## The population is {@link equityTickers}' own, by the same two predicates
+ *
+ * `kind === "equity"` **and** `status === "active"`, through
+ * {@link trackedSecurities} — so the set is already the right population
+ * rather than being narrowed afterwards, and the count this feeds is a subset
+ * of the same market count `Market breadth` draws rather than a differently-
+ * filtered neighbour of it. A security with `industry: null` gets **no entry
+ * at all**, which is what lets the tool answer `inapplicable` on an absent
+ * lookup rather than on a `kind` branch or a ticker list.
+ *
+ * ## Fifteen securities are absent, and eleven of them have a sector
+ *
+ * The four index ETFs and the eleven sector SPDRs all carry `industry: null`;
+ * `XLK` carries `sector: "technology"` with it. That is why
+ * `TOOL_INAPPLICABILITIES` needed a fourth word rather than reusing
+ * `no-sector` — and why the two `kind`s are excluded here by the equity
+ * predicate rather than by naming them.
+ *
+ * **Nothing here spells a count**, for {@link equityTickers}' own reason: a
+ * literal beside a curated list becomes a contract somebody reads.
+ */
+export const industryMemberships = (
+  universe: readonly Security[] = UNIVERSE,
+): ReadonlyMap<string, IndustryMembership> => {
+  const groups = new Map<string, Set<string>>();
+
+  const equities = trackedSecurities(universe).filter(
+    (security) => security.kind === "equity",
+  );
+
+  for (const security of equities) {
+    if (security.industry === null) continue;
+    const held = groups.get(security.industry);
+    if (held === undefined)
+      groups.set(security.industry, new Set([security.symbol]));
+    else held.add(security.symbol);
+  }
+
+  const memberships = new Map<string, IndustryMembership>();
+
+  for (const security of equities) {
+    const industry = security.industry;
+    if (industry === null) continue;
+    const members = groups.get(industry);
+    // Unreachable — the loop above wrote one for every non-null industry on
+    // this same array — and answered rather than asserted, because a dead
+    // branch that would be wrong if it ran is worse than one that is right.
+    if (members === undefined) continue;
+    memberships.set(security.symbol, { industry, members });
+  }
+
+  return memberships;
+};
+
+/**
  * The tracked symbols as a set, for membership tests.
  *
  * A `Set` rather than an array because both callers ask *is this symbol one of

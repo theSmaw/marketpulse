@@ -395,3 +395,66 @@ export function marketBreadth(eligible: EligibleMoves): WireMarketBreadth {
     ? { basis: "observed", ...counts, windowMinutes: qualifier.windowMinutes }
     : { basis: "session", ...counts, session: qualifier.session };
 }
+
+/**
+ * **How broad the move is inside ONE GICS industry group** (Task 8.6.1) —
+ * {@link marketBreadth}'s own tally, filtered to a membership set, over the
+ * **same** eligibility pass.
+ *
+ * ## It lives here rather than in `market-overview.ts`, and that is a guard
+ * ## rather than a preference
+ *
+ * `breadth-is-counted-over-the-equities-alone` permits exactly two homes for a
+ * breadth count — this module, which defines them, and `index.ts`, the one
+ * producer — and its own comment says `market-overview.ts` *"is deliberately
+ * **NOT** exempt — it declares the entry type the count is taken over and must
+ * not acquire a count of its own."* So the arithmetic is here, reusing
+ * {@link tally} and the pass's own {@link MoveQualifier}, and
+ * `overviewPassOf`'s accessor delegates to it in one line. That check now
+ * carries a **per-name home map** so this export is guarded too, with
+ * `market-overview.ts` permitted **for this name alone** — admitting it to the
+ * shared allowlist would reopen the market-wide count to a second site.
+ *
+ * ## The denominator is `members.size`, never `eligible.tracked`
+ *
+ * `EligibleMoves.tracked` is the **501 equities**, so inheriting it would
+ * publish `0 of 501 measured` for a twenty-member group — three counts
+ * correct, the denominator a lie, everything well-formed and nothing failing.
+ * The set is the population and the set's own size is what the three counts
+ * are a part of.
+ *
+ * ## One pass, so the two counts cannot contradict each other
+ *
+ * The moves are the array {@link marketBreadth} tallies, filtered by
+ * membership — not a second eligibility pass, not a second `asOf` and not a
+ * second window. The industry count is therefore a **subset** of the market
+ * count by construction rather than by two filters agreeing, which is what
+ * makes the two rows of one checklist structurally unable to disagree.
+ *
+ * A security in the set that was never heard from is in no bucket and outside
+ * `measured`, exactly as it is market-wide: *we counted and heard nothing* is
+ * a true answer over a stated denominator, and it is CI's and every
+ * unbackfilled store's permanent one.
+ */
+export function industryBreadth(
+  eligible: EligibleMoves,
+  members: ReadonlySet<string>,
+): WireMarketBreadth {
+  const counts = {
+    ...tally(
+      eligible.moves
+        .filter((move) => members.has(move.entry.symbol))
+        .map((move) => move.percent),
+    ),
+    tracked: members.size,
+  };
+
+  const qualifier = eligible.qualifier;
+
+  // A branch rather than a spread of the union, for {@link marketBreadth}'s
+  // own recorded reason: spreading one would leave *which fields a member
+  // carries* to inference, which is what ADR 0031's field maps exist to stop.
+  return qualifier.basis === "observed"
+    ? { basis: "observed", ...counts, windowMinutes: qualifier.windowMinutes }
+    : { basis: "session", ...counts, session: qualifier.session };
+}

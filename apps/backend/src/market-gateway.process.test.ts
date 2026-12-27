@@ -219,6 +219,12 @@ const passOf = (
 ): OverviewPass => ({
   frame,
   figureOf: (symbol) => figuresBySymbol[symbol],
+  // The gateway never asks a pass for a count — it decides *when* a browser
+  // is told something and not *what* is true — so this stand-in throws rather
+  // than furnishing a figure nothing here should be reading (Task 8.6.1).
+  industryBreadthOf: () => {
+    throw new Error("the gateway reads no breadth count off a pass");
+  },
 });
 
 /** A refusal, which is what a gateway with no trailing window behind it owes. */
