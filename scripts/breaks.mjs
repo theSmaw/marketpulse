@@ -7893,9 +7893,17 @@ export const BREAKS = [
       "in the shipped backend; and the reducer reaching `updateStep` before " +
       'it tests `"composed" in finding`. A multi-clause guard needs its ' +
       "clause read, not only its verdict line — check WHICH one failed.\n\n" +
-      "**The plant KEEPS the found line and rewrites only the type** " +
-      "(2026-10-16's rule in its narrow form: the `find` text survives its " +
-      "own break, because the parameter name is what is anchored on).",
+      "**The plant REPLACES the found line rather than appending beside it, " +
+      "and that is a stated exception to 2026-10-16's rule rather than an " +
+      "oversight.** The substitution deletes the `find` text, so " +
+      "`every-break-can-still-land` would be the thing that went red if the " +
+      "restore ever failed — it does not, because `break-verify.mjs` restores " +
+      "from the file's own recorded text and checksums both sides, and the " +
+      "entry lands clean. It is an exception because the defect IS the type " +
+      "being different: there is no version of this plant that keeps the " +
+      "narrowed stamp and still widens it. **Corrected 2026-12-27 — this " +
+      "paragraph previously claimed the plant keeps the found line, which is " +
+      "the opposite of what it does, while quoting the rule it breaks.**",
     file: "packages/shared/src/finding.ts",
     find: '  stamp: Pick<FindingStamp, "findingId">,\n): SynthesisFinding {',
     replace: "  stamp: FindingStamp,\n): SynthesisFinding {",
@@ -7927,10 +7935,9 @@ export const BREAKS = [
       "the moment the new parameter is optional or the caller passes a " +
       "zero-count reading, which on CI's zero-bar store is every call.",
     file: "packages/shared/src/synthesis-claim.ts",
-    find: "export const synthesisClaim = (industry: string): string =>",
+    find: "  relation: SynthesisRelation,\n): string =>",
     replace:
-      "export const synthesisClaim = (\n" +
-      "  industry: string,\n" +
+      "  relation: SynthesisRelation,\n" +
       "  // pnpm break: reverted automatically\n" +
       "  counts: { readonly advancing: number },\n" +
       "): string =>",
@@ -7971,6 +7978,41 @@ export const BREAKS = [
       '  "get_industry_breadth",\n' +
       "  // pnpm break: reverted automatically\n" +
       '  "synthesize_finding",',
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "the-synthesiser-is-not-a-tool",
+  },
+  {
+    name: "a-second-channel-into-the-synthesiser",
+    proves:
+      "`the-synthesiser-is-not-a-tool`'s NEGATIVE clause goes red on a second " +
+      "channel into `FindingSynthesiser.compose` — the widening the positive " +
+      "clause beside it cannot see.\n\n" +
+      "**This break exists because the guard did not hold shut** (found " +
+      "2026-12-27 by this task's own review). The clause that shipped first " +
+      "asserted `compose` HAS `findings: readonly Finding[]`; it said nothing " +
+      "whatever about a **second** parameter beside it, so the widening it " +
+      "was written to prevent — the orchestrator handing this producer the " +
+      "step list, or a tool's own `ToolOutcome` — left the run reporting " +
+      "`110 invariants hold.` and exit 0.\n\n" +
+      "**The plant is the obvious widening, and it is obvious for a good " +
+      "reason.** The composed claim needs each side's own direction, and the " +
+      "first place an author looks for one is the step whose tool measured " +
+      "it. The shipped answer is the opposite door — `Finding.direction`, the " +
+      "machine-readable half of a sign the source claim already prints, which " +
+      "needs no second channel at all — so this plant is the road not taken " +
+      "rather than a hypothetical.\n\n" +
+      "**Nothing else sees it.** `tsc -b` is happy with a parameter the one " +
+      "call site supplies, every test that constructs a synthesiser passes " +
+      "its own fake, and no suite anywhere asserts the seam's arity.\n\n" +
+      "**The plant APPENDS beside the found line and keeps it** " +
+      "(2026-10-16's rule).",
+    file: "apps/backend/src/finding-synthesiser.ts",
+    find: "    findings: readonly Finding[],\n    stamp:",
+    replace:
+      "    findings: readonly Finding[],\n" +
+      "    // pnpm break: reverted automatically\n" +
+      "    steps: readonly Step[],\n" +
+      "    stamp:",
     command: ["node", "scripts/check-invariants.mjs"],
     expect: "the-synthesiser-is-not-a-tool",
   },

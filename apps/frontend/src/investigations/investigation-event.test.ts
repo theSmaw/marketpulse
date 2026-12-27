@@ -629,8 +629,7 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
         composed: true,
         id: "finding-8",
         claim:
-          "Semiconductors & Semiconductor Equipment — the price move set" +
-          " against its breadth",
+          "Semiconductors & Semiconductor Equipment — the price move ran with it",
         confidence: "POSSIBLE",
         sourceFindingIds: ["finding-2", "finding-6"],
       }),

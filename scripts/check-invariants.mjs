@@ -12507,6 +12507,14 @@ const INVARIANTS = [
         "Finding",
       ];
 
+      // **And the residue this list leaves recurs rather than being
+      // discharged**, so it is closed generically below rather than by a fourth
+      // hand-written name: a FIFTH arm's type name escapes both the assertion
+      // sweep (which keys on the names in this list) and the list itself, which
+      // is the same gap `SynthesisFinding` was added to close. The clause after
+      // `MINTS` asserts every exported type name in the home ending `Finding`
+      // appears here.
+      //
       // **The mints this module is claimed to hold, BY NAME** (Task 8.6.3), and
       // this clause exists because the anchor below cannot see what it is
       // anchored on.
@@ -12550,6 +12558,22 @@ const INVARIANTS = [
           `${HOME} is not in the shipped corpus, and it is this check's ` +
             "anchor. The finding types moved; repoint this check in the " +
             "same change.",
+        );
+      }
+
+      // **Every exported `…Finding` type in the home is in `BRANDED`.** The
+      // generic half, so the next arm cannot be added without this check
+      // learning its name.
+      const exported = [
+        ...home.text.matchAll(/export (?:interface|type) (\w*Finding)\b/gu),
+      ].map((match) => match[1]);
+      const unguarded = exported.filter((name) => !BRANDED.includes(name));
+      if (unguarded.length > 0) {
+        throw new InvariantFailure(
+          `${HOME} exports ${unguarded.join(", ")}, which this check's ` +
+            "`BRANDED` list does not name — so a cast into one of them " +
+            "escapes the assertion sweep entirely and goes unreported. Add " +
+            "the name here in the same change that adds the arm.",
         );
       }
 
@@ -14390,9 +14414,10 @@ const INVARIANTS = [
     id: "the-synthesis-claim-states-no-figure",
     claim:
       "The composed claim's own module (`packages/shared/src/" +
-      "synthesis-claim.ts`) states no figure: it imports nothing, its code " +
-      "holds no digit, and its builder receives only the industry's name — " +
-      "so there is no reading in scope for a figure to be taken from.",
+      "synthesis-claim.ts`) states no figure: it imports no VALUE, its code " +
+      "holds no digit, its builder receives only a name and a closed word — " +
+      "never a reading — and its one call site assigns `claim:` from that " +
+      "builder alone rather than concatenating a figure onto it.",
     check() {
       // **Task 8.6.3.** The defect: the next author widens the claim to
       // restate `-4.2%` and the three breadth counts *so the headline reads
@@ -14411,12 +14436,22 @@ const INVARIANTS = [
       //
       // ## The clause a re-implementer cannot avoid writing
       //
-      // **A second parameter.** A figure has to come from somewhere: either a
-      // formatter this module imports, or a reading its builder is handed. The
-      // digit clause catches a literal, the import clause catches the
-      // formatter, and the arity clause catches the reading — and the third is
-      // the one that cannot be routed around, since `${counts.advancing}`
-      // contains no digit and needs no import.
+      // **A parameter that could carry a reading, or a call site that
+      // concatenates one.** A figure has to come from somewhere, and there are
+      // exactly three doors: a formatter this module imports, a reading its
+      // builder is handed, or a figure appended **at the call site**. The digit
+      // clause catches a literal, the import clause catches the formatter, the
+      // parameter clause catches the reading, and the call-site clause catches
+      // the third — which the first three were green on, verbatim:
+      // `claim: `${synthesisClaim(industry, relation)} · ${formatCount(n)}``
+      // contains no digit in this module, imports nothing into it, and changes
+      // no parameter of it. Found by this task's own review (2026-12-27), and
+      // the comment that claimed two doors is corrected rather than reworded.
+      //
+      // **The import clause is `no VALUE import` rather than `no import`**
+      // since 2026-12-27: the module takes `import type { PriceDirection }`,
+      // which is erased at emit and can carry nothing. A formatter is a value,
+      // so the narrowing costs the clause nothing.
       const FILE = "packages/shared/src/synthesis-claim.ts";
       const text = readAnchored(resolve(REPO_ROOT, FILE));
       const code = withoutComments(text);
@@ -14431,13 +14466,21 @@ const INVARIANTS = [
         );
       }
 
-      if (/^\s*import\b/mu.test(code)) {
+      const valueImports = code
+        .split("\n")
+        .filter((line) => /^\s*import\b/u.test(line))
+        .filter((line) => !/^\s*import type\b/u.test(line));
+      if (valueImports.length > 0) {
         throw new InvariantFailure(
-          `${FILE} imports something, and it is the one module in this ` +
-            "product that must be able to say — and have checked — that it " +
-            "cannot reach a number formatter. `finding-claim.ts` imports " +
-            "`formatCount`, which is exactly why the composed claim lives " +
-            "here instead of as a fourth grammar in that file.",
+          `${FILE} imports a VALUE:\n      ` +
+            valueImports.map((line) => line.trim()).join("\n      ") +
+            "\n    It is the one module in this product that must be able to " +
+            "say — and have checked — that it cannot reach a number formatter. " +
+            "`finding-claim.ts` imports `formatCount`, which is exactly why " +
+            "the composed claim lives here instead of as a fourth grammar in " +
+            "that file. An `import type` is erased at emit and carries " +
+            "nothing, which is why the clause is about values rather than " +
+            "about imports.",
         );
       }
 
@@ -14454,16 +14497,64 @@ const INVARIANTS = [
         .map((parameter) => parameter.trim())
         .filter((parameter) => parameter.length > 0);
 
-      if (parameters.length !== 1 || !parameters[0].startsWith("industry")) {
+      // **Two parameters since 2026-12-27**, and the clause is about their
+      // TYPES rather than their count: the relation is a closed word from this
+      // module's own four-member vocabulary, which is the one thing besides a
+      // name that cannot carry a quantity. A third parameter, or either of
+      // these retyped to a number or a record, is the door being shut.
+      const EXPECTED = [
+        /^industry:\s*string$/u,
+        /^relation:\s*SynthesisRelation$/u,
+      ];
+      const shaped =
+        parameters.length === EXPECTED.length &&
+        EXPECTED.every((pattern, index) => pattern.test(parameters[index]));
+      if (!shaped) {
         throw new InvariantFailure(
           "`synthesisClaim` receives " +
             `${String(parameters.length)} parameter(s) — ` +
             `${parameters.join(", ") || "(none)"} — and this check expects ` +
-            "exactly one, the industry group's own curated name. To put a " +
-            "figure in a composed claim you must first give this function " +
-            "somewhere to receive a reading, and that is the thing being " +
-            "refused: the figures live on the two source findings, which AC " +
-            "5's own navigation is for.",
+            "exactly `industry: string` and `relation: SynthesisRelation`. To " +
+            "put a figure in a composed claim you must first give this " +
+            "function somewhere to receive a reading, and that is the thing " +
+            "being refused: the figures live on the two source findings, " +
+            "which AC 5's own navigation is for.",
+        );
+      }
+
+      // **The third door: the call site** (added 2026-12-27 by this task's own
+      // review, which found the three clauses above green on it). The one
+      // producer must assign `claim:` from the builder and nothing else — no
+      // template, no `+`, no second term.
+      const PRODUCER = "apps/backend/src/finding-synthesiser.ts";
+      const producer = withoutComments(
+        readAnchored(resolve(REPO_ROOT, PRODUCER)),
+      );
+      const assignments = producer
+        .split("\n")
+        .filter((line) => /\bclaim:/u.test(line))
+        .map((line) => line.trim());
+
+      if (assignments.length === 0) {
+        throw new InvariantFailure(
+          `${PRODUCER} assigns no \`claim:\` at all, and that assignment is ` +
+            "this clause's anchor. The producer moved; repoint this check in " +
+            "the same change.",
+        );
+      }
+
+      const concatenated = assignments.filter(
+        (line) => !/^claim: synthesisClaim\([^)]*\),$/u.test(line),
+      );
+      if (concatenated.length > 0) {
+        throw new InvariantFailure(
+          `${PRODUCER} builds a composed claim from more than the builder:` +
+            "\n      " +
+            concatenated.join("\n      ") +
+            "\n    A figure appended here is a figure in the claim, however " +
+            "clean the builder is — and it is the one door the digit, import " +
+            "and parameter clauses above cannot see. `claim:` reads " +
+            "`synthesisClaim(…)` and nothing else.",
         );
       }
     },
@@ -14539,6 +14630,49 @@ const INVARIANTS = [
             "clause's anchor. Repoint this check in the same change.",
         );
       }
+      // **The NEGATIVE clause, and it is the half that actually holds the
+      // channel shut** (added 2026-12-27 by this task's own review). The
+      // positive clause below asserts `compose` HAS the findings channel; it
+      // says nothing at all about a **second** parameter beside it, so the
+      // widening it was written to prevent — the orchestrator handing this
+      // producer the step list or a tool's own outcome — left it green.
+      //
+      // Two conjuncts, because two different authors write the two defects: a
+      // new parameter, and an existing one retyped to carry a step or an
+      // outcome inside it.
+      // **Split on NEWLINES, never on commas** — the parameters are declared
+      // one per line and the stamp's own type carries a comma inside its angle
+      // brackets, so a comma split reported four parameters and went red on
+      // correct code. Found on this clause's first run.
+      const admitted = compose[1]
+        .split("\n")
+        .map((parameter) => parameter.trim().replace(/,$/u, ""))
+        .filter((parameter) => parameter.length > 0);
+      const ADMITTED = [
+        /^subjectSymbols:\s*readonly Ticker\[\]$/u,
+        /^findings:\s*readonly Finding\[\]$/u,
+        /^stamp:\s*Pick<FindingStamp, "findingId">$/u,
+      ];
+      const widened =
+        admitted.length !== ADMITTED.length ||
+        !ADMITTED.every((pattern, index) => pattern.test(admitted[index]));
+      if (widened) {
+        throw new InvariantFailure(
+          `${SEAM}'s \`FindingSynthesiser.compose\` admits ` +
+            `${String(admitted.length)} parameter(s) — ` +
+            `${admitted.join(" | ") || "(none)"} — and this check admits ` +
+            "exactly the subject, the findings and a stamp narrowed to a " +
+            "finding id. A fourth channel, or any of these three retyped, is " +
+            "the widening this guard exists to refuse: a producer that can " +
+            "see a `Step`, a `ToolOutcome` or an `InvestigationEvent` is a " +
+            "producer whose claim is a function of the pipeline's own shape " +
+            "rather than of the claims it composes, and " +
+            "`a-tool-takes-no-channel-to-another-step` forbids exactly that " +
+            "one layer down. If a widening is genuinely wanted, say what was " +
+            "admitted and why in the seam's own docblock and here together.",
+        );
+      }
+
       if (!/findings:\s*readonly Finding\[\]/u.test(compose[1])) {
         throw new InvariantFailure(
           `${SEAM}'s \`FindingSynthesiser.compose\` no longer receives ` +

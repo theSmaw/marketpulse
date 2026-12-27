@@ -509,7 +509,7 @@ describe("createSynthesisFinding", () => {
     const finding = createSynthesisFinding(
       {
         claim:
-          "Semiconductors & Semiconductor Equipment — the price move set against its breadth",
+          "Semiconductors & Semiconductor Equipment — the price move ran with it",
         confidence: "POSSIBLE",
         sourceFindingIds: SOURCES,
       },
@@ -659,7 +659,7 @@ describe("toWireFinding, the composed arm", () => {
     const wire = toWireFinding(
       createSynthesisFinding(
         {
-          claim: "Capital Goods — the price move set against its breadth",
+          claim: "Capital Goods — the price move ran with it",
           confidence: "POSSIBLE",
           sourceFindingIds: SOURCE_IDS,
         },
@@ -669,10 +669,11 @@ describe("toWireFinding, the composed arm", () => {
 
     const round = JSON.parse(JSON.stringify(wire)) as Record<string, unknown>;
     expect(Object.getOwnPropertySymbols(round)).toHaveLength(0);
-    // **No `evidenced` key**, which is what an older bundle meets across a
-    // deploy and answers `unreadable` for — the honest degradation, named in
-    // `toWireFinding`'s own docblock, rather than a composed claim drawn as a
-    // refusal.
+    // **No `evidenced` key**, which is the point of the discriminant: a third
+    // truthy value would have had the four shipped `!finding.evidenced` reading
+    // sites answer *this one is evidenced* for a finding carrying none. (A
+    // deploy-window argument stood here for one commit and was struck — see
+    // `toWireFinding`'s own docblock for why both halves of it were false.)
     expect(Object.keys(round).sort()).toStrictEqual([
       "claim",
       "composed",

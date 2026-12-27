@@ -48,10 +48,20 @@
 //     `6 of 7 steps completed, 1 failed.` at the run level and an honest
 //     sentence on the failed row itself; a third sentence about the same
 //     failure is two more homes for one fact.
-//  4. **This function cannot see a step.** It receives findings, by the guard
-//     above, so *failed* and *inapplicable* are one input here by
-//     construction — telling them apart would mean widening the seam to take
-//     the step list, which is the channel kept closed one layer down.
+//  4. **Nothing on a finding says which of the two happened.** A `Finding`
+//     carries no step status, so *the step failed* and *the step answered
+//     `inapplicable`* are one input **in the findings list** — telling them
+//     apart there would mean widening the seam to take the step list, which is
+//     the channel kept closed one layer down.
+//
+//     **Corrected 2026-12-27 by this task's own review: the stronger version of
+//     this reason — that the producer *structurally cannot* tell the two apart
+//     — is false, and the conclusion does not need it.** `industryOf` is a
+//     second input, read **before a single finding is**, and a subject with no
+//     industry group is exactly `get_industry_breadth`'s `inapplicable` arm. So
+//     one inapplicability IS visible here, through a different door. What
+//     remains true, and is all reason 4 ever needed, is that a **step's own
+//     failure** is not.
 //
 // So AC 3's *settled* is read as *both steps have reached a terminal state*,
 // which is when this runs, and what it composes is the findings in hand. A
@@ -60,6 +70,7 @@
 // bars and the price step refuses there for ever.
 
 import {
+  SYNTHESIS_RELATION_FOR,
   createSynthesisFinding,
   synthesisClaim,
   synthesisConfidence,
@@ -71,6 +82,7 @@ import type {
   FindingId,
   FindingStamp,
   FindingType,
+  PriceDirection,
   SynthesisFinding,
   Ticker,
 } from "@marketpulse/shared";
@@ -106,7 +118,13 @@ export interface FindingSynthesiser {
 function claimOfKind(
   findings: readonly Finding[],
   type: FindingType,
-): { readonly id: FindingId; readonly confidence: Confidence } | undefined {
+):
+  | {
+      readonly id: FindingId;
+      readonly confidence: Confidence;
+      readonly direction?: PriceDirection;
+    }
+  | undefined {
   for (const finding of findings) {
     if ("composed" in finding) continue;
     if (finding.type === type) return finding;
@@ -150,9 +168,24 @@ export function createIndustryMoveSynthesiser(
       const breadth = claimOfKind(findings, "INDUSTRY_BREADTH");
       if (move === undefined || breadth === undefined) return undefined;
 
+      // **The sign, which is what makes this a claim rather than a label**
+      // (2026-12-27). `Finding.direction` is the machine-readable half of a
+      // direction each source's own claim already prints, so the comparison
+      // needs no figure, no threshold and no widening of this seam — it reads
+      // two closed words off the two findings it already receives.
+      //
+      // **Absent is `unmeasured`, never `unchanged`.** A refused source and a
+      // group nobody was heard from have no measured direction at all, which is
+      // a different fact from *it pointed no way* and must not collapse onto
+      // it. This is also the answer every gated machine gives, permanently.
+      const relation =
+        SYNTHESIS_RELATION_FOR[move.direction ?? "unmeasured"][
+          breadth.direction ?? "unmeasured"
+        ];
+
       return createSynthesisFinding(
         {
-          claim: synthesisClaim(industry),
+          claim: synthesisClaim(industry, relation),
           // **A lookup over the two sources' own levels, never a judgement
           // here** — see `SYNTHESIS_CONFIDENCE`'s own docblock for the four
           // reasons nothing above `SUPPORTED` is reachable.

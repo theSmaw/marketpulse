@@ -644,13 +644,16 @@ export function readInvestigationEvent(
       // marker is `composed` rather than a third value of `evidenced`, for the
       // reason {@link WireSynthesisFinding} gives.
       //
-      // **The deploy window this opens is real and is named rather than
-      // discovered**: `deploy.yml` rolls the backend before the frontend, so
-      // for the length of one deploy a bundle that predates this arm meets a
-      // frame with no `evidenced` on it and answers `unreadable`. That is the
-      // honest degradation of the two available — the alternative, sending
-      // `evidenced: false`, would have had an older bundle draw a composed
-      // claim as a **refusal**, which is a lie rather than an absence.
+      // **A deploy-window argument stood here for one commit and is STRUCK**
+      // (this task's own review). It said a bundle predating this arm answers
+      // `unreadable` from the missing `evidenced` key, and that sending
+      // `evidenced: false` instead would have had such a bundle draw a
+      // composed claim as a refusal. Both halves are false: the required-field
+      // check twenty-five lines below refuses on `!isNonEmptyString(stepId)`
+      // long before `evidenced` is read, so the drop comes from the absent
+      // `stepId`; and the refusal path it imagined needs a `because` the
+      // design forbids minting. The window itself is real and is the one
+      // `every-serialised-event-type-has-a-decoder-case` already describes.
       if (finding.composed === true) {
         const sourceFindingIds = readSourceFindingIds(finding.sourceFindingIds);
         if (!isNonEmptyString(id) || !isNonEmptyString(claim)) {

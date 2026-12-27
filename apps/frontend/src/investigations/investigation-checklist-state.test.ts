@@ -1469,8 +1469,7 @@ describe("applyInvestigationEvent — the composed finding (Task 8.6.3)", () => 
       composed: true,
       id: "finding-8",
       claim:
-        "Semiconductors & Semiconductor Equipment — the price move set" +
-        " against its breadth",
+        "Semiconductors & Semiconductor Equipment — the price move ran with it",
       confidence: "POSSIBLE",
       sourceFindingIds: ["finding-2", "finding-6"],
     },

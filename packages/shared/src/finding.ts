@@ -1,6 +1,7 @@
 import { asInstant } from "./wire-serialiser.js";
 
 import type { StepId, ToolName, ToolRefusal } from "./investigation.js";
+import type { PriceDirection } from "./price-direction.js";
 import type { Ticker } from "./ticker.js";
 import type { JsonValue } from "./wire-serialiser.js";
 
@@ -17,8 +18,8 @@ import type { JsonValue } from "./wire-serialiser.js";
  *
  * That module already holds three closed vocabularies, the step and
  * investigation lifecycles, the event union and the whole wire projection, at
- * ~850 lines. A fourth vocabulary with its own brand, its own two mint sites
- * and its own mapper is a module.
+ * ~850 lines. A fourth vocabulary with its own brand, its own three mint
+ * sites and its own mapper is a module.
  *
  * ## Why it is in `packages/shared/src` — the purity argument, inherited
  *
@@ -493,6 +494,40 @@ interface StepFindingFacts extends FindingFacts {
    * comparison chart is the first reader.
    */
   readonly comparedWith?: Ticker;
+  /**
+   * **Which way this claim's own figure pointed** (Task 8.6.3) — the
+   * machine-readable half of a direction that until now existed only inside
+   * `claim` prose, exactly as {@link comparedWith} is the machine-readable half
+   * of a comparator. That precedent is the whole argument for the shape and is
+   * inherited rather than re-made.
+   *
+   * **`PriceDirection`, never a fourth spelling.** `price-direction.ts`'s own
+   * founding note is that the next author writes `percent > 0 ? … : …` and that
+   * the second rule is the one that drifts; and its classification is keyed on
+   * the **displayed** figure rather than the raw sign, so a claim reading
+   * *ran with it* cannot contradict a `0.00%` printed beside it.
+   *
+   * **Absent, never `undefined`-as-present**, and absent means *this claim has
+   * no measured direction* rather than *it did not move* — which is a different
+   * fact and is `unchanged`'s. Two producers set it, both on the evidenced arm:
+   * `calculate_return_percentile` (the sign of its own five-minute return,
+   * through `directionOf`, so a non-finite figure is absent rather than
+   * bucketed) and `get_industry_breadth` (whether more of the group's MEASURED
+   * members advanced than declined — absent at `measured === 0`, which is CI's
+   * permanent state and where a lean would be a claim about a group nobody
+   * heard from). A **refusal** sets none and cannot: `createUnevidencedFinding`
+   * takes no `direction`, for `comparedWith`'s own stated reason.
+   *
+   * ## It is deliberately NOT on the wire
+   *
+   * `toWireFinding` sends no `direction`, because nothing in a browser reads
+   * one: its only consumer is the finding synthesiser, in this process, which
+   * is what lets the composed claim say *ran with it* rather than naming an
+   * operation. A declared wire field with no reader is ADR 0029's own subject.
+   * The condition for putting it there is the first surface that draws a
+   * direction it cannot already derive from a figure it is drawing.
+   */
+  readonly direction?: PriceDirection;
 }
 
 /**
@@ -818,7 +853,8 @@ export const synthesisConfidence = (
 export const CLAIM_CEILING = 104;
 
 /**
- * **The first of exactly two mint sites.**
+ * **The first of exactly three mint sites** (two until 2026-12-27, when
+ * {@link createSynthesisFinding} joined them).
  *
  * `scoreAnomaly`'s shape: one argument carrying the facts, one carrying the
  * stamp, and the brand written as a key so the construction is **checked** by
@@ -845,6 +881,7 @@ export function createEvidencedFinding(
     readonly claim: string;
     readonly confidence: Confidence;
     readonly comparedWith?: Ticker;
+    readonly direction?: PriceDirection;
     readonly evidence: readonly [EvidenceFacts, ...EvidenceFacts[]];
   },
   stamp: FindingStamp,
@@ -859,6 +896,10 @@ export function createEvidencedFinding(
     ...(facts.comparedWith === undefined
       ? {}
       : { comparedWith: facts.comparedWith }),
+    // Two branches rather than a spread of a possibly-`undefined` value, for
+    // the field's own stated reason: *absent* and *present as `undefined`* are
+    // different types here, and the whole point of the field is the first one.
+    ...(facts.direction === undefined ? {} : { direction: facts.direction }),
     claim: facts.claim,
     confidence: facts.confidence,
     // The index is the item's own position in the tuple, head first — which is
@@ -877,7 +918,16 @@ export function createEvidencedFinding(
 }
 
 /**
- * **The second and last mint site** — a refusal's finding.
+ * **The second of three mint sites** — a refusal's finding.
+ *
+ * ~~The second and LAST~~, which it was from 2026-11-23 until 2026-12-27.
+ * **Corrected in the same change that added the third** (Task 8.6.3), and the
+ * correction is worth a line because the first attempt at that change left
+ * this sentence and the two above it saying *two* while
+ * {@link createSynthesisFinding} forty lines below said *third and last* — the
+ * exact defect that task was commissioned to close, landing inside it. Nothing
+ * mechanical reads prose; `two-mint-sites-for-a-finding` counts the mints and
+ * names them, and a reader has to keep the words in step by hand.
  *
  * It takes no `confidence`, because there is only one it could be: AC 3's rule
  * lives in {@link UnevidencedFinding}'s own literal type, and a parameter here
@@ -888,8 +938,8 @@ export function createEvidencedFinding(
  * actually read** (AC 9) — no fabricated `observedAt`, no invented figure, no
  * `rawData` reference to something nobody looked at.
  *
- * **It takes no `comparedWith` either, and that is the same rule rather than an
- * omission** (Task 8.5.1). Both producers reach this function holding a
+ * **It takes no `comparedWith` and no `direction` either, and that is the same
+ * rule rather than an omission** (Task 8.5.1; `direction` 2026-12-27). Both producers reach this function holding a
  * {@link ToolRefusal} and no reading, so there is no comparator in hand: the
  * comparison was refused before a benchmark or a pair was ever differenced.
  * Naming one from the tool's own input would be a fully-formed statement about
@@ -1045,16 +1095,23 @@ function evidenceToWire(item: Evidence): Readonly<Record<string, JsonValue>> {
  * of this shape can still tell the two arms apart without inferring it from
  * which field is present.
  *
- * **A third branch since 2026-12-27 (Task 8.6.3), and the deploy order is the
- * thing to know about it.** `deploy.yml` rolls the backend **before** the
- * frontend, and a synthesis frame carries `composed: true` with no `evidenced`
- * at all — so for the length of one deploy a bundle that predates this arm
- * decodes it as `unreadable` and drops it. That is the honest degradation of
- * the two available: the alternative, sending `evidenced: false`, would have
- * had an older bundle draw a composed claim as a **refusal**, which is a lie
- * rather than an absence. Named here rather than discovered, and it is the same
- * window `every-serialised-event-type-has-a-decoder-case` already describes for
- * a new event type.
+ * **A third branch since 2026-12-27 (Task 8.6.3), and `composed` rather than a
+ * third value of `evidenced` for one reason, which is enough on its own.**
+ * `!finding.evidenced` is read at four shipped sites, one of them a browser
+ * spec, and every one of them means *refused*; a third truthy value would have
+ * had all four answer *this one is evidenced* for a finding carrying no
+ * evidence at all.
+ *
+ * **A deploy-window argument stood here for one commit and is STRUCK** (Task
+ * 8.6.3's own review). It said an older bundle meets this frame and answers
+ * `unreadable` from the missing `evidenced` key, and that an `evidenced: false`
+ * alternative would have had such a bundle draw a composed claim as a refusal.
+ * Both halves are false: that decoder refuses on `!isNonEmptyString(stepId)`
+ * twenty-five lines before it reads `evidenced` at all, so the drop comes from
+ * the absent `stepId`; and the refusal path it imagined needs a `because` this
+ * design forbids minting. The window is real and is the one
+ * `every-serialised-event-type-has-a-decoder-case` already describes; it is not
+ * an argument for this discriminant.
  */
 export function toWireFinding(
   finding: Finding,

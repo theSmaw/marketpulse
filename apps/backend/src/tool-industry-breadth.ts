@@ -86,6 +86,7 @@ import type {
   StepFinding,
   FindingStamp,
   JsonValue,
+  PriceDirection,
   Ticker,
   ToolOutcome,
   WireMarketBreadth,
@@ -233,6 +234,26 @@ export function toWireIndustryBreadthReading(
 const TYPE = FINDING_TYPE_FOR_TOOL.get_industry_breadth;
 
 /**
+ * **Which way the group's measured members leaned, or nothing at all** (Task
+ * 8.6.3).
+ *
+ * `PriceDirection`, never a fourth spelling — `price-direction.ts`'s own
+ * founding note is that the next author writes `percent > 0 ? … : …` and that
+ * the second rule is the one that drifts. This is that vocabulary one level up:
+ * each member's own bucket was already decided by `directionOf` inside the
+ * eligibility pass, and this is the sign of how many fell either side.
+ *
+ * **No rounding and no threshold** — these are exact integer counts, so a tie
+ * is an exact tie. `undefined` at `measured === 0`: see the call site.
+ */
+function industryLean(counts: WireMarketBreadth): PriceDirection | undefined {
+  if (counts.measured === 0) return undefined;
+  if (counts.advancing > counts.declining) return "positive";
+  if (counts.advancing < counts.declining) return "negative";
+  return "unchanged";
+}
+
+/**
  * **This step's claim** — `Semiconductors & Semiconductor Equipment — 12 up, 6
  * down, 2 flat of 20 measured in the last 5 min`, in `industryBreadthClaim`'s
  * grammar (Task 8.6.2).
@@ -287,6 +308,7 @@ export function toIndustryBreadthFinding(
   }
 
   const reading = outcome.value;
+  const lean = industryLean(reading.counts);
   const observedAt =
     reading.observedAt === undefined ? undefined : new Date(reading.observedAt);
 
@@ -295,6 +317,19 @@ export function toIndustryBreadthFinding(
       type: TYPE,
       claim: industryBreadthClaim(reading.industry, reading.counts),
       confidence: reading.counts.measured === 0 ? "POSSIBLE" : "SUPPORTED",
+      // **Which way the group's MEASURED members leaned** (Task 8.6.3) — the
+      // machine-readable half the finding synthesiser reads to say whether the
+      // subject's own move ran with it or against it, and its only reader.
+      //
+      // **Absent at `measured === 0`, which is CI's and every fresh store's
+      // permanent state.** A lean over a group nobody was heard from is a
+      // fully-formed claim about nothing (ADR 0029) — and `0 up, 0 down` would
+      // otherwise bucket as `unchanged`, which says *we measured it and it
+      // pointed no way*. That is the same `nothing-observed`-against-
+      // `no-aggregate-yet` distinction this file's own header already keeps,
+      // one field over, and it is the reason the reused floor is `measured`
+      // rather than the counts themselves.
+      ...(lean === undefined ? {} : { direction: lean }),
       evidence: [
         {
           kind: "market_observation",

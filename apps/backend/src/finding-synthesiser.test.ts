@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   CLAIM_CEILING,
+  SYNTHESIS_RELATIONS,
   createEvidencedFinding,
   createSynthesisFinding,
   createUnevidencedFinding,
@@ -19,6 +20,7 @@ import type {
   Finding,
   FindingStamp,
   FindingType,
+  PriceDirection,
   ToolRefusal,
 } from "@marketpulse/shared";
 
@@ -35,6 +37,7 @@ function answered(
   type: FindingType,
   confidence: Confidence,
   id: string,
+  direction?: PriceDirection,
 ): Finding {
   const stamp: FindingStamp = {
     findingId: toFindingId(id),
@@ -47,6 +50,7 @@ function answered(
       type,
       claim: "a measured claim",
       confidence,
+      ...(direction === undefined ? {} : { direction }),
       evidence: [
         {
           kind: "market_observation",
@@ -84,7 +88,7 @@ describe("createIndustryMoveSynthesiser", () => {
       STAMP,
     );
 
-    expect(composed?.claim).toBe(synthesisClaim(INDUSTRY));
+    expect(composed?.claim).toBe(synthesisClaim(INDUSTRY, "unmeasured"));
     expect(composed?.confidence).toBe("SUPPORTED");
     // **Price first, group second** — the order the reader's eye runs down the
     // checklist and the order Story 8.4 made the keyboard walk, never the
@@ -93,6 +97,60 @@ describe("createIndustryMoveSynthesiser", () => {
     // position.
     expect(composed?.sourceFindingIds).toStrictEqual(["price", "group"]);
     expect(composed === undefined ? true : "stepId" in composed).toBe(false);
+  });
+
+  it("says the move ran WITH its industry when both signs agree", () => {
+    for (const direction of ["positive", "negative"] as const) {
+      const composed = synthesiser.compose(
+        [SUBJECT],
+        [
+          answered("PRICE_MOVE", "SUPPORTED", "price", direction),
+          answered("INDUSTRY_BREADTH", "SUPPORTED", "group", direction),
+        ],
+        STAMP,
+      );
+
+      expect(composed?.claim).toBe(synthesisClaim(INDUSTRY, "with"));
+    }
+  });
+
+  it("says the move ran AGAINST its industry when the two signs differ", () => {
+    const composed = synthesiser.compose(
+      [SUBJECT],
+      [
+        answered("PRICE_MOVE", "SUPPORTED", "price", "negative"),
+        answered("INDUSTRY_BREADTH", "SUPPORTED", "group", "positive"),
+      ],
+      STAMP,
+    );
+
+    expect(composed?.claim).toBe(synthesisClaim(INDUSTRY, "against"));
+  });
+
+  it("says NEITHER where a measured side pointed no way, and UNMEASURED where one has no direction at all", () => {
+    // The distinction the fourth relation exists for, and it is the one a
+    // reader of a gated machine meets: *we measured it and it pointed no way*
+    // against *we could not measure it*.
+    const evenly = synthesiser.compose(
+      [SUBJECT],
+      [
+        answered("PRICE_MOVE", "SUPPORTED", "price", "positive"),
+        answered("INDUSTRY_BREADTH", "SUPPORTED", "group", "unchanged"),
+      ],
+      STAMP,
+    );
+    expect(evenly?.claim).toBe(synthesisClaim(INDUSTRY, "neither"));
+
+    const silent = synthesiser.compose(
+      [SUBJECT],
+      [
+        answered("PRICE_MOVE", "SUPPORTED", "price", "positive"),
+        answered("INDUSTRY_BREADTH", "POSSIBLE", "group"),
+      ],
+      STAMP,
+    );
+    expect(silent?.claim).toBe(synthesisClaim(INDUSTRY, "unmeasured"));
+    expect(evenly?.claim).not.toBe(silent?.claim);
   });
 
   it("composes a REFUSED source rather than suppressing it — the state every gated machine is in", () => {
@@ -108,7 +166,7 @@ describe("createIndustryMoveSynthesiser", () => {
     );
 
     expect(composed?.confidence).toBe("POSSIBLE");
-    expect(composed?.claim).toBe(synthesisClaim(INDUSTRY));
+    expect(composed?.claim).toBe(synthesisClaim(INDUSTRY, "unmeasured"));
     // **No refusal word travels.** A composition is not a refusal — it has no
     // `because` member at all — so two sources refusing for different reasons
     // cannot produce two words here.
@@ -178,7 +236,7 @@ describe("createIndustryMoveSynthesiser", () => {
     // producer (or Epic 10's provider) would hand it.
     const prior = createSynthesisFinding(
       {
-        claim: synthesisClaim(INDUSTRY),
+        claim: synthesisClaim(INDUSTRY, "with"),
         confidence: "SUPPORTED",
         sourceFindingIds: [toFindingId("a"), toFindingId("b")],
       },
@@ -202,14 +260,22 @@ describe("createIndustryMoveSynthesiser", () => {
     expect(labels.length).toBeGreaterThan(20);
 
     const longest = Math.max(
-      ...labels.map((industry) => synthesisClaim(industry).length),
+      ...labels.flatMap((industry) =>
+        SYNTHESIS_RELATIONS.map(
+          (relation) => synthesisClaim(industry, relation).length,
+        ),
+      ),
     );
 
     expect(longest).toBeLessThanOrEqual(CLAIM_CEILING);
-    // **Well inside**, which AC 3 asks for in as many words — and the margin
-    // is not decoration: `CLAIM_CEILING` was measured against a line drawn in
-    // a CHECKLIST ROW at 390, and this sentence is drawn in a block that has
-    // never been probed at all. Task 8.6.4 owns that measurement.
-    expect(longest).toBeLessThanOrEqual(CLAIM_CEILING - 8);
+    // **The figure itself, so a change to it is deliberate rather than
+    // incidental** — `tool-industry-breadth.test.ts`' own idiom. 95 is
+    // `Pharmaceuticals, Biotechnology & Life Sciences` with the `neither`
+    // clause, nine inside the ceiling; `it` rather than `its industry` is what
+    // buys those nine, because spelled out that clause reaches exactly 104 and
+    // the ceiling was measured against a line drawn in a CHECKLIST ROW at 390
+    // while this sentence is drawn in a block nobody has probed. Task 8.6.4
+    // owns that measurement.
+    expect(longest).toBe(95);
   });
 });
