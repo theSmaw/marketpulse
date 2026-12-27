@@ -292,10 +292,18 @@ export function breadthClaim(counts: WireMarketBreadth): string {
  *
  * The group's name is curated, so the bound is enumerable rather than
  * estimated: 25 labels, longest 46 characters, against a `measured` the
- * universe caps at 57. The worst producible claim is **105 characters**,
+ * universe caps at 57. The worst producible claim is **104 characters**,
  * enumerated in `tool-industry-breadth.test.ts` over the real file rather than
  * argued, and {@link CLAIM_CEILING} was moved to cover it — see that constant's
  * own 2026-12-27 amendment for the probe behind the new figure.
+ *
+ * **Corrected 2026-12-27 by Task 8.6.3, the same day it was written: this
+ * paragraph said 105 and the enumeration it cites says 104.** 105 is the hand
+ * arithmetic the enumeration was run to check, and which it refuted — the
+ * 46-character label holds 23 members while the 57-member group's label is 13
+ * characters, so the two maxima are in different rows of the curated file and
+ * never meet. `CLAIM_CEILING`'s own amendment records that at length; this
+ * line had been left quoting the refuted figure.
  */
 export const industryBreadthClaim = (
   industry: string,

@@ -12444,10 +12444,11 @@ const INVARIANTS = [
   {
     id: "two-mint-sites-for-a-finding",
     claim:
-      "A `Finding`'s brand is minted in exactly two places — " +
-      "`createEvidencedFinding` and `createUnevidencedFinding`, both in " +
-      "`packages/shared/src/finding.ts` — and no other shipped file asserts " +
-      "its way into one of its branded types.",
+      "A `Finding`'s brand is minted in exactly three places — " +
+      "`createEvidencedFinding`, `createUnevidencedFinding` and " +
+      "`createSynthesisFinding`, all in `packages/shared/src/finding.ts` — " +
+      "and no other shipped file asserts its way into one of its branded " +
+      "types.",
     check() {
       // **Task 7.3.1, and a structural mirror of
       // `two-mint-sites-for-an-anomaly-score` rather than a copy of its
@@ -12492,7 +12493,47 @@ const INVARIANTS = [
         text,
       }));
 
-      const BRANDED = ["EvidencedFinding", "UnevidencedFinding", "Finding"];
+      // **`SynthesisFinding` joined on 2026-12-27 (Task 8.6.3), and widening
+      // this list was an OBLIGATION of that change rather than a tidy-up.** A
+      // cast to an arm name absent from here escapes the guard entirely — the
+      // pattern below is keyed on the type's own name, so a third arm nobody
+      // added would have left the one new shape this check most needs to see
+      // completely unguarded, silently, with every run green.
+      const BRANDED = [
+        "EvidencedFinding",
+        "UnevidencedFinding",
+        "SynthesisFinding",
+        "StepFinding",
+        "Finding",
+      ];
+
+      // **And the residue this list leaves recurs rather than being
+      // discharged**, so it is closed generically below rather than by a fourth
+      // hand-written name: a FIFTH arm's type name escapes both the assertion
+      // sweep (which keys on the names in this list) and the list itself, which
+      // is the same gap `SynthesisFinding` was added to close. The clause after
+      // `MINTS` asserts every exported type name in the home ending `Finding`
+      // appears here.
+      //
+      // **The mints this module is claimed to hold, BY NAME** (Task 8.6.3), and
+      // this clause exists because the anchor below cannot see what it is
+      // anchored on.
+      //
+      // A third mint *inside the home* is green under the two clauses that
+      // shipped in 2026-11: the `[brand]:` count is used only to prove the
+      // anchor still writes a brand somewhere, and the assertion sweep
+      // deliberately skips the home. So a fourth arm — or a mint renamed, or
+      // one deleted and its callers quietly pointed at a cast — leaves this
+      // check's own `claim` string, `finding.ts`'s header and the mint count
+      // all disagreeing with the tree, while nothing fails. That is this
+      // repository's most-recorded failure mode (*a claim about a mechanism
+      // reads identically whether the mechanism is there or not*) arriving on
+      // the check that was written to prevent the mechanism's own absence.
+      const MINTS = [
+        "createEvidencedFinding",
+        "createUnevidencedFinding",
+        "createSynthesisFinding",
+      ];
 
       // `as Finding`, `as unknown as Finding` and a `satisfies` are all one
       // shape: the type's name preceded by an assertion keyword. A generic
@@ -12520,9 +12561,61 @@ const INVARIANTS = [
         );
       }
 
+      // **Every exported `…Finding` type in the home is in `BRANDED`.** The
+      // generic half, so the next arm cannot be added without this check
+      // learning its name.
+      const exported = [
+        ...home.text.matchAll(/export (?:interface|type) (\w*Finding)\b/gu),
+      ].map((match) => match[1]);
+      const unguarded = exported.filter((name) => !BRANDED.includes(name));
+      if (unguarded.length > 0) {
+        throw new InvariantFailure(
+          `${HOME} exports ${unguarded.join(", ")}, which this check's ` +
+            "`BRANDED` list does not name — so a cast into one of them " +
+            "escapes the assertion sweep entirely and goes unreported. Add " +
+            "the name here in the same change that adds the arm.",
+        );
+      }
+
+      const missing = MINTS.filter(
+        (mint) =>
+          !new RegExp(String.raw`export function ${mint}\(`, "u").test(
+            home.text,
+          ),
+      );
+      if (missing.length > 0) {
+        throw new InvariantFailure(
+          `${HOME} no longer exports ${missing.join(", ")} as a function, ` +
+            "and this check's own `claim` says it does. Either a mint was " +
+            "renamed or removed — in which case correct the `claim` text, " +
+            "this list and `finding.ts`'s own header in the SAME change — or " +
+            "a fourth arm was added without one, which is a cast wearing the " +
+            "brand that was supposed to make that impossible.",
+        );
+      }
+
       const mints = home.text
         .split("\n")
         .filter((line) => WRITES_THE_BRAND.test(line)).length;
+
+      // **The brand written as an OBJECT-LITERAL key**, which is the mint
+      // itself — `readonly [brand]: "…";` is the arm's own declaration and is
+      // matched by `WRITES_THE_BRAND` too, so the anchor's count is three
+      // declarations plus three mints and cannot be compared to anything.
+      const written = home.text
+        .split("\n")
+        .filter((line) => /^\s*\[brand\]:\s*"/u.test(line)).length;
+
+      if (written !== MINTS.length) {
+        throw new InvariantFailure(
+          `${HOME} mints the brand on ${String(written)} line(s) and this ` +
+            `check expects ${String(MINTS.length)}, one per named mint. A ` +
+            "brand written somewhere other than a mint is a fourth route into " +
+            "a branded finding type, and a mint that stopped writing it is a " +
+            "cast. Correct this list, the `claim` above and `finding.ts`'s " +
+            "own header together.",
+        );
+      }
 
       if (mints === 0) {
         throw new InvariantFailure(
@@ -14197,6 +14290,398 @@ const INVARIANTS = [
             "(*the first piece of state two features must agree about that " +
             "neither owns*) and a decision to escalate, not a provider moved " +
             "up a level.",
+        );
+      }
+    },
+  },
+  {
+    id: "a-finding-names-a-step-that-was-started",
+    claim:
+      "A `Finding` that reaches `FINDING_CREATED` either carries the " +
+      "`stepId` of a `Step` the orchestrator actually started, or carries no " +
+      "`stepId` at all — `createSynthesisFinding` and the " +
+      "`FindingSynthesiser` seam both take `Pick<FindingStamp, " +
+      '"findingId">`, the backend mints a `StepId` in exactly one place, and ' +
+      "the frontend reducer routes a composed finding before `updateStep` " +
+      "can see it.",
+    check() {
+      // **Task 8.6.3, and the highest-value guard that task owes.**
+      //
+      // The defect: the synthesis is emitted with a minted or borrowed
+      // `stepId` *so it has somewhere to land*. It reads as the obvious
+      // repair the moment a composed claim does not appear on screen, and it
+      // is silent — `updateStep`'s fallback matches `step.id === undefined`,
+      // **the earliest row still holding room**, so the claim is painted onto
+      // an unrelated **queued** row. CI cannot produce that collision at all:
+      // it has zero bars, so its seven steps all settle and all seven rows
+      // fill before the synthesis is composed. The pair it needs is a run
+      // where a row is still queued when a composed finding arrives, which is
+      // only reachable on a store with bars and a reader watching.
+      //
+      // ## The three clauses, each a thing a re-implementer cannot avoid
+      //
+      // To give a composed finding a step id you must first give it somewhere
+      // to receive one (clause A) or mint a second `StepId` (clause B) — and
+      // to have the browser treat it as a step's finding you must let it
+      // reach `updateStep` (clause C). Keying on the *mint's own parameter
+      // type* rather than on the absence of a field is what makes clause A
+      // survive a rewrite: the narrowed `Pick` is the only reason a caller
+      // cannot pass a step id by accident.
+      const MINT = "packages/shared/src/finding.ts";
+      const SEAM = "apps/backend/src/finding-synthesiser.ts";
+      const REDUCER =
+        "apps/frontend/src/investigations/investigation-checklist-state.ts";
+      const NARROWED = 'Pick<FindingStamp, "findingId">';
+
+      for (const file of [MINT, SEAM]) {
+        const text = withoutComments(readAnchored(resolve(REPO_ROOT, file)));
+        if (!text.includes(NARROWED)) {
+          throw new InvariantFailure(
+            `${file} no longer takes a stamp narrowed to ` +
+              `\`${NARROWED}\`. A composed finding belongs to no step, and ` +
+              "that narrowing is the whole reason its producer cannot hand " +
+              "one a `stepId` by accident. Widened to a full `FindingStamp`, " +
+              "the synthesis acquires a step id that matches no started step, " +
+              "`updateStep` falls back to the earliest row still holding " +
+              "room, and the composed claim is drawn on an unrelated queued " +
+              "row with nothing on screen saying so.",
+          );
+        }
+      }
+
+      // **Clause B — one mint of a `StepId` in the whole shipped backend**,
+      // and it is the queued-step construction. A minted id for anything else
+      // is, by definition, an id no `Step` in scope has.
+      const minted = shippedSourceFiles()
+        .map(({ path, text }) => ({ path: relative(REPO_ROOT, path), text }))
+        .filter(({ path }) => path.startsWith("apps/backend/src/"))
+        .flatMap(({ path, text }) =>
+          text
+            .split("\n")
+            .filter((line) => /\btoStepId\s*\(/u.test(line))
+            .map((line) => `${path}: ${line.trim()}`),
+        );
+
+      if (minted.length !== 1 || !minted[0].includes("id: toStepId(")) {
+        throw new InvariantFailure(
+          "The shipped backend mints a `StepId` on " +
+            `${String(minted.length)} line(s), and this check expects ` +
+            "exactly one — the queued-step construction in " +
+            "`scripted-agent-provider.ts`, where it is assigned to a " +
+            "`Step`'s own `id`:\n      " +
+            (minted.length === 0 ? "(none)" : minted.join("\n      ")) +
+            "\n    Every other `StepId` in this backend is read off a step " +
+            "already in scope. A second mint is an id no started step has, " +
+            "which is the one way a `FINDING_CREATED` can name a step that " +
+            "does not exist.",
+        );
+      }
+
+      // **Clause C — the frontend's own half.** The reducer's
+      // `FINDING_CREATED` case must test for the composed arm BEFORE it calls
+      // `updateStep`, so the placeholder fallback is unreachable for a finding
+      // with no step.
+      const reducer = withoutComments(
+        readAnchored(resolve(REPO_ROOT, REDUCER)),
+      );
+      const caseAt = reducer.indexOf('case "FINDING_CREATED":');
+      if (caseAt === -1) {
+        throw new InvariantFailure(
+          `${REDUCER} no longer holds a \`case "FINDING_CREATED":\`, and it ` +
+            "is this clause's anchor. The reducer moved; repoint this check " +
+            "in the same change.",
+        );
+      }
+      const body = reducer.slice(caseAt);
+      const composedAt = body.indexOf('"composed" in finding');
+      const updateAt = body.indexOf("updateStep(");
+
+      if (composedAt === -1 || (updateAt !== -1 && composedAt > updateAt)) {
+        throw new InvariantFailure(
+          `${REDUCER}'s \`FINDING_CREATED\` case reaches \`updateStep\` ` +
+            'before it tests `"composed" in finding`' +
+            (composedAt === -1 ? " (it does not test it at all)" : "") +
+            ". That function's fallback matches `step.id === undefined` — " +
+            "the earliest row still holding room — so a composed finding " +
+            "reaching it is drawn on an unrelated queued row. The test comes " +
+            "first, and its position is the guarantee rather than a reading " +
+            "order.",
+        );
+      }
+    },
+  },
+  {
+    id: "the-synthesis-claim-states-no-figure",
+    claim:
+      "The composed claim's own module (`packages/shared/src/" +
+      "synthesis-claim.ts`) states no figure: it imports no VALUE, its code " +
+      "holds no digit, its builder receives only a name and a closed word — " +
+      "never a reading — and its one call site assigns `claim:` from that " +
+      "builder alone rather than concatenating a figure onto it.",
+    check() {
+      // **Task 8.6.3.** The defect: the next author widens the claim to
+      // restate `-4.2%` and the three breadth counts *so the headline reads
+      // well*, reinstating a second home for facts the two source rows draw a
+      // hundred pixels below, where two copies read at different instants can
+      // disagree. It reads as an improvement in review, which is why it needs
+      // a check rather than a convention. AC 3 was corrected twice before
+      // settling on **no figure at all**, and the sentence that governs is
+      // `PRODUCT_SPEC.md` §15's own figure-free claim line.
+      //
+      // `comparison-absence.ts`'s header is the precedent — *"There is no
+      // number anywhere in this file, which is a property a test asserts
+      // rather than a convention"* — and this is that property made
+      // mechanical, because a test over today's string is green the moment
+      // somebody adds a parameter and a template.
+      //
+      // ## The clause a re-implementer cannot avoid writing
+      //
+      // **A parameter that could carry a reading, or a call site that
+      // concatenates one.** A figure has to come from somewhere, and there are
+      // exactly three doors: a formatter this module imports, a reading its
+      // builder is handed, or a figure appended **at the call site**. The digit
+      // clause catches a literal, the import clause catches the formatter, the
+      // parameter clause catches the reading, and the call-site clause catches
+      // the third — which the first three were green on, verbatim:
+      // `claim: `${synthesisClaim(industry, relation)} · ${formatCount(n)}``
+      // contains no digit in this module, imports nothing into it, and changes
+      // no parameter of it. Found by this task's own review (2026-12-27), and
+      // the comment that claimed two doors is corrected rather than reworded.
+      //
+      // **The import clause is `no VALUE import` rather than `no import`**
+      // since 2026-12-27: the module takes `import type { PriceDirection }`,
+      // which is erased at emit and can carry nothing. A formatter is a value,
+      // so the narrowing costs the clause nothing.
+      const FILE = "packages/shared/src/synthesis-claim.ts";
+      const text = readAnchored(resolve(REPO_ROOT, FILE));
+      const code = withoutComments(text);
+
+      if (/\d/u.test(code)) {
+        throw new InvariantFailure(
+          `${FILE}'s code holds a digit, and the composed claim states no ` +
+            "figure at all. A literal quantity in this sentence is a second " +
+            "home for a fact the two source findings already carry — and a " +
+            "literal drifts the day the universe changes, with nothing " +
+            "failing.",
+        );
+      }
+
+      const valueImports = code
+        .split("\n")
+        .filter((line) => /^\s*import\b/u.test(line))
+        .filter((line) => !/^\s*import type\b/u.test(line));
+      if (valueImports.length > 0) {
+        throw new InvariantFailure(
+          `${FILE} imports a VALUE:\n      ` +
+            valueImports.map((line) => line.trim()).join("\n      ") +
+            "\n    It is the one module in this product that must be able to " +
+            "say — and have checked — that it cannot reach a number formatter. " +
+            "`finding-claim.ts` imports `formatCount`, which is exactly why " +
+            "the composed claim lives here instead of as a fourth grammar in " +
+            "that file. An `import type` is erased at emit and carries " +
+            "nothing, which is why the clause is about values rather than " +
+            "about imports.",
+        );
+      }
+
+      const builder = /synthesisClaim\s*=\s*\(([^)]*)\)/u.exec(code);
+      if (builder === null) {
+        throw new InvariantFailure(
+          `${FILE} no longer declares \`synthesisClaim\` as an arrow with a ` +
+            "readable parameter list, and that list is this check's anchor. " +
+            "Repoint it in the same change.",
+        );
+      }
+      const parameters = builder[1]
+        .split(",")
+        .map((parameter) => parameter.trim())
+        .filter((parameter) => parameter.length > 0);
+
+      // **Two parameters since 2026-12-27**, and the clause is about their
+      // TYPES rather than their count: the relation is a closed word from this
+      // module's own four-member vocabulary, which is the one thing besides a
+      // name that cannot carry a quantity. A third parameter, or either of
+      // these retyped to a number or a record, is the door being shut.
+      const EXPECTED = [
+        /^industry:\s*string$/u,
+        /^relation:\s*SynthesisRelation$/u,
+      ];
+      const shaped =
+        parameters.length === EXPECTED.length &&
+        EXPECTED.every((pattern, index) => pattern.test(parameters[index]));
+      if (!shaped) {
+        throw new InvariantFailure(
+          "`synthesisClaim` receives " +
+            `${String(parameters.length)} parameter(s) — ` +
+            `${parameters.join(", ") || "(none)"} — and this check expects ` +
+            "exactly `industry: string` and `relation: SynthesisRelation`. To " +
+            "put a figure in a composed claim you must first give this " +
+            "function somewhere to receive a reading, and that is the thing " +
+            "being refused: the figures live on the two source findings, " +
+            "which AC 5's own navigation is for.",
+        );
+      }
+
+      // **The third door: the call site** (added 2026-12-27 by this task's own
+      // review, which found the three clauses above green on it). The one
+      // producer must assign `claim:` from the builder and nothing else — no
+      // template, no `+`, no second term.
+      const PRODUCER = "apps/backend/src/finding-synthesiser.ts";
+      const producer = withoutComments(
+        readAnchored(resolve(REPO_ROOT, PRODUCER)),
+      );
+      const assignments = producer
+        .split("\n")
+        .filter((line) => /\bclaim:/u.test(line))
+        .map((line) => line.trim());
+
+      if (assignments.length === 0) {
+        throw new InvariantFailure(
+          `${PRODUCER} assigns no \`claim:\` at all, and that assignment is ` +
+            "this clause's anchor. The producer moved; repoint this check in " +
+            "the same change.",
+        );
+      }
+
+      const concatenated = assignments.filter(
+        (line) => !/^claim: synthesisClaim\([^)]*\),$/u.test(line),
+      );
+      if (concatenated.length > 0) {
+        throw new InvariantFailure(
+          `${PRODUCER} builds a composed claim from more than the builder:` +
+            "\n      " +
+            concatenated.join("\n      ") +
+            "\n    A figure appended here is a figure in the claim, however " +
+            "clean the builder is — and it is the one door the digit, import " +
+            "and parameter clauses above cannot see. `claim:` reads " +
+            "`synthesisClaim(…)` and nothing else.",
+        );
+      }
+    },
+  },
+  {
+    id: "the-synthesiser-is-not-a-tool",
+    claim:
+      "The finding synthesiser is not registered as an analytical tool — no " +
+      "`TOOL_NAMES` member names one — and it receives a collection of " +
+      "`Finding`s, which no `AnalyticalTool` may.",
+    check() {
+      // **Task 8.6.3, and HALF of this is already covered rather than new.**
+      //
+      // `a-tool-takes-no-channel-to-another-step` holds the channel: a tool's
+      // `run` takes its own input and a `ToolContext` and nothing else, on the
+      // contract file itself, so a function receiving a list of findings
+      // cannot be an `AnalyticalTool` without that check going red first. What
+      // it cannot see is the **registration** — `synthesize_finding` added to
+      // `TOOL_NAMES` so the thing paints a row — which is a different file and
+      // a different failure: the pipeline would gain an eighth step whose
+      // `description` a reader meets on the checklist, for a producer that
+      // runs once after the pipeline and composes claims rather than reading
+      // anything.
+      //
+      // The second clause is the positive half: the seam really does take the
+      // channel a tool may not, so *this is not a tool* is a property of its
+      // signature rather than of where it happens to be wired.
+      const VOCABULARY = "packages/shared/src/investigation.ts";
+      const SEAM = "apps/backend/src/finding-synthesiser.ts";
+
+      const vocabulary = withoutComments(
+        readAnchored(resolve(REPO_ROOT, VOCABULARY)),
+      );
+      const names = /export const TOOL_NAMES = \[([\s\S]*?)\] as const;/u.exec(
+        vocabulary,
+      );
+      if (names === null) {
+        throw new InvariantFailure(
+          `${VOCABULARY} no longer declares \`TOOL_NAMES\` as a ` +
+            "`[…] as const`, and it is this clause's anchor. Repoint this " +
+            "check in the same change.",
+        );
+      }
+      if (/synth/iu.test(names[1])) {
+        throw new InvariantFailure(
+          "`TOOL_NAMES` names a synthesiser:\n      " +
+            names[1].trim().replace(/\n\s*/gu, " ") +
+            "\n    A synthesiser is not a tool. It composes a claim from " +
+            "claims already minted, after the pipeline, on " +
+            "`get_related_securities`' precedent (`PRODUCT_SPEC.md` §17's " +
+            "amendment 3) — so registering it here gives the checklist an " +
+            "eighth row for something that measures nothing, and gives it a " +
+            "`stepId` the composed arm deliberately has no member for.",
+        );
+      }
+
+      const seam = withoutComments(readAnchored(resolve(REPO_ROOT, SEAM)));
+      // **Anchored on the INTERFACE, never on the file**, and that narrowing is
+      // this clause's own planted-defect finding rather than a refinement: the
+      // first draft scanned the whole file, and this module's private
+      // `claimOfKind` helper takes `findings: readonly Finding[]` too — so a
+      // plant that changed the seam's own parameter to a `ReadonlyMap` left the
+      // check **green**, satisfied by a helper nobody calls from outside. The
+      // transcript of it passing wrongly is in this task's own record.
+      const compose =
+        /export interface FindingSynthesiser \{[\s\S]*?readonly compose: \(([\s\S]*?)\) =>/u.exec(
+          seam,
+        );
+      if (compose === null) {
+        throw new InvariantFailure(
+          `${SEAM} no longer declares \`FindingSynthesiser.compose\` as an ` +
+            "arrow with a readable parameter list, and that list is this " +
+            "clause's anchor. Repoint this check in the same change.",
+        );
+      }
+      // **The NEGATIVE clause, and it is the half that actually holds the
+      // channel shut** (added 2026-12-27 by this task's own review). The
+      // positive clause below asserts `compose` HAS the findings channel; it
+      // says nothing at all about a **second** parameter beside it, so the
+      // widening it was written to prevent — the orchestrator handing this
+      // producer the step list or a tool's own outcome — left it green.
+      //
+      // Two conjuncts, because two different authors write the two defects: a
+      // new parameter, and an existing one retyped to carry a step or an
+      // outcome inside it.
+      // **Split on NEWLINES, never on commas** — the parameters are declared
+      // one per line and the stamp's own type carries a comma inside its angle
+      // brackets, so a comma split reported four parameters and went red on
+      // correct code. Found on this clause's first run.
+      const admitted = compose[1]
+        .split("\n")
+        .map((parameter) => parameter.trim().replace(/,$/u, ""))
+        .filter((parameter) => parameter.length > 0);
+      const ADMITTED = [
+        /^subjectSymbols:\s*readonly Ticker\[\]$/u,
+        /^findings:\s*readonly Finding\[\]$/u,
+        /^stamp:\s*Pick<FindingStamp, "findingId">$/u,
+      ];
+      const widened =
+        admitted.length !== ADMITTED.length ||
+        !ADMITTED.every((pattern, index) => pattern.test(admitted[index]));
+      if (widened) {
+        throw new InvariantFailure(
+          `${SEAM}'s \`FindingSynthesiser.compose\` admits ` +
+            `${String(admitted.length)} parameter(s) — ` +
+            `${admitted.join(" | ") || "(none)"} — and this check admits ` +
+            "exactly the subject, the findings and a stamp narrowed to a " +
+            "finding id. A fourth channel, or any of these three retyped, is " +
+            "the widening this guard exists to refuse: a producer that can " +
+            "see a `Step`, a `ToolOutcome` or an `InvestigationEvent` is a " +
+            "producer whose claim is a function of the pipeline's own shape " +
+            "rather than of the claims it composes, and " +
+            "`a-tool-takes-no-channel-to-another-step` forbids exactly that " +
+            "one layer down. If a widening is genuinely wanted, say what was " +
+            "admitted and why in the seam's own docblock and here together.",
+        );
+      }
+
+      if (!/findings:\s*readonly Finding\[\]/u.test(compose[1])) {
+        throw new InvariantFailure(
+          `${SEAM}'s \`FindingSynthesiser.compose\` no longer receives ` +
+            "`findings: readonly Finding[]`, " +
+            "which is the channel `a-tool-takes-no-channel-to-another-step` " +
+            "forbids an `AnalyticalTool` and is therefore the positive proof " +
+            "that this producer is not one. If the seam genuinely changed " +
+            "shape, say so here and in that check's own reasoning together — " +
+            "the two are one argument split across two files.",
         );
       }
     },

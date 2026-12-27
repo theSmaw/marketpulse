@@ -793,8 +793,11 @@ export {
   EVIDENCE_KINDS,
   FINDING_TYPES,
   FINDING_TYPE_FOR_TOOL,
+  SYNTHESIS_CONFIDENCE,
   createEvidencedFinding,
+  createSynthesisFinding,
   createUnevidencedFinding,
+  synthesisConfidence,
   toFindingId,
   toWireFinding,
 } from "./finding.js";
@@ -809,8 +812,21 @@ export type {
   FindingId,
   FindingStamp,
   FindingType,
+  StepFinding,
+  SynthesisFinding,
   UnevidencedFinding,
 } from "./finding.js";
+// The one home for *the composed claim's own sentence* (Task 8.6.3) — a module
+// of its own rather than a fourth grammar inside `finding-claim.ts`, because
+// that file imports a number formatter and this one must be able to say, and
+// have checked, that it cannot reach one.
+export {
+  SYNTHESIS_CLAUSES,
+  SYNTHESIS_RELATIONS,
+  SYNTHESIS_RELATION_FOR,
+  synthesisClaim,
+} from "./synthesis-claim.js";
+export type { SynthesisRelation, SynthesisSide } from "./synthesis-claim.js";
 // The one home for *what a reader is told an evidence item came from* (Task
 // 8.2.1, Story 8.2's AC 7). Separate from `finding.ts` because it reads
 // `market-provenance.ts`' feed words rather than the finding vocabulary, and

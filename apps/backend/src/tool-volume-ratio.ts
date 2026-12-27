@@ -66,7 +66,7 @@ import { trackedSymbols } from "./universe.js";
 
 import type { AnalyticalTool } from "./analytical-tool.js";
 import type {
-  Finding,
+  StepFinding,
   FindingStamp,
   JsonValue,
   MarketFeed,
@@ -286,7 +286,7 @@ const TYPE = FINDING_TYPE_FOR_TOOL.calculate_volume_ratio;
 export function toVolumeRatioFinding(
   outcome: ToolOutcome<VolumeRatioReading>,
   stamp: FindingStamp,
-): Finding | undefined {
+): StepFinding | undefined {
   if (outcome.kind === "inapplicable") return undefined;
 
   if (outcome.kind === "refused") {

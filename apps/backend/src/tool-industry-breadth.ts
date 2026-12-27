@@ -83,9 +83,10 @@ import type { AnalyticalTool } from "./analytical-tool.js";
 import type { OverviewPass } from "./market-overview.js";
 import type { IndustryMembership } from "./universe.js";
 import type {
-  Finding,
+  StepFinding,
   FindingStamp,
   JsonValue,
+  PriceDirection,
   Ticker,
   ToolOutcome,
   WireMarketBreadth,
@@ -233,6 +234,26 @@ export function toWireIndustryBreadthReading(
 const TYPE = FINDING_TYPE_FOR_TOOL.get_industry_breadth;
 
 /**
+ * **Which way the group's measured members leaned, or nothing at all** (Task
+ * 8.6.3).
+ *
+ * `PriceDirection`, never a fourth spelling — `price-direction.ts`'s own
+ * founding note is that the next author writes `percent > 0 ? … : …` and that
+ * the second rule is the one that drifts. This is that vocabulary one level up:
+ * each member's own bucket was already decided by `directionOf` inside the
+ * eligibility pass, and this is the sign of how many fell either side.
+ *
+ * **No rounding and no threshold** — these are exact integer counts, so a tie
+ * is an exact tie. `undefined` at `measured === 0`: see the call site.
+ */
+function industryLean(counts: WireMarketBreadth): PriceDirection | undefined {
+  if (counts.measured === 0) return undefined;
+  if (counts.advancing > counts.declining) return "positive";
+  if (counts.advancing < counts.declining) return "negative";
+  return "unchanged";
+}
+
+/**
  * **This step's claim** — `Semiconductors & Semiconductor Equipment — 12 up, 6
  * down, 2 flat of 20 measured in the last 5 min`, in `industryBreadthClaim`'s
  * grammar (Task 8.6.2).
@@ -247,9 +268,16 @@ const TYPE = FINDING_TYPE_FOR_TOOL.get_industry_breadth;
  * delegates its figures to `breadthClaim` so the two rows still read as
  * siblings rather than as two grammars for one quantity.
  *
- * The claim is **105 characters at its longest**, enumerated over the real
+ * The claim is **104 characters at its longest**, enumerated over the real
  * curated file in this module's own suite rather than estimated, against a
- * `CLAIM_CEILING` this task moved to 112 on a probe of the drawn line.
+ * `CLAIM_CEILING` this task moved to 104 on a probe of the drawn line.
+ *
+ * **Both figures corrected 2026-12-27 by Task 8.6.3, the same day they were
+ * written**, and they were wrong in opposite directions: this file's own suite
+ * asserts `longest.length === 104` (the enumeration refuted the hand
+ * arithmetic's 105), and the ceiling shipped at **104** rather than the 112 a
+ * draft of the probe had proposed. Neither is a measurement that moved — both
+ * were stale quotations of a superseded draft.
  *
  * ## Confidence: `POSSIBLE` at `measured === 0`
  *
@@ -265,7 +293,7 @@ const TYPE = FINDING_TYPE_FOR_TOOL.get_industry_breadth;
 export function toIndustryBreadthFinding(
   outcome: ToolOutcome<IndustryBreadthReading>,
   stamp: FindingStamp,
-): Finding | undefined {
+): StepFinding | undefined {
   if (outcome.kind === "inapplicable") return undefined;
 
   if (outcome.kind === "refused") {
@@ -280,6 +308,7 @@ export function toIndustryBreadthFinding(
   }
 
   const reading = outcome.value;
+  const lean = industryLean(reading.counts);
   const observedAt =
     reading.observedAt === undefined ? undefined : new Date(reading.observedAt);
 
@@ -288,6 +317,19 @@ export function toIndustryBreadthFinding(
       type: TYPE,
       claim: industryBreadthClaim(reading.industry, reading.counts),
       confidence: reading.counts.measured === 0 ? "POSSIBLE" : "SUPPORTED",
+      // **Which way the group's MEASURED members leaned** (Task 8.6.3) — the
+      // machine-readable half the finding synthesiser reads to say whether the
+      // subject's own move ran with it or against it, and its only reader.
+      //
+      // **Absent at `measured === 0`, which is CI's and every fresh store's
+      // permanent state.** A lean over a group nobody was heard from is a
+      // fully-formed claim about nothing (ADR 0029) — and `0 up, 0 down` would
+      // otherwise bucket as `unchanged`, which says *we measured it and it
+      // pointed no way*. That is the same `nothing-observed`-against-
+      // `no-aggregate-yet` distinction this file's own header already keeps,
+      // one field over, and it is the reason the reused floor is `measured`
+      // rather than the counts themselves.
+      ...(lean === undefined ? {} : { direction: lean }),
       evidence: [
         {
           kind: "market_observation",

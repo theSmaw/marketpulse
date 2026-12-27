@@ -9,7 +9,7 @@
 // than by a convention a later tool can quietly break.
 
 import type {
-  Finding,
+  StepFinding,
   FindingStamp,
   InvestigationId,
   InvestigationMode,
@@ -81,7 +81,7 @@ export interface AnalyticalTool<Input, Output> {
  */
 export interface ToolRun {
   readonly outcome: ToolOutcome<Readonly<Record<string, JsonValue>>>;
-  readonly mintFinding: (stamp: FindingStamp) => Finding | undefined;
+  readonly mintFinding: (stamp: FindingStamp) => StepFinding | undefined;
 }
 
 export interface RunnableTool {
@@ -119,7 +119,7 @@ export function toRunnableTool<Input, Output>(
   toFinding: (
     outcome: ToolOutcome<Output>,
     stamp: FindingStamp,
-  ) => Finding | undefined,
+  ) => StepFinding | undefined,
 ): RunnableTool {
   return {
     name: tool.name,

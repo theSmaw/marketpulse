@@ -1,6 +1,8 @@
 import {
   createEvidencedFinding,
+  createSynthesisFinding,
   createUnevidencedFinding,
+  toFindingId,
   toInvestigationId,
   toTicker,
   toWireInvestigationEvent,
@@ -17,6 +19,7 @@ import {
 
 import type { AnalyticalTool, RunnableTool } from "./analytical-tool.js";
 import type { ToolOutcome, WorkspaceCommandOutcome } from "@marketpulse/shared";
+import type { FindingSynthesiser } from "./finding-synthesiser.js";
 import type { WorkspaceCommandProducer } from "./workspace-command-pipeline.js";
 
 const NVDA = toTicker("NVDA");
@@ -774,6 +777,7 @@ describe("FINDING_CREATED", () => {
 
     // The run's own clock ticks 12 ms a call: created, started, completed.
     expect(step.durationMs).toBe(CLOCK_TICK_MS);
+    if ("composed" in finding.finding) throw new Error("a composed finding");
     expect(finding.finding.stepId).toBe(step.stepId);
     // No second copy of the step id on the envelope — `Finding.stepId` is
     // the one home for that fact.
@@ -1708,5 +1712,154 @@ describe("cancel() — a reader's Stop (Task 7.5.2)", () => {
     expect(
       store.isCancelRequested(toInvestigationId("inv-never-existed")),
     ).toBe(false);
+  });
+});
+
+describe("the composed finding (Task 8.6.3)", () => {
+  /** A synthesiser that always composes, so this suite is about the
+   * orchestration — where the event sits, what it carries, and what a throw
+   * costs — rather than about the composition, which has its own suite. */
+  const alwaysComposes = (): FindingSynthesiser => ({
+    compose: (_subjectSymbols, _findings, stamp) =>
+      createSynthesisFinding(
+        {
+          claim: "Capital Goods — the price move ran with it",
+          confidence: "POSSIBLE",
+          sourceFindingIds: [toFindingId("a"), toFindingId("b")],
+        },
+        stamp,
+      ),
+  });
+
+  const silentTool = (): RunnableTool =>
+    toRunnableTool(
+      spyTool({ kind: "ok", value: { answer: 1 } }).tool,
+      () => undefined,
+      (value) => value,
+      () => undefined,
+    );
+
+  it("emits the composed finding after the last step and BEFORE the terminal event", async () => {
+    const store = createInvestigationStore();
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-12-27T14:01:00.000Z"),
+      synthesis: alwaysComposes(),
+    });
+
+    const investigation = await provider.runInvestigation(
+      CONTEXT("inv-synthesis"),
+      [silentTool()],
+    );
+
+    const events = store.eventsFrom(investigation.id, 1);
+    expect(events.map((event) => event.type)).toStrictEqual([
+      "INVESTIGATION_STARTED",
+      "STEP_STARTED",
+      "TOOL_CALL_STARTED",
+      "TOOL_CALL_COMPLETED",
+      "STEP_COMPLETED",
+      "FINDING_CREATED",
+      "INVESTIGATION_COMPLETED",
+    ]);
+
+    const created = events.find((event) => event.type === "FINDING_CREATED");
+    if (created?.type !== "FINDING_CREATED") throw new Error("no finding");
+    // **No step id anywhere on it** — not on the finding and not on the
+    // envelope. `a-finding-names-a-step-that-was-started`'s whole subject.
+    expect("composed" in created.finding).toBe(true);
+    expect("stepId" in created.finding).toBe(false);
+    expect("stepId" in created).toBe(false);
+  });
+
+  it("emits nothing at all when the synthesiser composes nothing", async () => {
+    const store = createInvestigationStore();
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-12-27T14:01:00.000Z"),
+      synthesis: { compose: () => undefined },
+    });
+
+    const investigation = await provider.runInvestigation(
+      CONTEXT("inv-no-synthesis"),
+      [silentTool()],
+    );
+
+    const events = store.eventsFrom(investigation.id, 1);
+    expect(events.filter((event) => event.type === "FINDING_CREATED")).toEqual(
+      [],
+    );
+    expect(investigation.status).toBe("completed");
+  });
+
+  it("degrades LOCALLY when the synthesiser throws — the run still completes", async () => {
+    // `get_related_securities`' own precedent and the same reasoning: this
+    // path is purely additive and runs after every step has been reported, so
+    // an unwrapped throw would reach Task 7.5.1's outer net and terminate a
+    // fully-successful pipeline `failed` over a sentence nobody asked for.
+    const store = createInvestigationStore();
+    const warn = vi.fn();
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-12-27T14:01:00.000Z"),
+      warn,
+      synthesis: {
+        compose: () => {
+          throw new Error("the membership map was unreadable");
+        },
+      },
+    });
+
+    const investigation = await provider.runInvestigation(
+      CONTEXT("inv-synthesis-threw"),
+      [silentTool()],
+    );
+
+    expect(investigation.status).toBe("completed");
+    const events = store.eventsFrom(investigation.id, 1);
+    expect(events.at(-1)?.type).toBe("INVESTIGATION_COMPLETED");
+    expect(events.some((event) => event.type === "FINDING_CREATED")).toBe(
+      false,
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ investigationId: investigation.id }),
+      "the finding synthesiser failed; the investigation continues",
+    );
+  });
+
+  it("hands the synthesiser only the findings the run actually minted", async () => {
+    const store = createInvestigationStore();
+    const compose = vi.fn().mockReturnValue(undefined);
+    const provider = createScriptedAgentProvider({
+      store,
+      now: createTestClock("2026-12-27T14:01:00.000Z"),
+      synthesis: { compose },
+    });
+
+    const minting = toRunnableTool(
+      spyTool({ kind: "ok", value: { answer: 1 } }).tool,
+      () => undefined,
+      (value) => value,
+      (_outcome, stamp) =>
+        createUnevidencedFinding(
+          {
+            type: "PRICE_MOVE",
+            claim: "5-minute move — nothing observed to measure",
+            because: "nothing-observed",
+          },
+          stamp,
+        ),
+    );
+
+    await provider.runInvestigation(CONTEXT("inv-synthesis-sources"), [
+      minting,
+      silentTool(),
+    ]);
+
+    // Two steps, one finding: the silent tool minted nothing, so it is absent
+    // from the list for the same reason it is absent from the log.
+    expect(compose).toHaveBeenCalledTimes(1);
+    const findings = compose.mock.calls[0]?.[1] as readonly unknown[];
+    expect(findings).toHaveLength(1);
   });
 });

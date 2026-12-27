@@ -348,6 +348,7 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
       WireInvestigationEvent,
       { type: "FINDING_CREATED" }
     >;
+    if ("composed" in finding) throw new Error("a composed finding");
     expect(finding.evidenced).toBe(true);
     if (!finding.evidenced) return;
 
@@ -464,6 +465,7 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
       WireInvestigationEvent,
       { type: "FINDING_CREATED" }
     >;
+    if ("composed" in finding) throw new Error("a composed finding");
     if (!finding.evidenced) throw new Error("expected the evidenced arm");
     const [item] = finding.evidence;
     expect("kind" in item).toBe(false);
@@ -548,6 +550,7 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
       WireInvestigationEvent,
       { type: "FINDING_CREATED" }
     >;
+    if ("composed" in finding) throw new Error("a composed finding");
     expect(finding.comparedWith).toBe("SPY");
     expect(finding.type).toBe("RETURN_CORRELATION");
     expect(finding.id).toBe("finding-6");
@@ -616,7 +619,57 @@ describe("readInvestigationEvent — FINDING_CREATED (Task 7.3.1)", () => {
     // drop narrow rather than cascading: it is a different field, honestly
     // sent, and a surface that cannot classify the claim can still name what
     // it was measured against.
+    if ("composed" in finding) throw new Error("a composed finding");
     expect(finding.comparedWith).toBe("XLK");
+  });
+
+  it("decodes the composed arm, which carries no stepId and no type at all (Task 8.6.3)", () => {
+    const decoded = readInvestigationEvent(
+      frame({
+        composed: true,
+        id: "finding-8",
+        claim:
+          "Semiconductors & Semiconductor Equipment — the price move ran with it",
+        confidence: "POSSIBLE",
+        sourceFindingIds: ["finding-2", "finding-6"],
+      }),
+    );
+
+    expect(decoded.kind).toBe("event");
+    if (decoded.kind !== "event") return;
+    const { finding } = decoded.event as Extract<
+      WireInvestigationEvent,
+      { type: "FINDING_CREATED" }
+    >;
+    if (!("composed" in finding)) throw new Error("not the composed arm");
+    expect(finding.sourceFindingIds).toStrictEqual(["finding-2", "finding-6"]);
+    expect(finding.confidence).toBe("POSSIBLE");
+    // **Absent, never present-as-undefined**, which is the whole reason the
+    // step-bound facts are a separate interface: the required-field check for
+    // `stepId` would otherwise refuse a well-formed composed frame.
+    expect("stepId" in finding).toBe(false);
+    expect("type" in finding).toBe(false);
+    expect("evidenced" in finding).toBe(false);
+  });
+
+  it("refuses a composed frame with an empty or unreadable source list", () => {
+    // An empty array is a malformed frame from a server this product wrote —
+    // the domain tuple makes *a synthesis with no sources* untypeable — not a
+    // block saying it rests on nothing, which is ADR 0029's fully-formed claim
+    // about nothing.
+    for (const sourceFindingIds of [[], ["finding-2", ""], ["finding-2", 7]]) {
+      expect(
+        readInvestigationEvent(
+          frame({
+            composed: true,
+            id: "finding-8",
+            claim: "A composed claim",
+            confidence: "POSSIBLE",
+            sourceFindingIds,
+          }),
+        ),
+      ).toMatchObject({ kind: "unreadable" });
+    }
   });
 
   it("answers unreadable for a missing finding, a missing id, a missing stepId, an empty claim or no arm at all", () => {

@@ -122,6 +122,7 @@ import { createInvestigationStore } from "./investigation-store.js";
 import { createScriptedAgentProvider } from "./scripted-agent-provider.js";
 import { createRelatedSecuritiesAnswerer } from "./related-securities.js";
 import { createHighlightPeersProducer } from "./workspace-command-pipeline.js";
+import { createIndustryMoveSynthesiser } from "./finding-synthesiser.js";
 import { toRunnableTool } from "./analytical-tool.js";
 import {
   createSecuritySnapshotTool,
@@ -483,6 +484,16 @@ const investigationProvider = createScriptedAgentProvider({
       layout: topologyLayout,
     }),
   ],
+  // **The one composed claim, asked once after the pipeline** (Task 8.6.3) —
+  // the subject's own move set against its industry group's breadth, which is
+  // this epic's exit criterion. Its only input beyond the findings is the same
+  // curated membership map the industry-breadth step counts over, reached
+  // through a lambda for `createIndustryBreadthTool`'s own reason: nothing is
+  // read until a run actually reaches the end of its pipeline, which is long
+  // after this module finished evaluating.
+  synthesis: createIndustryMoveSynthesiser(
+    (symbol) => industryMembersOf.get(symbol)?.industry,
+  ),
   // **Where a producer's own failure is reported**, so a highlight path that
   // could not read the correlation generation degrades locally and visibly
   // rather than silently. `bind` because Fastify's logger methods read `this`.

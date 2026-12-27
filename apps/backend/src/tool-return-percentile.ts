@@ -37,6 +37,7 @@ import {
   asInstant,
   createEvidencedFinding,
   createUnevidencedFinding,
+  directionOf,
   formatChangePercent,
   formatCount,
   percentileOrdinal,
@@ -51,7 +52,7 @@ import type { AnalyticalTool } from "./analytical-tool.js";
 import type { ReturnRefusal } from "./five-minute-return.js";
 import type { PriceAnomalySources } from "./price-anomaly.js";
 import type {
-  Finding,
+  StepFinding,
   FindingStamp,
   JsonValue,
   MarketFeed,
@@ -279,7 +280,7 @@ const TYPE = FINDING_TYPE_FOR_TOOL.calculate_return_percentile;
 export function toReturnPercentileFinding(
   outcome: ToolOutcome<ReturnPercentileReading>,
   stamp: FindingStamp,
-): Finding | undefined {
+): StepFinding | undefined {
   if (outcome.kind === "inapplicable") return undefined;
 
   if (outcome.kind === "refused") {
@@ -294,6 +295,7 @@ export function toReturnPercentileFinding(
   }
 
   const reading = outcome.value;
+  const direction = directionOf(reading.percent);
 
   return createEvidencedFinding(
     {
@@ -304,6 +306,13 @@ export function toReturnPercentileFinding(
         `${percentileOrdinal(reading)} of ` +
         formatCount(reading.sampleCount),
       confidence: "SUPPORTED",
+      // **The machine-readable half of the sign the claim already prints**
+      // (Task 8.6.3) — `comparedWith`'s own precedent, and the finding
+      // synthesiser is its only reader. Through `directionOf` rather than
+      // `percent > 0`, so it is keyed on the DISPLAYED figure: a claim saying
+      // the move ran with its industry cannot contradict a `−0.00%` printed
+      // beside it, and a non-finite figure is absent rather than bucketed.
+      ...(direction === undefined ? {} : { direction }),
       evidence: [
         {
           kind: "market_observation",

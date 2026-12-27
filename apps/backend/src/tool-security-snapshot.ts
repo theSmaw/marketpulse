@@ -32,7 +32,7 @@ import type { AnalyticalTool } from "./analytical-tool.js";
 import type { CurrentMarketState } from "./current-market-state.js";
 import type {
   BarSource,
-  Finding,
+  StepFinding,
   FindingStamp,
   JsonValue,
   Ticker,
@@ -186,7 +186,7 @@ const TYPE = FINDING_TYPE_FOR_TOOL.get_security_snapshot;
 export function toSecuritySnapshotFinding(
   outcome: ToolOutcome<SecuritySnapshot>,
   stamp: FindingStamp,
-): Finding | undefined {
+): StepFinding | undefined {
   // **No finding at all for an inapplicable outcome** — Story 7.3's AC 3.
   // Unreachable from this tool, which has no inapplicable arm, and written as
   // a narrowing rather than omitted so the day one arrives it is already

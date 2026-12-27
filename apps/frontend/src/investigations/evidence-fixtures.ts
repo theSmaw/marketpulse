@@ -13,7 +13,7 @@ import {
 } from "./investigation-checklist-state.js";
 import { readInvestigationEvent } from "./investigation-event.js";
 
-import type { Finding, ToolRefusal } from "@marketpulse/shared";
+import type { StepFinding, ToolRefusal } from "@marketpulse/shared";
 import type { StepEvidenceView } from "./investigation-checklist-state.js";
 
 // **Real evidence views, collapsed through the REAL transition** (Task 8.2.3)
@@ -84,7 +84,7 @@ import type { StepEvidenceView } from "./investigation-checklist-state.js";
  * `stepId`, so one value is what makes each view land on the seeded row.
  *
  * **Through `toStepId` rather than a cast**, and the first draft of this file
- * used `as Finding["stepId"]` — which `pnpm invariants`'
+ * used `as StepFinding["stepId"]` — which `pnpm invariants`'
  * `two-mint-sites-for-a-finding` went red on, correctly, because that check
  * refuses any shipped line asserting its way into a branded finding type and
  * cannot know whether the asserted field was the id or the whole object. The
@@ -93,7 +93,7 @@ import type { StepEvidenceView } from "./investigation-checklist-state.js";
 const FIXTURE_STEP_ID = toStepId("eb844826-b705-4264-8ee5-b8654dca4da3");
 
 function refusalEvidence(
-  type: Finding["type"],
+  type: StepFinding["type"],
   claim: string,
   because: ToolRefusal,
 ): StepEvidenceView {
@@ -114,7 +114,10 @@ function refusalEvidence(
  * falling back: a fixture the real decoder refuses is a fixture about nothing,
  * and discovering that at module load is the point.
  */
-function evidenceViewOf(finding: Finding): StepEvidenceView {
+// **`StepFinding`, not `Finding`** (Task 8.6.3) — every fixture in this file is
+// a step's own claim, and the composed arm has no `StepEvidenceView` to build:
+// it carries no evidence, no refusal word and no step to land on.
+function evidenceViewOf(finding: StepFinding): StepEvidenceView {
   const frame: unknown = JSON.parse(
     JSON.stringify({
       type: "FINDING_CREATED",

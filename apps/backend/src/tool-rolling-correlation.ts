@@ -105,7 +105,7 @@ import type { AnalyticalTool } from "./analytical-tool.js";
 import type { BaselineWindow } from "./return-baseline.js";
 import type { ReturnBaselineStore } from "./return-baseline-store.js";
 import type {
-  Finding,
+  StepFinding,
   FindingStamp,
   JsonValue,
   MarketFeed,
@@ -473,7 +473,7 @@ const DIRECTION_CLAIMS = {
 export function toRollingCorrelationFinding(
   outcome: ToolOutcome<RollingCorrelationReading>,
   stamp: FindingStamp,
-): Finding | undefined {
+): StepFinding | undefined {
   // **`SPY` against itself mints nothing.** `r = 1` is arithmetic rather than
   // a measurement, and *the question does not arise* is a permanent fact that
   // must not collapse onto `UNKNOWN`'s *not enough evidence*.
