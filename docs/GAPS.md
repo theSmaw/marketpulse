@@ -9967,3 +9967,58 @@ worker count. Read **which** assertion failed, never only that one did.
 **Owner: the first task that is prepared to serialise `pnpm -r run test`, or
 to put `pnpm verify` under the heavy-job lock** — a condition rather than a
 story number, and either one closes the measurable half.
+
+---
+
+## The exit criterion's "concentrated within semiconductors" half is never composed — `MARKET_BREADTH` is not a source of the synthesis finding
+
+Found at Story 8.6's own Gate-2 acceptance pass, **after** all six tasks had
+closed and each had been reviewed clean — the same shape as Story 8.1's own
+close, where a defect was visible only once four separately-correct tasks were
+looked at together.
+
+Epic 8's exit criterion names one sentence: _"The move is broader than NVDA
+but concentrated within semiconductors."_ The shipped synthesis finding
+composes from exactly **two** sources — `PRICE_ANOMALY` and
+`INDUSTRY_BREADTH` — and that is enough for the first half. It is **not**
+enough for the second: _concentrated_ is a contrast between **the industry
+and the wider market**, and the market's own breadth figure, which the
+pipeline computes one row away at step 4, **reaches the composer as nothing
+at all**.
+
+So the shipped claim cannot distinguish two genuinely different markets:
+
+```
+the whole market rose and semiconductors rose with it
+semiconductors rose while the market did not
+```
+
+Both compose the identical sentence. On the real `NVDA` run photographed at
+this story's close the two rows sit adjacent —
+`334 up, 165 down, 2 flat of 501` and `18 up, 2 down, 0 flat of 20` — so the
+information **is on the screen**; what is absent is any claim **over** the
+pair. A reader must make the comparison themselves, which is precisely the
+work a synthesis finding exists to have already done.
+
+**This is a bounded, named divergence rather than a defect**, and the three
+reasons it was not repaired at the close: widening the source set changes
+`SYNTHESIS_CONFIDENCE`'s arity from 4×4 to 4×4×4 (a total record this story
+derived cell by cell and the Product Owner ratified); the composed claim
+already sits at **102 of its 104-character ceiling**, so a third clause
+cannot be added without re-deriving the ceiling against the drawn block a
+second time; and a three-source claim is a different grammar, not a longer
+one — the `with`/`against`/`neither`/`unmeasured` vocabulary describes a
+relation between **two** quantities.
+
+**What this entry is NOT**: a claim that the figure is missing. Market
+breadth is computed, stored, wired, drawn, and already carries its own
+`SUPPORTED` finding. The gap is one hop later.
+
+**Re-measure:** `grep -n "MARKET_BREADTH" apps/backend/src/finding-synthesiser.ts`
+— zero matches is the current, deliberate state. The entry is discharged when
+that grep returns a line **and** the composed claim says something about the
+pair.
+
+**Owner: the first story that composes a claim from more than two findings** —
+a condition rather than a story number, and the most likely occasion is Epic
+9's filing evidence arriving as a third `kind` the composer can read.
