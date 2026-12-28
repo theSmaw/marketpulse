@@ -234,6 +234,48 @@ export function toWireIndustryBreadthReading(
 const TYPE = FINDING_TYPE_FOR_TOOL.get_industry_breadth;
 
 /**
+ * **How many members must have been heard from before a LEAN is inferred at
+ * all: three** (Task 8.6.6, from Story 8.6's Phase 3 pass).
+ *
+ * ## The two facts that combine badly, neither of them recorded until now
+ *
+ * **The subject is counted inside its own group.** `industryMemberships`
+ * (`universe.ts`) puts every member of the curated group in the set the count
+ * is taken over, the investigated security included — one of twenty for `NVDA`.
+ * And **`Real Estate Management & Development` is two members**, `{CBRE,
+ * CSGP}`. So at `/securities/CBRE`, with `CBRE` the only member heard from
+ * inside the observation window, the group's lean **is** `CBRE`'s own sign, and
+ * the composed claim would compare a security with itself across two time
+ * spans while naming a group.
+ *
+ * ## Why three rather than two
+ *
+ * **Two is the minimum that can *disagree*; three is the minimum at which the
+ * subject's own vote is not decisive.** At `measured === 2` the only reachable
+ * answers are *with* (the other member agrees) and *neither* (they tie) —
+ * `against` is **structurally unreachable**, so the sentence would be drawn
+ * from a comparison that could never have come out the other way. At three the
+ * other two members can outvote the subject and every one of the four forms is
+ * reachable. The floor is therefore derived from *which claims the arithmetic
+ * can produce*, not chosen from a sample-size argument.
+ *
+ * ## What it does NOT do, which is what keeps AC 2's strike intact
+ *
+ * **It refuses an inference, never a figure.** The counts and the denominator
+ * are a **census** and are published unchanged at every `measured` — AC 2's own
+ * strike established that there is nothing to derive a membership floor from,
+ * because breadth is a complete count rather than a sample estimate, and `1 up,
+ * 1 down, 0 flat of 2 measured` is exactly as true as the same sentence over
+ * two hundred. That strike is about the **count**; this is a conceptual floor
+ * on the **lean**, which is a different quantity with a different reader: the
+ * synthesiser, and nothing else.
+ *
+ * Below the floor the finding carries no `direction`, the relation is
+ * `unmeasured`, and the composed claim degrades to its honest fourth form.
+ */
+const LEAN_MINIMUM_MEASURED = 3;
+
+/**
  * **Which way the group's measured members leaned, or nothing at all** (Task
  * 8.6.3).
  *
@@ -243,11 +285,14 @@ const TYPE = FINDING_TYPE_FOR_TOOL.get_industry_breadth;
  * each member's own bucket was already decided by `directionOf` inside the
  * eligibility pass, and this is the sign of how many fell either side.
  *
- * **No rounding and no threshold** — these are exact integer counts, so a tie
- * is an exact tie. `undefined` at `measured === 0`: see the call site.
+ * **No rounding and no threshold on the SIGN** — these are exact integer
+ * counts, so a tie is an exact tie. There is a floor on *how many members were
+ * heard from before a lean is inferred at all*, which is a different thing:
+ * {@link LEAN_MINIMUM_MEASURED}, and `undefined` below it. See that constant
+ * and the call site.
  */
 function industryLean(counts: WireMarketBreadth): PriceDirection | undefined {
-  if (counts.measured === 0) return undefined;
+  if (counts.measured < LEAN_MINIMUM_MEASURED) return undefined;
   if (counts.advancing > counts.declining) return "positive";
   if (counts.advancing < counts.declining) return "negative";
   return "unchanged";
@@ -321,14 +366,19 @@ export function toIndustryBreadthFinding(
       // machine-readable half the finding synthesiser reads to say whether the
       // subject's own move ran with it or against it, and its only reader.
       //
-      // **Absent at `measured === 0`, which is CI's and every fresh store's
-      // permanent state.** A lean over a group nobody was heard from is a
-      // fully-formed claim about nothing (ADR 0029) — and `0 up, 0 down` would
-      // otherwise bucket as `unchanged`, which says *we measured it and it
-      // pointed no way*. That is the same `nothing-observed`-against-
-      // `no-aggregate-yet` distinction this file's own header already keeps,
-      // one field over, and it is the reason the reused floor is `measured`
-      // rather than the counts themselves.
+      // **Absent below {@link LEAN_MINIMUM_MEASURED}** — which includes
+      // `measured === 0`, CI's and every fresh store's permanent state. A lean
+      // over a group nobody was heard from is a fully-formed claim about
+      // nothing (ADR 0029) — and `0 up, 0 down` would otherwise bucket as
+      // `unchanged`, which says *we measured it and it pointed no way*. That is
+      // the same `nothing-observed`-against-`no-aggregate-yet` distinction this
+      // file's own header already keeps, one field over, and it is the reason
+      // the floor is on `measured` rather than on the counts themselves.
+      //
+      // **At one and two members heard from the floor is about the SUBJECT'S
+      // OWN VOTE** rather than about absence — see that constant. The counts
+      // and the denominator above are published unchanged in every one of
+      // those states.
       ...(lean === undefined ? {} : { direction: lean }),
       evidence: [
         {

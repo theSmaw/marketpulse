@@ -527,9 +527,32 @@ measured on 2026-09-11`, two rows under the market-wide count it is provably a
 subset of. And on `/investigations/:id` alone, **first in the `Findings`
 panel**, an **eighth claim** that is nobody's step: a 2px `--rule-strong` left
 edge, the eyebrow `TAKEN TOGETHER`, the composed sentence
-(`Semiconductors & Semiconductor Equipment — the price move set against its
-breadth`), a `ConfidenceMark`, and one control per source finding labelled with
+(`Semiconductors & Semiconductor Equipment — the five-minute move ran with its
+day`), a `ConfidenceMark`, and one control per source finding labelled with
 that step's own description. Pressing either moves focus onto that step's row.
+
+> **Corrected 2026-12-28 by Task 8.6.6, and this document was the one asserting
+> a sentence the product never drew.** It quoted `… the price move set against
+its breadth`, which was **struck at Task 8.6.3's own review** as a label
+> rather than a claim — and `CLAUDE.md` says this file **wins** where a task
+> file disagrees, so the document of record carried a string with no producer.
+> The sentence has since changed a second time, for a real defect Phase 3
+> found: it compared the subject's **five-minute return** against the group's
+> **change-from-the-previous-close** lean and **named neither span**, which is
+> ADR 0043's own trap reached by printing one comparison across both rather
+> than by reusing a constant. Each of the four clauses now names both spans,
+> designed to the 55-character clause budget rather than by raising
+> `CLAIM_CEILING` a second time; the longest producible claim is **102**.
+> **And the mark reads `UNKNOWN` wherever the relation is `unmeasured`** — a
+> fifth clause over the relation, never an edit to `SYNTHESIS_CONFIDENCE`'s
+> pair table, because that record is correct about the pair and what changed is
+> what the _sentence_ says: an absence, which `POSSIBLE` graded as some
+> evidence for a comparison nobody made. **A lean is also no longer inferred
+> below three measured members** (`LEAN_MINIMUM_MEASURED`): the subject is
+> counted inside its own group and `Real Estate Management & Development` is
+> two members, so at `/securities/CBRE` the group's lean could **be** `CBRE`'s
+> own sign. It refuses the inference only — **no drawn count or denominator
+> changed**, which is what keeps AC 2's strike intact.
 
 ### 10.2 The five decisions that shaped it, in one place
 
@@ -597,11 +620,15 @@ machine and on this developer's store, permanently** — it needs **both**
 sources at `SUPPORTED`, and the price half needs a live socket CI does not have
 and a provider this laptop does not have. Only the deployment, mid-session, can
 produce it. So the strongest arm of this story's own confidence derivation has
-been drawn **nowhere**, and `POSSIBLE` is what every gate and every laptop
-meets.
+been drawn **nowhere**, and **`UNKNOWN`** is what every gate and every laptop
+meets — `POSSIBLE` until 2026-12-28, when Task 8.6.6 found that the only
+sentence reachable there says _the comparison was not made_, which is an
+absence rather than weak evidence.
 
-**A gated investigation is seven refusals and two confident-looking zeroes,
-measured for the first time**: 24 presses against `marketpulse_bare` (CI's own
+**A gated investigation is five refusals and two confident-looking zeroes,
+measured for the first time** (**`five` since 2026-12-28, corrected by Task
+8.6.6** — `seven` plus `two` is nine outcomes for a seven-step pipeline, and
+`docs/GAPS.md`'s own title for the same fact had it right): 24 presses against `marketpulse_bare` (CI's own
 shape) complete in **47.6 ms** p50 with all seven rows `completed`. A smaller
 denominator makes the zero look _more_ confident, not less — `0 of 20` reads as
 a tidy census where `0 of 501` reads as _we heard from nobody_.

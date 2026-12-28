@@ -89,7 +89,12 @@ describe("createIndustryMoveSynthesiser", () => {
     );
 
     expect(composed?.claim).toBe(synthesisClaim(INDUSTRY, "unmeasured"));
-    expect(composed?.confidence).toBe("SUPPORTED");
+    // **`UNKNOWN` rather than the pair's own `SUPPORTED`** (Task 8.6.6).
+    // Neither source here carries a direction, so no comparison was made and
+    // the sentence's content is an absence — `composedConfidence`'s fifth
+    // clause over the relation, which `SYNTHESIS_CONFIDENCE`'s pair table
+    // structurally cannot express: these two are `SUPPORTED`/`SUPPORTED`.
+    expect(composed?.confidence).toBe("UNKNOWN");
     // **Price first, group second** — the order the reader's eye runs down the
     // checklist and the order Story 8.4 made the keyboard walk, never the
     // order this function happened to read them in. The market-wide breadth
@@ -165,12 +170,40 @@ describe("createIndustryMoveSynthesiser", () => {
       STAMP,
     );
 
-    expect(composed?.confidence).toBe("POSSIBLE");
+    // **`UNKNOWN`, not the pair's `POSSIBLE`** (Task 8.6.6) — the breadth
+    // source is a real `ok` with a real population, so the *pair* is worth
+    // `POSSIBLE`, and the *sentence* says the comparison was not made. The card
+    // is still drawn in this state, which is all AC 4 requires.
+    expect(composed?.confidence).toBe("UNKNOWN");
     expect(composed?.claim).toBe(synthesisClaim(INDUSTRY, "unmeasured"));
     // **No refusal word travels.** A composition is not a refusal — it has no
     // `because` member at all — so two sources refusing for different reasons
     // cannot produce two words here.
     expect(composed === undefined ? true : "because" in composed).toBe(false);
+  });
+
+  it("keeps the pair's own level wherever a comparison WAS made", () => {
+    // The other side of Task 8.6.6's fifth clause: it must not flatten every
+    // composition to `UNKNOWN`. With both directions present the relation is a
+    // real comparison and `SYNTHESIS_CONFIDENCE`'s answer passes through
+    // untouched, on all three of the non-`unmeasured` relations.
+    for (const [subject, group, relation] of [
+      ["positive", "positive", "with"],
+      ["positive", "negative", "against"],
+      ["positive", "unchanged", "neither"],
+    ] as const) {
+      const composed = synthesiser.compose(
+        [SUBJECT],
+        [
+          answered("PRICE_MOVE", "SUPPORTED", "price", subject),
+          answered("INDUSTRY_BREADTH", "SUPPORTED", "group", group),
+        ],
+        STAMP,
+      );
+
+      expect(composed?.claim).toBe(synthesisClaim(INDUSTRY, relation));
+      expect(composed?.confidence).toBe("SUPPORTED");
+    }
   });
 
   it("answers UNKNOWN when both sources refused", () => {
@@ -269,13 +302,18 @@ describe("createIndustryMoveSynthesiser", () => {
 
     expect(longest).toBeLessThanOrEqual(CLAIM_CEILING);
     // **The figure itself, so a change to it is deliberate rather than
-    // incidental** — `tool-industry-breadth.test.ts`' own idiom. 95 is
-    // `Pharmaceuticals, Biotechnology & Life Sciences` with the `neither`
-    // clause, nine inside the ceiling; `it` rather than `its industry` is what
-    // buys those nine, because spelled out that clause reaches exactly 104 and
-    // the ceiling was measured against a line drawn in a CHECKLIST ROW at 390
-    // while this sentence is drawn in a block nobody has probed. Task 8.6.4
-    // owns that measurement.
-    expect(longest).toBe(95);
+    // incidental** — `tool-industry-breadth.test.ts`' own idiom.
+    //
+    // **102 since 2026-12-28 (Task 8.6.6), was 95.** Naming the two spans cost
+    // seven characters and the ceiling was NOT moved to pay for them: 104 went
+    // up once already in this story, which loosened the bound for all seven
+    // producers at once, six of which still top out at 66. The longest claim is
+    // `Pharmaceuticals, Biotechnology & Life Sciences` with either of the two
+    // 53-character clauses — the `neither` and `unmeasured` forms, a tie, which
+    // is why this asserts the length rather than one winning string. The
+    // frame-preserving version of `neither` (`… ran neither with nor against
+    // its day`) is 57 against a 55-character clause budget and was refused on
+    // that measurement.
+    expect(longest).toBe(102);
   });
 });

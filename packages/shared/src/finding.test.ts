@@ -509,7 +509,8 @@ describe("createSynthesisFinding", () => {
     const finding = createSynthesisFinding(
       {
         claim:
-          "Semiconductors & Semiconductor Equipment — the price move ran with it",
+          "Semiconductors & Semiconductor Equipment — " +
+          "the five-minute move ran with its day",
         confidence: "POSSIBLE",
         sourceFindingIds: SOURCES,
       },
@@ -659,7 +660,7 @@ describe("toWireFinding, the composed arm", () => {
     const wire = toWireFinding(
       createSynthesisFinding(
         {
-          claim: "Capital Goods — the price move ran with it",
+          claim: "Capital Goods — the five-minute move ran with its day",
           confidence: "POSSIBLE",
           sourceFindingIds: SOURCE_IDS,
         },

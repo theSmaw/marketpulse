@@ -1324,7 +1324,10 @@ reading.
 All seven rows reached `completed` on **72 of 72** presses;
 `allCompleted` p50 **80.8 ms** local, **47.6 ms** on `marketpulse_bare`
 (CI's own shape, measured for the first time — a gated investigation is
-**seven refusals and two confident-looking zeroes in 48 ms**),
+**five refusals and two confident-looking zeroes in 48 ms**; **`five` since
+2026-12-28, corrected by Task 8.6.6** — `seven` plus `two` is nine outcomes for
+a seven-step pipeline, and `docs/GAPS.md`'s own title for the same fact had it
+right),
 **1,414.2 ms** deployed and **1,245.8 ms** deployed-cold after one
 deliberate, pre-authorised container restart. The sixth step's own cost
 is now a **distribution rather than Story 7.7's `n = 1`** — 56 / 2 / 944 /
@@ -1345,6 +1348,31 @@ contention for three consecutive tasks** before CI read its own message
 carries _a contention verdict is a hypothesis about a cause_ with that as
 the worked example, and the discriminator this epic measured four times
 is **worker count, not load**.
+
+**And the story's own Phase 3 acceptance pass found a real defect in the
+headline claim, repaired 2026-12-28 by Task 8.6.6 before Gate 2 rather
+than after it.** The composed sentence compared the subject's
+**five-minute return** against the group's **change-from-the-previous-close**
+lean and **named neither span** — ADR 0043's two fives arriving by a door
+that ADR did not anticipate (it reuses no constant; it **prints one
+comparison across both**), and **invisible from the two rows AC 5
+navigates to**, because both of those read _5 min_ meaning different
+things. All four clauses now name both spans — `Semiconductors &
+Semiconductor Equipment — the five-minute move ran with its day` — designed
+to the **55-character clause budget** rather than by raising
+`CLAIM_CEILING` a second time (the obvious wording breaches at 119
+against 104), with the longest producible claim re-enumerated at **102**
+and asserted as an equality. Two smaller product facts went with it: the
+mark reads **`UNKNOWN` wherever the relation is `unmeasured`**, by a fifth
+clause over the relation rather than an edit to the pair table — which is
+the **permanent** state of every gated machine and of the deployment out
+of hours, so it is what nearly every reader will ever see — and **no lean
+is inferred below three measured members**, because the subject is counted
+inside its own group and `Real Estate Management & Development` is two
+members, so at `/securities/CBRE` the group's lean could **be** `CBRE`'s
+own sign. That floor **refuses an inference and never a figure**: no drawn
+count or denominator moved, which is what keeps AC 2's own strike intact
+rather than reversing it.
 
 ### What a user can see today
 

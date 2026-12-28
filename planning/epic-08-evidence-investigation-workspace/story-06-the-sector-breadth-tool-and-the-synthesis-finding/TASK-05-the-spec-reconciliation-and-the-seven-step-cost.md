@@ -650,6 +650,16 @@ last wrote there.
 
 ### The plants, per arm, verbatim — and every arm reported here caught all of them
 
+> **The warm `deployed` arm's row/milestone/duration plant line was missing
+> from this block until 2026-12-28, when Task 8.6.6 pasted it back from the run
+> log.** It was a transcription omission and nothing more — the flag is set in
+> the instrument, the arm ran it, and the restored line below is verbatim from
+> that run's own output.
+> The figures were never in doubt; their **plant evidence** was, and this
+> story's own rule is that _it never rendered_ and _the recorder never
+> attached_ must not be one output. The heading's claim now matches all four
+> arms rather than three of them.
+
 ```
 local         plants: rows {"firstRow":182.6,"allRowsPainted":182.6,"firstComplete":332.6,
                             "allTerminal":332.6,"synthesisPainted":332.6,"synthesisClaimed":332.6}
@@ -660,7 +670,10 @@ local-bare    plants: rows {"firstRow":170,...,"synthesisClaimed":319.6}
                       (allCompleted null: true, durations recovered 7/7)
               block 120 ms — LoAF [135.7] longtask [120] rAF-gap [116.6]  PROVED true
 
-deployed      block 120 ms — LoAF [136.3] longtask [120] rAF-gap [133]    PROVED true
+deployed      plants: rows {"firstRow":177.1,"allRowsPainted":177.1,"firstComplete":328.7,
+                            "allTerminal":328.7,"synthesisPainted":328.7,"synthesisClaimed":328.7}
+                      (allCompleted null: true, durations recovered 7/7)
+              block 120 ms — LoAF [136.3] longtask [120] rAF-gap [133]    PROVED true
 
 deployed-cold plants: rows {"firstRow":180.5,...,"synthesisClaimed":332.2}
                       (allCompleted null: true, durations recovered 7/7)

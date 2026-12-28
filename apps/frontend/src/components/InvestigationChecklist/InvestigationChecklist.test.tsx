@@ -2339,7 +2339,8 @@ describe("InvestigationChecklist — the timeline", () => {
 // pressing a source control leaves `document.activeElement`.
 describe("the composed claim (Task 8.6.4)", () => {
   const SYNTHESIS_CLAIM =
-    "Semiconductors & Semiconductor Equipment — the price move ran with it";
+    "Semiconductors & Semiconductor Equipment — " +
+    "the five-minute move ran with its day";
 
   const composed = (
     synthesis: ChecklistState["synthesis"],

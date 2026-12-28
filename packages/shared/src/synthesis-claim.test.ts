@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { CONFIDENCE_LEVELS } from "./finding.js";
 import { PRICE_DIRECTIONS } from "./price-direction.js";
 import {
   SYNTHESIS_CLAUSES,
   SYNTHESIS_RELATIONS,
   SYNTHESIS_RELATION_FOR,
+  composedConfidence,
   synthesisClaim,
 } from "./synthesis-claim.js";
 
@@ -17,15 +19,33 @@ describe("synthesisClaim", () => {
     expect(
       synthesisClaim("Semiconductors & Semiconductor Equipment", "with"),
     ).toBe(
-      "Semiconductors & Semiconductor Equipment — the price move ran with it",
+      "Semiconductors & Semiconductor Equipment — " +
+        "the five-minute move ran with its day",
     );
     expect(
       synthesisClaim("Semiconductors & Semiconductor Equipment", "against"),
     ).toBe(
-      "Semiconductors & Semiconductor Equipment — the price move ran against it",
+      "Semiconductors & Semiconductor Equipment — " +
+        "the five-minute move ran against its day",
     );
     for (const relation of SYNTHESIS_RELATIONS)
       expect(synthesisClaim("Capital Goods", relation)).not.toMatch(/[.!?]$/u);
+  });
+
+  it("names BOTH spans on every relation — Task 8.6.6's own defect", () => {
+    // **The defect this is written against is the shipped sentence**, not a
+    // hypothetical one: `… the price move ran with it` compared a five-minute
+    // return against a change-from-the-previous-close lean and named neither
+    // span, which made it literally false and invisible from the two rows AC 5
+    // navigates to — both of those read *5 min*, meaning different things.
+    //
+    // A clause that drops either half is the regression, and it reads as a
+    // tightening in review, which is why it is asserted on all four rather
+    // than left to the strings above.
+    for (const clause of Object.values(SYNTHESIS_CLAUSES)) {
+      expect(clause).toContain("five-minute");
+      expect(clause).toContain("its day");
+    }
   });
 
   it("states NO FIGURE on any relation — AC 3's second correction", () => {
@@ -94,6 +114,24 @@ describe("synthesisClaim", () => {
         if (subject === "unmeasured" || group === "unmeasured")
           expect(relation).toBe("unmeasured");
       }
+  });
+
+  it("grades an unmeasured comparison `UNKNOWN` whatever the pair was worth", () => {
+    // **The fifth clause, and it is a statement about the SENTENCE** (Task
+    // 8.6.6). `SYNTHESIS_CONFIDENCE` is correct about the pair and unchanged;
+    // what it cannot see is that the `unmeasured` claim's content is an
+    // absence, which `POSSIBLE` would grade as *some evidence for this*.
+    for (const paired of CONFIDENCE_LEVELS)
+      expect(composedConfidence("unmeasured", paired)).toBe("UNKNOWN");
+
+    // And it changes nothing on the three relations that are a real
+    // comparison — the pair's own answer passes straight through, including
+    // `UNKNOWN` where both sources refused and the comparison still happened.
+    for (const relation of SYNTHESIS_RELATIONS) {
+      if (relation === "unmeasured") continue;
+      for (const paired of CONFIDENCE_LEVELS)
+        expect(composedConfidence(relation, paired)).toBe(paired);
+    }
   });
 
   // **The length bound is enumerated over the real curated file**, which lives

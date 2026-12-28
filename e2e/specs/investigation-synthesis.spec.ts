@@ -31,10 +31,12 @@ import { backendOrigin } from "../support/pair.js";
 // ## What a gated machine sees here
 //
 // All of it. CI's store has zero bars, so the price step refuses and the claim
-// reads *… the price move was not measured against it* — which is the composed
-// claim's fourth form, not an absence: a refused source is still a source, both
-// controls still draw, and the confidence mark reads `POSSIBLE` or `UNKNOWN`
-// rather than `SUPPORTED`. Nothing below asserts which form, only that the
+// reads *… the five-minute move was not measured against its day* — which is
+// the composed claim's fourth form, not an absence: a refused source is still a
+// source and both controls still draw. **Since 2026-12-28 (Task 8.6.6) the mark
+// there reads `UNKNOWN` rather than `POSSIBLE`**, by a rule over the relation
+// rather than over the pair — a sentence whose content is *the comparison was
+// not made* is an absence. Nothing below asserts which form, only that the
 // block is the industry's own name followed by a clause.
 
 /** Free across every spec in this package, checked rather than assumed. */
