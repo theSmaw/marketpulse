@@ -4552,14 +4552,23 @@ pass-through spec.**
 > can even mean.** Every claim this entry's two shapes were written for carries
 > a number: an independent recompute re-derives it, an external reference
 > checks it. Story 8.6's composed claim carries **no digit at all**, by its own
-> settled criterion — `Semiconductors & Semiconductor Equipment — the price
-move set against its breadth`. There is nothing to recompute.
+> settled criterion — `Semiconductors & Semiconductor Equipment — the
+five-minute move ran with its day`. There is nothing to recompute.
+>
+> **The example above was stale on the day it was written and is corrected
+> 2026-12-28 by Task 8.6.6** — it quoted `… the price move set against its
+breadth`, a string **struck at Task 8.6.3's own review** the day before this
+> entry was added, and the sentence then changed a second time when Phase 3
+> found that it named neither of the two spans it compares. The entry's
+> argument is unaffected: a claim with no digit in it has nothing to recompute
+> whatever its wording. Only the example moved.
 >
 > **What its spec does instead, and it is a third shape rather than one of the
 > two.** `investigation-synthesis.spec.ts` grounds the claim's **population**
 > against `GET /securities`' own `industry` field — a different route over a
 > different table — and proves the grounding with a plant (a hard-coded
-> `Widgets — the price move ran with it` turns exactly that assertion red and
+> `Widgets — the five-minute move ran with its day` turns exactly that
+> assertion red and
 > nothing else). So what is externally checked is **which group is being talked
 > about**; the relation word (`with`/`against`/`neither`/`unmeasured`) is
 > checked only against the two findings it was composed from, which is an
@@ -7078,8 +7087,11 @@ session** — `LIVE-REHEARSAL.md`'s first Epic 7 row, Story 7.7's to open.
 > shape, rebuilt with `pnpm store:bare` immediately before the run): **all
 > seven rows reach `completed` on 24 of 24 presses**, whole run `p50 47.6 ms`,
 > the seven steps' own durations `p50 0, 0, 0, 0, 0, 0, 2 ms`. So the honest
-> summary of a gated investigation is _seven refusals and two empty counts,
-> arriving in 48 milliseconds_ — which nobody had measured before this date,
+> summary of a gated investigation is _five refusals and two empty counts,
+> arriving in 48 milliseconds_ — **`five` since 2026-12-28, corrected by Task
+> 8.6.6: `seven` plus `two` is nine outcomes for a seven-step pipeline, and
+> this entry's own title had it right in the line above** — which nobody had
+> measured before this date,
 > on any machine, despite this entry and four others reasoning from it.
 
 ## ~~The correlation tool's two database reads have never been timed, on any machine, and they are a named §28 breach candidate on the deployed tier~~ — TIMED 2026-12-28, at n = 12 on each side of a deliberate restart

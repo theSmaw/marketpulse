@@ -2,7 +2,38 @@
  * **The composed claim's one sentence** (Task 8.6.3) — Story 8.6's own exit
  * criterion, in the register `finding-claim.ts` already ships.
  *
- * `Semiconductors & Semiconductor Equipment — the price move ran with it`
+ * `Semiconductors & Semiconductor Equipment — the five-minute move ran with
+ * its day`
+ *
+ * ## It NAMES THE TWO SPANS, and until 2026-12-28 it did not — which made the
+ * ## sentence literally false
+ *
+ * Story 8.6's Phase 3 acceptance pass found that the two signs this claim
+ * compares are **not the same quantity over the same span**: the subject's is a
+ * **five-minute return** (`directionOf(reading.percent)` in
+ * `tool-return-percentile.ts`, whose own span is `RETURN_SPAN_MINUTES`), and
+ * the industry's is the sign of how many members' **change from the previous
+ * close** ran either way (`entry.change.percent`, i.e. `changeFromClose`, in
+ * `market-breadth.ts`). `… the price move ran with it` says neither, so a
+ * reader meets one comparison where there are two spans.
+ *
+ * **It is ADR 0043's own trap, arriving by a door that ADR did not anticipate.**
+ * `market-breadth.ts`' header forbids reusing the eligibility cutoff as a
+ * measurement span, and this claim does not reuse the constant — it **prints
+ * one comparison across both**. And the mismatch is invisible from the two
+ * rows AC 5 navigates to: the price row reads `… over 5 min` and the breadth
+ * row `… of 20 measured in the last 5 min`, so **both say "5 min" and they
+ * mean different things** — one a measurement span, one an observation window.
+ * Story 5.6's own found defect exactly: *nothing compared the numerator's span
+ * to the baseline's*.
+ *
+ * So each clause names both: **the five-minute move** against **its day**, the
+ * possessive carrying the industry group printed in front of it. *Its day* is
+ * the group's own move on the day — each measured member's change from the
+ * previous close — and it is seven characters where every spelled-out
+ * alternative (*its move on the day*, *the day's breadth*, *the group on the
+ * day*) breaches the ceiling on at least one of the four forms. See
+ * {@link SYNTHESIS_CLAUSES} for the budget that decided the grammar.
  *
  * ## It ASSERTS something, which the first version of it did not
  *
@@ -61,6 +92,7 @@
  * tense, no terminal stop.
  */
 
+import type { Confidence } from "./finding.js";
 import type { PriceDirection } from "./price-direction.js";
 
 /**
@@ -142,24 +174,48 @@ export const SYNTHESIS_RELATION_FOR = {
 } satisfies Record<SynthesisSide, Record<SynthesisSide, SynthesisRelation>>;
 
 /**
- * **The clause each relation draws**, and the pronoun's antecedent is the
+ * **The clause each relation draws**, and the possessive's antecedent is the
  * industry group {@link synthesisClaim} prints in front of it.
  *
- * `it` rather than `its industry` is a measured choice rather than a terse one:
- * spelled out, the `neither` clause reaches **104 characters** against the
- * longest curated label — exactly `CLAIM_CEILING`, with no margin at all, on a
- * ceiling that was measured against a line drawn in a **checklist row** at 390
- * while this sentence is drawn in a block nobody has probed.
+ * ## The budget, which is what designed this grammar rather than taste
+ *
+ * The longest curated industry label is **46 characters**
+ * (`Pharmaceuticals, Biotechnology & Life Sciences`) and the em-dash joint is
+ * three, so a clause has **55 characters** inside `CLAIM_CEILING = 104`. That
+ * ceiling went 72 → 104 once already in this story, which **loosened the bound
+ * for all seven producers at once** — six of which still top out at 66 — so it
+ * is designed to rather than moved a second time.
+ *
+ * Naming the spans costs the `with`/`against` pair nothing and breaks the
+ * `neither` clause: `the five-minute move ran neither with nor against its day`
+ * is **57 against 55**, and the fully spelled version the repair was first
+ * drafted as (`… neither with nor against the group on the day`) is **119
+ * against 104**. The four-clause family below is the tightest one measured that
+ * names both spans, and the two longest forms are **53** — two inside the
+ * budget, with the longest producible claim at **102**, enumerated over the
+ * real curated file in `finding-synthesiser.test.ts` as an equality.
+ *
+ * `its day` rather than `its move on the day` buys the twelve characters that
+ * make the family fit; the module header says what it means.
  */
 export const SYNTHESIS_CLAUSES = {
-  with: "the price move ran with it",
-  against: "the price move ran against it",
-  // **Not *did not move*.** That would be a claim about the market; this is a
-  // claim about the comparison, which is the only one the two signs license.
-  neither: "the price move ran neither with nor against it",
-  // **Not *was not measured*** either, which would be false of the half that
-  // was: the comparison is what did not happen.
-  unmeasured: "the price move was not measured against it",
+  with: "the five-minute move ran with its day",
+  against: "the five-minute move ran against its day",
+  // **`either … or …` rather than `ran neither with nor against …`**, which is
+  // the clause the budget above refused by two characters once the spans were
+  // named. It is also the more exact of the two: this relation is reached when
+  // **at least one** side was measured and bucketed `unchanged`, which is
+  // precisely what the `either`/`or` says and what *ran neither way* only
+  // implies.
+  //
+  // **Still not *did not move*.** The subject alone did not necessarily stand
+  // still — an exactly even industry reaches this relation too — so naming both
+  // candidates is what keeps it a claim about the measurement rather than a
+  // claim about the market.
+  neither: "either the five-minute move or its day pointed no way",
+  // **Not *was not measured*** on its own, which would be false of the half
+  // that was: the comparison is what did not happen.
+  unmeasured: "the five-minute move was not measured against its day",
 } satisfies Record<SynthesisRelation, string>;
 
 /**
@@ -174,3 +230,41 @@ export const synthesisClaim = (
   industry: string,
   relation: SynthesisRelation,
 ): string => `${industry} — ${SYNTHESIS_CLAUSES[relation]}`;
+
+/**
+ * **The level the composed SENTENCE carries, which is not always the level the
+ * two sources' PAIR grades** (2026-12-28, Story 8.6's Phase 3 pass).
+ *
+ * ## Two questions, two answers, and saying which is which is the whole point
+ *
+ * `SYNTHESIS_CONFIDENCE` is a total, symmetric record over the two sources'
+ * own levels and it is **correct about the pair**: a refused price step and an
+ * `ok` breadth count really are *one settled with a figure*, which that table
+ * grades `POSSIBLE`. What it cannot see is **what the sentence then says**. At
+ * `unmeasured` the claim's content is *the comparison was not made* — an
+ * **absence** — and `POSSIBLE` reads as *there is some evidence for this*,
+ * which is a grade on a statement that asserts nothing about the world.
+ * `UNKNOWN` is this product's own reserved word for exactly that, and §5.3's
+ * rule is that *not enough evidence* is a first-class successful outcome
+ * rather than a failure to dress up.
+ *
+ * So this is a **fifth clause over the relation** rather than an edit to that
+ * 4×4 table. Editing the table would have been wrong twice: it would make a
+ * true statement about pairs false, and it cannot be expressed there at all —
+ * `unmeasured` is a fact about a missing **direction**, and two sources can be
+ * `SUPPORTED`/`SUPPORTED` with one of them carrying no direction (a breadth
+ * count below the lean floor), which is the same cell as a fully-measured run.
+ *
+ * `paired` is the pair table's own answer, passed in rather than read, because
+ * this module imports no value at all — `the-synthesis-claim-states-no-figure`
+ * holds that, and a figure formatter is a value.
+ *
+ * **This is the permanent answer on every gated machine and on the deployment
+ * out of hours**: CI has zero bars, so the price step refuses, the relation is
+ * `unmeasured`, and `UNKNOWN` is what nearly every reader of this block will
+ * ever see.
+ */
+export const composedConfidence = (
+  relation: SynthesisRelation,
+  paired: Confidence,
+): Confidence => (relation === "unmeasured" ? "UNKNOWN" : paired);

@@ -1723,7 +1723,7 @@ describe("the composed finding (Task 8.6.3)", () => {
     compose: (_subjectSymbols, _findings, stamp) =>
       createSynthesisFinding(
         {
-          claim: "Capital Goods — the price move ran with it",
+          claim: "Capital Goods — the five-minute move ran with its day",
           confidence: "POSSIBLE",
           sourceFindingIds: [toFindingId("a"), toFindingId("b")],
         },

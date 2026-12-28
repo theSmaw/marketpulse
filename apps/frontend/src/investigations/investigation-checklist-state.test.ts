@@ -1469,7 +1469,8 @@ describe("applyInvestigationEvent — the composed finding (Task 8.6.3)", () => 
       composed: true,
       id: "finding-8",
       claim:
-        "Semiconductors & Semiconductor Equipment — the price move ran with it",
+        "Semiconductors & Semiconductor Equipment — " +
+        "the five-minute move ran with its day",
       confidence: "POSSIBLE",
       sourceFindingIds: ["finding-2", "finding-6"],
     },

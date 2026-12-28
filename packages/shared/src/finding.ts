@@ -699,6 +699,18 @@ export type Finding = StepFinding | SynthesisFinding;
  * to name one of two refusing sources, it names **the earliest refusing step in
  * pipeline order** — the order a reader's eye runs down the checklist and the
  * order Story 8.4 made the keyboard walk.
+ *
+ * ## Amended 2026-12-28 (Task 8.6.6) — this table is NOT the last word, and
+ * ## nothing in it changed
+ *
+ * Story 8.6's Phase 3 pass found that the composed sentence can be an
+ * **absence** while this record correctly grades its pair `POSSIBLE`. The
+ * repair is `composedConfidence` in `synthesis-claim.ts`, a fifth clause over
+ * the **relation** which answers `UNKNOWN` wherever the comparison was not
+ * made. Read the division as: **this record answers *what are these two
+ * sources worth together*; that one answers *what is this sentence worth*.**
+ * It is deliberately not expressible here — `unmeasured` is a fact about a
+ * missing `direction`, and two `SUPPORTED` sources can reach it.
  */
 export const SYNTHESIS_CONFIDENCE = {
   CONFIRMED: {

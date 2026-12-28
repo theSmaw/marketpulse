@@ -1035,30 +1035,43 @@ const synthesisRows: ChecklistState = {
  * `unmeasured` is the arm every gated machine meets, permanently: CI has zero
  * bars so the price step refuses there for ever, and this machine's store is
  * 71 sessions behind with no provider and lands identically.
+ *
+ * **Amended 2026-12-28 (Task 8.6.6), and the recording above is left standing
+ * as the record of what that run emitted.** The product now draws two things
+ * differently in this exact state: the claim **names its two spans** (the
+ * sentence above compared a five-minute return against a change-from-close
+ * lean and said neither), and the mark reads **`UNKNOWN` rather than
+ * `POSSIBLE`** — a sentence whose content is *the comparison was not made* is
+ * an absence, and `POSSIBLE` claimed some evidence for it. The fixture below
+ * is what a run emits today.
  */
 const synthesisComposed: ChecklistState = {
   ...synthesisRows,
   synthesis: {
     findingId: "finding-synthesis",
     claim:
-      "Semiconductors & Semiconductor Equipment — the price move was not" +
-      " measured against it",
-    confidence: "POSSIBLE",
+      "Semiconductors & Semiconductor Equipment — the five-minute move was" +
+      " not measured against its day",
+    confidence: "UNKNOWN",
     sourceFindingIds: ["finding-price", "finding-industry"],
     stale: false,
   },
 };
 
 /**
- * **The longest claim this producer can make — 95 characters**, the `neither`
- * clause against the longest curated industry label
- * (`Pharmaceuticals, Biotechnology & Life Sciences`).
+ * **The longest claim this producer can make — 102 characters** (95 until
+ * 2026-12-28, when Task 8.6.6 named the two spans the sentence compares), the
+ * `neither` clause against the longest curated industry label
+ * (`Pharmaceuticals, Biotechnology & Life Sciences`). The `unmeasured` clause
+ * ties it at the same length; this story draws the `neither` one because a real
+ * route cannot produce it.
  *
  * It is **not** `CLAIM_CEILING` (104): that bound is the mint's, measured
  * against a line drawn in a checklist ROW, and `synthesis-claim.ts`'s own
- * docblock records that the rejected `its industry` spelling is what reached
- * it. This block's reservation is sized from the figure above, because it is
- * the widest string this surface can actually be handed.
+ * docblock records the clause budget — 55 characters — that designed this
+ * grammar rather than raising the ceiling a second time. This block's
+ * reservation is sized from the figure above, because it is the widest string
+ * this surface can actually be handed.
  *
  * This story is what figure 2 of the task's own table was taken against — a
  * real route cannot produce it, because the `neither` relation needs both
@@ -1069,8 +1082,8 @@ const synthesisAtTheCeiling: ChecklistState = {
   synthesis: {
     ...synthesisComposed.synthesis,
     claim:
-      "Pharmaceuticals, Biotechnology & Life Sciences — the price move ran" +
-      " neither with nor against it",
+      "Pharmaceuticals, Biotechnology & Life Sciences — either the" +
+      " five-minute move or its day pointed no way",
     confidence: "UNKNOWN",
     sourceFindingIds: ["finding-price", "finding-industry"],
     findingId: "finding-synthesis",

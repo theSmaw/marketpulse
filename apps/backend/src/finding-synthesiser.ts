@@ -71,6 +71,7 @@
 
 import {
   SYNTHESIS_RELATION_FOR,
+  composedConfidence,
   createSynthesisFinding,
   synthesisClaim,
   synthesisConfidence,
@@ -186,10 +187,19 @@ export function createIndustryMoveSynthesiser(
       return createSynthesisFinding(
         {
           claim: synthesisClaim(industry, relation),
-          // **A lookup over the two sources' own levels, never a judgement
-          // here** — see `SYNTHESIS_CONFIDENCE`'s own docblock for the four
-          // reasons nothing above `SUPPORTED` is reachable.
-          confidence: synthesisConfidence(move.confidence, breadth.confidence),
+          // **Two lookups, never a judgement here, and they answer different
+          // questions** (the second added 2026-12-28 by Task 8.6.6).
+          // `synthesisConfidence` grades *what these two sources are worth
+          // together* — see `SYNTHESIS_CONFIDENCE`'s own docblock for the four
+          // reasons nothing above `SUPPORTED` is reachable. `composedConfidence`
+          // then grades *what this sentence is worth*: at `unmeasured` its
+          // content is an absence, and `UNKNOWN` is the reserved word for that
+          // where `POSSIBLE` would claim some evidence for a comparison nobody
+          // made.
+          confidence: composedConfidence(
+            relation,
+            synthesisConfidence(move.confidence, breadth.confidence),
+          ),
           // A non-empty tuple at the call site, which is what makes a
           // sourceless synthesis untypeable rather than merely untested.
           sourceFindingIds: [move.id, breadth.id],

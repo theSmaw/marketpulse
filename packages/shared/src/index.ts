@@ -824,6 +824,7 @@ export {
   SYNTHESIS_CLAUSES,
   SYNTHESIS_RELATIONS,
   SYNTHESIS_RELATION_FOR,
+  composedConfidence,
   synthesisClaim,
 } from "./synthesis-claim.js";
 export type { SynthesisRelation, SynthesisSide } from "./synthesis-claim.js";

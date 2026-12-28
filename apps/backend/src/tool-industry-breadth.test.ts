@@ -406,6 +406,53 @@ describe("toIndustryBreadthFinding", () => {
     expect(counted.confidence).toBe("SUPPORTED");
   });
 
+  it("infers NO lean until three members have been heard from, and publishes the counts regardless", async () => {
+    // **Task 8.6.6, and it refuses an INFERENCE rather than a figure.** The
+    // subject is counted inside its own group, so at one measured member the
+    // group's lean *is* the subject's own sign and the composed claim would
+    // compare a security with itself across two spans; at two, `against` is
+    // structurally unreachable, so the subject's vote is still decisive. Three
+    // is the first count at which the rest of the group can outvote it.
+    //
+    // **`Real Estate Management & Development` is two members**, so this is
+    // reachable on the real curated file rather than only in a fixture.
+    const leanOf = async (entries: readonly MarketOverviewEntry[]) => {
+      const finding = await findingOver(entries);
+      if (finding?.evidenced !== true) throw new Error("expected evidence");
+      return {
+        direction: finding.direction,
+        claim: finding.claim,
+      };
+    };
+
+    const alone = await leanOf([live("NVDA", 1.2)]);
+    expect(alone.direction).toBeUndefined();
+    // **The census is published unchanged** — AC 2's strike stands: a count
+    // over one member is exactly as true as a count over two hundred, and the
+    // denominator is stated.
+    expect(alone.claim).toContain("1 up, 0 down, 0 flat of 1 measured");
+
+    const two = await leanOf([live("NVDA", 1.2), live("AMD", 0.4)]);
+    expect(two.direction).toBeUndefined();
+    expect(two.claim).toContain("2 up, 0 down, 0 flat of 2 measured");
+
+    const three = await leanOf([
+      live("NVDA", 1.2),
+      live("AMD", 0.4),
+      live("INTC", -0.8),
+    ]);
+    expect(three.direction).toBe("positive");
+
+    // And the group CAN now disagree with the subject, which is the whole
+    // reason the floor is three rather than two.
+    const outvoted = await leanOf([
+      live("NVDA", 1.2),
+      live("AMD", -0.4),
+      live("INTC", -0.8),
+    ]);
+    expect(outvoted.direction).toBe("negative");
+  });
+
   it("mints NO finding for an inapplicable outcome", async () => {
     // *The question does not arise* emits no `FINDING_CREATED` at all — it
     // must not collapse onto `confidence: "UNKNOWN"`, which means *not enough
