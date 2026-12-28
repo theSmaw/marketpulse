@@ -718,11 +718,33 @@
  * height is `.description`'s line box and a 500-weight line in the same size and
  * the same ink cannot move it.
  *
- * Deliberately weak, and the second-choice answer — `Row`'s own
+ * ~~Deliberately weak, and the second-choice answer — `Row`'s own
  * `isSynthesisSource` prop carries the refused stronger one and its reversal
  * condition. Whether it reads at all is figure 7 of this task's table, which is
- * a looking question rather than a figure.
+ * a looking question rather than a figure.~~
+ *
+ * **Changed to the recorded fallback 2026-12-28, on the Product Owner's own
+ * call, and the EVIDENCE BEHIND IT IS WEAKER THAN THE QUESTION DESERVES.**
+ * Figure 7's condition fired: the medium step was reported as reading at a 4×
+ * capture and **marginal at native size**, and a second pass over the route's
+ * own `pnpm probe` screenshots could not pick the two source rows out of the
+ * seven at either width. **Both readings are of CAPTURES, not of a screen** —
+ * figure 7 asked for a person at 1× and that sitting has still not happened,
+ * which `docs/GAPS.md` carries. What is settled is the direction, not the
+ * threshold: a step nobody could see in two independent looks leaves the
+ * relationship **stated and navigable but never drawn**.
+ *
+ * `--font-weight-strong` is the fallback the design named for exactly this
+ * outcome. Weight is the sanctioned channel — *standing out, like receding, is
+ * a job for weight and hierarchy, never for ink outside the contrast floor* —
+ * and this product's own precedents for drawing a relationship (the factor
+ * ledger whose column sums to the figure above it, `Relative performance`'s one
+ * track with two reference ticks) all **draw** it rather than only asserting it.
+ *
+ * **Reversal condition:** the first surface that needs a third weight on a
+ * checklist row — at which point weight carries two meanings here and the
+ * relationship wants a channel of its own.
  */
 .descriptionSource {
-  font-weight: var(--font-weight-medium);
+  font-weight: var(--font-weight-strong);
 }
