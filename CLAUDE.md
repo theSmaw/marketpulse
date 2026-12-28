@@ -582,9 +582,20 @@ press rather than growing one at a time. `pnpm invariants` holds **93**.
 than quietly met.** AC 2 (the volume-anomaly tool's refusal rendered as a
 distinct, named outcome) reaches the wire correctly and the decoder keeps
 the word, but the checklist itself still draws every outcome — `ok`,
-`refused`, `inapplicable` — as the same completed tick; a reader meets no
+`refused`, `inapplicable` — as the same completed tick; ~~a reader meets no
 visible difference, and the surface that would draw one is Story 7.3's by
-design. AC 7 (the full-pipeline performance re-measure) is a **five**-step
+design~~ — **false since 2026-11-24 and corrected 2026-12-28 by Task
+8.6.5.** Story 7.3 built that surface and Task 7.3.5 completed it: a
+refused step draws its own refusal sentence, an `inapplicable` step draws
+`Sector comparison — it is the sector benchmark itself` with **no
+confidence mark at all**, and the three kinds are no longer one picture.
+What is still unanswered is **not** whether the difference is drawn but
+**whether it is legible to somebody who has not read the story** — a
+person's question, carried by `LIVE-REHEARSAL.md` row 7.1's own residue
+(4) rather than by a surface that does not exist. The struck text is left
+standing because the **glyph** half of it remains exactly true: every
+settled row still draws the same completed tick, and only the sentence
+beneath it differs. AC 7 (the full-pipeline performance re-measure) is a **five**-step
 figure, not six: the correlation tool is the only step that reads
 `market_bars`, and no machine anyone has run this story against has had a
 database reachable, so the sixth step has never completed anywhere. **A
@@ -1263,6 +1274,77 @@ machine here by construction (a comparator needs the populated store,
 a feed needs a provider, and the production pair refuses the two
 together by name). `docs/GAPS.md` carries all of it, with the
 seventeenth standing screen-reader entry beside them.
+
+**Story 8.6 (The Industry-Breadth Tool & the Synthesis Finding) closed
+2026-12-28, five tasks — this is the story Epic 8 was accepted against,
+built rather than approximated.** `Investigate` now runs **seven** steps:
+the seventh counts breadth inside the subject's own **GICS industry
+group** — twenty securities for `NVDA`, against technology's
+seventy-three — read as a **lazy accessor over the one retained overview
+pass**, so it is provably a subset of the market-wide count on the row two
+above it, at **zero** `market_bars` reads, no second join and no
+migration. And `/investigations/:id` draws an **eighth claim that is
+nobody's step**: a `SynthesisFinding`, a third arm on the `Finding` union
+carrying `sourceFindingIds` and **no `stepId`, no `type`, no
+`Evidence`**, composed by the **orchestrator** (a tool structurally
+cannot — `the-synthesiser-is-not-a-tool`), drawn first in the `Findings`
+panel behind a 2px `--rule-strong` left edge with one control per source
+finding that moves focus onto that step's row. `pnpm invariants` holds
+**111**.
+
+**The claim carries no figure and no verdict adjective, and that was
+corrected twice — the first correction the Product Owner's own.** The
+figures sit a hundred pixels below, so restating them would be two homes
+for one fact; and neither _broader_ nor _concentrated_ has a derived
+threshold anywhere in this product, which is why **this epic's exit
+criterion is met in substance while diverging from its own two
+adjectives**, presented plainly rather than smoothed over. Eleven
+premises were falsified across the story, including two of its own
+acceptance criteria and one of Gate 1's: the **thinness refusal was
+struck** because **breadth is a census, not a sample estimate** — there is
+nothing for a floor to be derived from, and `1 up, 1 down, 0 flat of 2
+measured` is exactly as true as the same sentence over two hundred, which
+is §9's own counts-not-percentages argument arriving one grain down.
+
+**`PRODUCT_SPEC.md` is reconciled in four sections, and two of them are
+this repository's own rule landing on its own content.** §17 gains the
+first reconciliation in that section that runs the **opposite** direction
+to its existing five — those explained listed names with nothing behind
+them; this records **a shipped tool the list never named** — with the
+count now held by `the-spec-lists-every-shipped-tool`, because a dated
+amendment is a claim about a mechanism. §15's example is left standing
+with three corrections (its `RELATIVE_MOVE` is a shipped `FindingType`
+meaning something else; its `semiconductorMedian` has no producer and is
+not owed one; its percentage is refused). And **§20 and §11 were live
+sites of a correction §9 made on 2026-10-07 and propagated to nothing** —
+twelve weeks, found by going to build the figure rather than by anyone
+reading.
+
+**Four measured arms, and the cold one contradicted its own hypothesis.**
+All seven rows reached `completed` on **72 of 72** presses;
+`allCompleted` p50 **80.8 ms** local, **47.6 ms** on `marketpulse_bare`
+(CI's own shape, measured for the first time — a gated investigation is
+**seven refusals and two confident-looking zeroes in 48 ms**),
+**1,414.2 ms** deployed and **1,245.8 ms** deployed-cold after one
+deliberate, pre-authorised container restart. The sixth step's own cost
+is now a **distribution rather than Story 7.7's `n = 1`** — 56 / 2 / 944 /
+886 ms p50 — and the cold arm's first press (**2,096.5 ms**) beat the warm
+arm's own first press (**4,845.8 ms**), so the first press against a
+freshly-opened page costs more than the first against a freshly-restarted
+container. The per-batch producer cost is **0.113 ms with the accessor
+and 0.113 ms without it**, interleaved, twice.
+
+**What no machine and no person has seen**: `SUPPORTED` on the synthesis,
+**structurally unreachable on every gated machine and on this developer's
+store, permanently** — it needs both sources at `SUPPORTED` and the price
+half needs a live socket CI has not got and a provider this laptop has
+not got, so the strongest arm of the story's own confidence derivation has
+been drawn nowhere. And **a real racing assertion was mis-filed as
+contention for three consecutive tasks** before CI read its own message
+(`strict mode violation … resolved to 2 elements`) — `docs/GAPS.md` now
+carries _a contention verdict is a hypothesis about a cause_ with that as
+the worked example, and the discriminator this epic measured four times
+is **worker count, not load**.
 
 ### What a user can see today
 

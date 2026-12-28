@@ -4162,6 +4162,35 @@ test, the independent recount from `lastCloses`, **skips on CI and on the
 `observed` basis.** The reading is a person's.
 _Added 2026-10-12 (Task 4.9.5), answering Story 4.9's acceptance criterion 5._
 
+> **CONDITION 2 HAS FIRED — 2026-12-28 (Task 8.6.5), and the firing surface is
+> not on `/` at all.** `get_industry_breadth` (Story 8.6) publishes
+> `18 up, 2 down, 0 flat of 20 measured` for `NVDA`'s industry group, and
+> **nothing a browser receives can reconstruct those three counts.** The
+> market-wide count can be recounted from `GET /securities`' `lastCloses` in
+> the session basis; this one cannot, because the frame carries per-security
+> figures only for the four proxies, the eleven sector benchmarks and the ten
+> mover rows — never for the twenty members of an industry group. The browser
+> is handed the tally and nothing it is a tally of.
+>
+> **What the spec Story 8.6 shipped does reach, and what it does not.**
+> `investigation-synthesis.spec.ts` grounds the claim's **population** outside
+> the page — the industry NAME is checked against `GET /securities`' own
+> `industry` field for the subject, a different route over a different table
+> (Task 8.6.4 proved it with a plant). So _which twenty_ is externally
+> checkable. **How those twenty moved is not**, on any machine, by anything.
+>
+> **And the external check is HARDER here than for `Movers`, not easier.**
+> Fifteen seconds against a public screen answers ten tickers and ten
+> percentages; answering this one means reading twenty securities' five-minute
+> direction off a public screen and tallying them by hand against a window this
+> product measured and the screen did not. So the condition fires and the
+> remedy named above does not transfer — what transfers is the **subset**
+> relation: the industry count is provably a slice of the market count drawn
+> two rows above it, off one pass over one market at one instant, so the two
+> can disagree with reality together but cannot disagree with each other.
+> `Owner:` unchanged — a person — with the condition now **met** rather than
+> watched.
+
 ---
 
 ## One shipped spec file is BINARY to `grep`, and a `grep -r` over the tree reports it as ABSENT rather than empty
@@ -4517,6 +4546,33 @@ is the shape this entry exists to keep visible.
 assertion would fail if the producer returned a plausible fabrication. If none
 would, the spec proves fidelity only. **Owner: the next story that adds a
 pass-through spec.**
+
+> **Sharpened 2026-12-28 by Task 8.6.5 — the synthesis is the first claim in
+> this product with NO FIGURE OF ITS OWN, and that changes what "sufficient"
+> can even mean.** Every claim this entry's two shapes were written for carries
+> a number: an independent recompute re-derives it, an external reference
+> checks it. Story 8.6's composed claim carries **no digit at all**, by its own
+> settled criterion — `Semiconductors & Semiconductor Equipment — the price
+move set against its breadth`. There is nothing to recompute.
+>
+> **What its spec does instead, and it is a third shape rather than one of the
+> two.** `investigation-synthesis.spec.ts` grounds the claim's **population**
+> against `GET /securities`' own `industry` field — a different route over a
+> different table — and proves the grounding with a plant (a hard-coded
+> `Widgets — the price move ran with it` turns exactly that assertion red and
+> nothing else). So what is externally checked is **which group is being talked
+> about**; the relation word (`with`/`against`/`neither`/`unmeasured`) is
+> checked only against the two findings it was composed from, which is an
+> internal consistency claim however faithfully the bytes travel.
+>
+> **The honest residue:** a synthesiser that inverted its own comparison — said
+> `with` where the shipped rule says `against` — would be caught by a unit test
+> over the relation table and by **nothing** in a browser, on any machine. That
+> is acceptable here because the relation is a **total function of two findings
+> the same frame carries**, so a reader can check it by eye from the rows
+> beneath it; it would stop being acceptable the first time a composed claim
+> rests on something the frame does not also show. **Owner for that: the first
+> synthesis whose sources are not both drawn on the same screen.**
 
 ## Nothing measures what the trailing window costs on a machine serving a real market
 
@@ -6543,6 +6599,19 @@ this occurrence — a narrower single-test isolation if `--workers=1`
 itself still fails under visibly extreme load, rather than treating that
 as a regression on the strength of one data point.
 
+**An EIGHTH session, 2026-12-28 (Task 8.6.5), and the heading's "SEVENTH" is
+left standing as a dated record rather than rewritten each time.** Task
+8.6.1's own full local `pnpm e2e` failed this spec at **1440 and 390** (not
+768 — a new width pair for this entry) inside a six-failure run begun at load
+**41.79**, and a scoped one-worker re-run cleared all four widths
+(`4 passed (1.9m)`) **at load 14.16** — a higher load than the run that
+failed, which is the reading this entry's own "machine contention" wording
+does not quite fit. The pooled argument is now at _a reproducible CONCURRENCY
+sensitivity, not a load one_ at the foot of this file: the discriminator this
+epic has measured four times is **worker count**, not load. **The
+`--repeat-each=24` characterisation asked for above is still not taken**, and
+this occurrence does not substitute for it.
+
 ## A real performance cost of the correlation-strength encoding exists only on software-rendered Canvas2D, and no gate can see it
 
 **Added 2026-11-09 by Task 6.6.1.** Drawing correlation edges at three
@@ -6945,7 +7014,7 @@ clearly to a listener who has not read this document is the standing
 screen-reader item's own question, asked again — unconfirmed, for the
 same reason as every other entry in that section.
 
-## Four of the pipeline's six steps can never draw a figure on a gated machine, and the fifth draws an `ok` whose every count is zero
+## Five of the pipeline's seven steps can never draw a figure on a gated machine, and the other two draw an `ok` whose every count is zero
 
 **Added 2026-11-20 by Task 7.2.7**, as the pipeline's own completion made the
 shape of this visible for the first time: with six steps rather than one, it is
@@ -6988,7 +7057,32 @@ alone to reach `ok`.
 **Owner: the first sitting that watches an investigation against a real
 session** — `LIVE-REHEARSAL.md`'s first Epic 7 row, Story 7.7's to open.
 
-## The correlation tool's two database reads have never been timed, on any machine, and they are a named §28 breach candidate on the deployed tier
+> **Swept 2026-12-28 by Task 8.6.5 — the TITLE was stale and the body is
+> sharper now, which is the half of a sweep that usually goes missing.** The
+> pipeline is **seven** steps since Task 8.6.1, so _four of six_ and _the
+> fifth_ were both wrong on their face while every sentence beneath them was
+> still true. The seventh step is `get_industry_breadth`, and it lands in
+> **exactly** the `get_market_breadth` arm above: a browser attaching makes the
+> gateway compute a pass, the tool reads it, and the answer is a correct `ok`
+> about an empty market — `0 up, 0 down, 0 flat of 20 measured`.
+>
+> **And a smaller denominator makes the zero look MORE confident, not less.**
+> `0 of 501` reads as _we heard from nobody_; `0 of 20` reads as a tidy,
+> complete census of a small group — a sentence a reader has no reason to
+> distrust, drawn over a market nothing has been observed in. The two breadth
+> rows are the only two `ok`s any gated machine has ever produced in this
+> pipeline, and they are now **two** confident-looking zeroes rather than one.
+>
+> **Measured, 2026-12-28** (`node scripts/investigation-instrument.mjs
+--only-press --bare`, 24 presses against `marketpulse_bare` — CI's own
+> shape, rebuilt with `pnpm store:bare` immediately before the run): **all
+> seven rows reach `completed` on 24 of 24 presses**, whole run `p50 47.6 ms`,
+> the seven steps' own durations `p50 0, 0, 0, 0, 0, 0, 2 ms`. So the honest
+> summary of a gated investigation is _seven refusals and two empty counts,
+> arriving in 48 milliseconds_ — which nobody had measured before this date,
+> on any machine, despite this entry and four others reasoning from it.
+
+## ~~The correlation tool's two database reads have never been timed, on any machine, and they are a named §28 breach candidate on the deployed tier~~ — TIMED 2026-12-28, at n = 12 on each side of a deliberate restart
 
 **Added 2026-11-20 by Task 7.2.7**, and it is the one figure this task's own
 AC 7 set out to take and could not. `calculate_rolling_correlation` is the only
@@ -7052,6 +7146,54 @@ restarted on purpose, capturing a per-step duration on every press** —
 n ≥ 10 cold presses with the correlation step's own `durationMs` read each
 time, which nothing to date has taken. `PRODUCT_SPEC.md` §28 and
 `INVESTIGATIONS.md` §20 carry the figures.
+
+**DISCHARGED 2026-12-28 by Task 8.6.5, and one of its two predictions was
+wrong in the interesting direction.** The instrument now reads **every step's
+own `durationMs` on every press** rather than once from `finalRows`, and the
+deployed container was **restarted on purpose** (one action, authorised in
+advance by the Product Owner) so a cold arm exists. Four arms, the step-6
+figure quoted verbatim:
+
+```
+local        n=24  p50  56 ms  p95   69  min  44  max   120
+local-bare   n=24  p50   2 ms  p95    4  min   1  max    11
+deployed     n=12  p50 944 ms  p95 3973  min 876  max  3973
+deployed-cold n=12 p50 886 ms  p95 1397  min 685  max  1397
+```
+
+**The n = 1 weakness is gone**: every figure above is a distribution over
+every press of its arm, with the step keyed on its own row index and carrying
+its drawn description (`Compare against the broad market`), so it cannot be
+attributed to the wrong tool.
+
+**The cold arm found no cold penalty, which is the opposite of what this entry
+predicted.** `deployed-cold`'s first press — the only genuinely cold one —
+read **2,096.5 ms** whole-run and **1,397 ms** at step 6; the **warm** arm's
+own first press read **4,845.8 ms** and **3,973 ms**. So the worst press of
+the two arms is the warm one, by 2.3×, and the cold arm's p50 (886 ms) sits
+**below** the warm arm's (944 ms). The honest reading is that **the first press
+against a freshly-opened page costs more than the first press against a
+freshly-restarted container** — a connection-and-bundle effect rather than a
+heap one — and that 7.7.4's `5,943.5 ms` cold-start inference is now
+positively **contradicted** rather than merely unmeasured.
+
+**Three caveats that travel with the deployed figures.** Presses 2–12 of the
+cold arm are a post-restart **warm** distribution, not eleven cold reads —
+only press 1 is cold, and `n ≥ 10 cold presses` is therefore met in letter
+(ten-plus presses after a restart) and not in spirit (one cold read).
+`/health` read **15.1 s** of uptime immediately before the arm, which is a
+real reading at a real instant rather than 7.7.4's inherited one. And both
+deployed arms contain an internet round trip per request and are **not**
+comparable with the local ones.
+
+**Still not a §28 breach as that target is worded** — visible feedback is
+`firstRow` p50 **30.8 ms** deployed and **30.9 ms** deployed-cold, n = 12 each,
+client-seeded. **What remains open and is re-owned rather than closed:** the
+whole-run figure on the deployed tier is **1,414.2 ms** (warm) and
+**1,245.8 ms** (cold) p50, of which step 6 is 60–70% — nobody has decided
+whether a reader waiting ~1.3 s for a seven-step run to finish is acceptable,
+because §28 has no target for _the run completes_ at all. **Owner: the first
+story that gives §28 a completion target, or the first reader who complains.**
 
 ## `Abnormal-move indicators` is taller than the 390×780 scroll-padding box with ANY checklist in it, and the guard that would have caught it goes blind above the viewport height
 
@@ -7152,6 +7294,46 @@ four pairs. **Nothing about the three-way product decision has reopened** —
 no height ceiling exists on this region today and the gap's own "why it is
 not mechanisable" paragraph is unchanged; what closed is the predicate's own
 accuracy, not the design question.
+
+**Amended 2026-12-28 by Task 8.6.5 — the owner condition FIRED at Story 8.6 and
+the panel is now half as tall again as this entry's own worst row.** _The first
+story that adds anything else to this region_ was named as Story 7.3 by intent;
+Story 8.6 added a **seventh checklist row** to it (`get_industry_breadth`),
+which is the same condition firing a second time. The adopted rule is inherited
+rather than re-opened, exactly as this entry's own decision says it should be.
+
+**The figures, from Task 8.6.1's own probe against a real running backend on
+2026-12-23** — the first measurement of this panel with seven rows anywhere:
+
+```text
+viewport   panel with the seven-row checklist   (this entry's six-row row)
+1440x900                 983.5 px                       763 px
+ 390x780                1095.5 px                       781 px
+```
+
+**So the gap is not 168 px any more, it is ~315–482 px**, and the direction of
+travel is the one this entry predicted in as many words (_Story 7.3's own
+findings column will grow this panel again regardless of any fix taken now_) —
+it has now been grown twice more, by findings and by a seventh step.
+
+**Two honest limits on this amendment.** The 2026-12-23 figures were taken on a
+store **with** bars, where each row draws a claim, so they are not comparable
+row-for-row with this entry's own table (taken with no database, where every
+row draws a refusal sentence) — the comparison above is between two different
+contents as well as two different row counts, and that is stated rather than
+smoothed. And **the focus-clearance half was NOT re-taken by this task**: the
+`Re-measure:` walk above (activeElement's `top` against the header's `bottom`
+at 390×780) has not been run since 2026-11-27, and the only thing that has kept
+it honest since is the corrected viewport-height exemption, which excludes this
+panel at every width where it now matters.
+
+**Owner: unchanged in kind and sharper in condition — _the first story that
+puts anything in this region which is not a checklist row_.** A further row is
+now known to cost ~110 px and to be excluded by the predicate; what nobody has
+measured is what a second _block_ here does, and Story 8.6's own Gate 1
+refused to put one here for exactly that reason (a predicted ~940–975 px panel
+at 390×780 against 781 px, with the reversal condition _the first time the
+security page's own panel is given room it does not have today_).
 
 ## `overview-market-topology-burst-absorption.spec.ts` has failed on TEN of ELEVEN separate PRs — eight documentation-only, two touching unrelated application code, one (the eleventh) a solo failure of its sibling spec instead — with `overview-market-topology-live-mark.spec.ts` failing on three of the eleven, twice as a co-failure and once alone
 
@@ -7456,6 +7638,25 @@ share.
 pushing this amendment, the established mechanism, because
 `gh run rerun --failed` was refused again.
 
+**Amended 2026-12-28 by Task 8.6.5 — a TWELFTH occurrence, and it is the first
+one that happened LOCALLY rather than on a CI runner.** Task 8.6.1's own full
+`pnpm e2e` — `6 failed · 18 skipped · 366 passed (12.1m)`, begun at load
+average **41.79** against the same suite's **8.9m** earlier that day — failed
+`overview-market-topology-burst-absorption.spec.ts:299` (the BAND FILTER arm)
+**and** `overview-market-topology-live-mark.spec.ts:70` in the same run, which
+makes the co-failure count **three of twelve**. All six of that run's failures
+passed on a scoped one-worker re-run (`30 passed (4.8m)`, then
+`18 passed (3.4m)`) with the machine **still at 29.33** — a _higher_ load than
+the run that failed them.
+
+**That is new evidence of a kind the eleven CI occurrences cannot supply**: the
+failure reproduces off the CI runner entirely, on one developer's laptop, and
+the thing that separates the failing run from the passing one is the **worker
+count** rather than the load. See _a reproducible CONCURRENCY sensitivity, not
+a load one_ at the foot of this file, which is where that pooled argument now
+lives. **The n = 24 characterisation this entry has asked for since 2026-11-21
+is still not taken**, and this occurrence does not substitute for it.
+
 ## A full `e2e` run took 17.0 minutes against this workflow's own documented 69–73 s, with zero test failures
 
 **Added 2026-11-24, found on Task 7.3.2's PR (#705, run `45342893692`), by
@@ -7652,7 +7853,7 @@ defect `docs/adr/README.md`'s "one fact, one home" rule exists to forbid.
 **Owner: the first task that runs this against a real deployment or a
 Docker-equipped machine**, condition unchanged from Task 7.3.1's own.
 
-## The six claims have never been produced against a real store, and one of them has never been produced anywhere but a furnished unit suite
+## The claims have never all been produced against a real store together, and the pipeline is EIGHT claims now rather than six
 
 **Added 2026-11-23 by Task 7.3.1.**
 
@@ -7691,6 +7892,37 @@ three **unwatched**. What Story 7.7 still owes is **registering Epic 7 in
 `REHEARSAL_LEDGER_EPICS`** — the mechanical gate that refuses an epic's close
 over an unwatched row does not yet know this epic exists — and a row for the
 sitting this entry is about, which none of the three covers.
+
+> **Swept 2026-12-28 by Task 8.6.5 — the TITLE said six and the count is eight,
+> and the body's own "five of the six rows" is now "five of the seven".** The
+> pipeline gained `get_industry_breadth` (Task 8.6.1) and the run gained a
+> composed **eighth** claim that is not a step's at all (Task 8.6.3), so the
+> heading was wrong on its face while every sentence beneath it stayed true.
+> Correcting the body and leaving the heading is the failure this sweep exists
+> to avoid, and it had already happened here.
+>
+> **Half of this entry is DISCHARGED and the discharge is Task 8.6.2's.** The
+> original claim — that the rolling-correlation claim exists only against
+> furnished `ReadonlyMap`s because no database was reachable — rested on a
+> belief this epic later found false (Task 8.2.4: the database was there all
+> along; what was down was the Docker daemon, which `pnpm ready` reports in
+> words that read like _no database exists_). Task 8.6.2 then read **all
+> seven** claim lines off a real `POST /investigations` against this
+> developer's own populated store, verbatim, including
+> `SUPPORTED | Positive co-movement with SPY — 4,620 anchors, 60 sessions`.
+>
+> **What is NOT discharged, and it is the eighth claim.** The **composed**
+> claim's strongest arm has never been produced on any machine here: it needs
+> **both** sources at `SUPPORTED`, and the price step refuses on every store
+> this product has — CI's for want of bars, this laptop's for want of a
+> provider. See _`SUPPORTED` on the synthesis is structurally unreachable_
+> below, which is where that half now lives.
+>
+> **And the photograph this entry asks for is still owed**: nobody has put the
+> seven claim lines beside `Abnormal-move indicators`' own ledger a hundred
+> pixels above them and checked each figure against its neighbour.
+> **Owner: unchanged — a person with a populated store**, now with
+> `LIVE-REHEARSAL.md` row 8.6 as the place it lands.
 
 ## A TWELFTH entry for the standing screen-reader item — a transcript becomes a summary, and six items become a list, both reasoned from structure alone
 
@@ -8320,6 +8552,19 @@ until then every full `pnpm e2e` run has roughly a one-in-five chance of a red
 own _pipeline jobs never go red_ rule, which is why it is written down rather
 than left as a thing people re-run.
 
+**A further occurrence, 2026-12-28 (Task 8.6.5), recorded here rather than
+left to the sibling entry.** Task 8.6.1's own full local `pnpm e2e` (`6 failed
+· 18 skipped · 366 passed (12.1m)`, begun at load **41.79**) failed
+`overview-market-topology-live-mark.spec.ts:70` alongside the burst spec and
+two degraded-grid widths; all six passed scoped at **one worker** with the
+machine still at **29.33**. The one-in-five rate this entry measures is a
+**four-worker** rate — Task 7.4.4's own figures were taken at the default
+worker count — and the 0% this epic keeps seeing at one worker is consistent
+with it rather than a correction to it. The pooled argument now lives at _a
+reproducible CONCURRENCY sensitivity, not a load one_ at the foot of this
+file; this entry's own n = 12 interleaved characterisation is still the only
+real rate measurement either spec has.
+
 ## A zero-peers subject (`QQQ`, `DIA`, `IWM`) gets no sentence anywhere, and the wire gives the browser nothing to write one from
 
 **Added 2026-11-27 by Story 7.4's Phase 3**, which found it on the tester's own
@@ -8406,6 +8651,32 @@ placed** — a condition rather than a story number, matching
 `workspace-highlight.ts`'s own reversal trigger for the sibling "a
 command was refused" case. Epic 8's evidence workspace is the likely
 home.
+
+**Arrived a THIRD time, 2026-12-28 (Task 8.6.5), and Epic 8's evidence
+workspace shipped without acting — so the "likely home" guess above went the
+way Story 6.9 found two other entries' guesses going.** The same shape is now
+reachable one grain down: a subject with **no industry group at all** — the
+fifteen landmarks, `industry: null` — gets an `inapplicable` industry-breadth
+step, which mints **no finding**, so the synthesiser has one source instead of
+two and composes **nothing**, and `/investigations/:id` draws **no synthesis
+block and no sentence saying why**. A reader investigating `XLK` meets a panel
+that simply has no composed claim in it, exactly as a reader investigating
+`QQQ` meets a graph with no highlight and no explanation.
+
+**Three occurrences, one shape, three producers** — a `WORKSPACE_COMMAND` that
+was never emitted (Story 7.4), a tool outcome that explains nothing about a
+missing command (Story 7.5), and now a composition that did not happen. **What
+they share is that the absence is a decision the server took and the wire
+carries no record of.**
+
+**Re-owned, and the condition is widened rather than re-pointed at another
+story's name.** Story 6.9 found two entries that had each named a later story
+as the likely fixer, all of which shipped without acting; naming _Epic 8's
+evidence workspace_ was the same mistake and it has now been made. **Owner: the
+first wire event in this product that states why something was NOT produced** —
+any of the three paths, because one arm would serve all three and none of them
+can be repaired without it. Until then every one of the three is a silence the
+browser cannot distinguish from a success.
 
 ## No performance figure exists anywhere in Story 7.4, and two of its tasks added a per-live-batch cost to the one region with a published 60 FPS figure
 
@@ -9010,6 +9281,26 @@ no-auth entry above names Epic 12 too and is deliberately **not** owned by it �
 that one needs an **identity** to scope a read to, which persistence alone does
 not supply; this one needs only durability, which persistence is.)
 
+**Measured incidentally 2026-12-28 by Task 8.6.5, and it is worse than "a
+deploy makes that sentence true again": the deployed process went away on its
+own.** That task wrote **twelve** real investigations to the deployed backend,
+confirmed on the wire (`total: 12`), and read the same route **about 75 minutes
+later**: `{"investigations":[],"total":0}`, with `/health` reporting an uptime
+of **2,904 s** — a process that began roughly **27 minutes after** the task's
+own one deliberate restart, and is not the process that served those twelve
+runs. `maxReplicas` and `minReplicas` are both **1**, so this is not a second
+replica answering; it is the one process having been replaced.
+
+**Two readings, neither asserted**: the platform recycled the replica on its
+own, or the deliberate restart's own rolling replacement completed later than
+its `"Restart succeeded"` suggested. Either way the observable fact stands —
+**five real rows a visitor could have seen disappeared with nothing on screen
+ever having said they were temporary, and no deploy was involved.** So the
+sentence this entry is about becomes true again at a cadence nobody controls
+and nobody measures, not only at deploys. **The owner is unchanged**, and the
+condition is sharper: durability has to outlive a replica replacement, not just
+a release.
+
 ## `one-home-for-the-investigation-stream` does not catch a second caller of `streamInvestigationEvents` — only a second transport
 
 **Found 2026-12-10 by Task 8.1.2's own independent review, and confirmed
@@ -9359,6 +9650,32 @@ what this entry claims and what separates it from the other three.
 condition, since nothing else in this product will make it fire more or less
 often.
 
+**DISCHARGED 2026-12-28 by Task 8.6.4, and this entry's own diagnosis was
+right in every particular — which is worth saying because the three tasks
+either side of it filed the same failure as contention.** The condition fired:
+Story 8.6 touched that assertion. CI caught it on PR #785 and named it in
+exactly this entry's words — `strict mode violation … resolved to 2 elements`
+— and the mechanism was one degree more precise than the paragraphs above
+guessed: the **live region fills only once `pastCoverThreshold` is true at
+160 ms**, so the locator matched **one** element before that instant and
+**two** after it. The ambiguity was always there; concurrency only moved the
+timing across the threshold.
+
+Repaired by **scoping to the drawn sentence** — the third of the three options
+this entry listed, _a decision about which element the test means_ — and proved
+in both directions: `9 passed`, and with the row's own sentence planted away,
+_element(s) not found_.
+
+**The lesson this leaves behind is not about the spec.** The same failure
+recurred in **every** four-worker run across Story 8.6 and was routed as
+contention for **three consecutive tasks** before CI read the message out
+loud. This entry had already said, twice, that re-running it is not a
+diagnosis and that the failure message is what tells the four flakes apart —
+and three tasks re-ran past it anyway. See _a reproducible CONCURRENCY
+sensitivity, not a load one_ at the foot of this file: **a contention verdict
+is a hypothesis about a cause, and this is the worked example of it being
+wrong.**
+
 ## The greyscale-capture idiom in this suite deletes the page's own design tokens after its first photograph
 
 **Found 2026-12-17 by Task 8.3.3, by its own first run**, and it is the
@@ -9504,3 +9821,137 @@ each source control and listen to what follows.
 
 **Owner: the same person with the same screen reader**, before Epic 11
 hands this surface to an agent.
+
+**Amended 2026-12-28 by Task 8.6.5 — one thing this entry does not name, and
+it is a first in this product.** Each source control's accessible name **is
+another element's own text**: the button is labelled with the contributing
+step's `description`, and the row it moves focus to draws that identical
+string in its own `<p>` a few centimetres below. Every other control in this
+product has a name of its own (`Investigate`, `Stop`, `Try again`, `Reset
+view`, a ticker). So a listener walking this panel hears `Measure price
+anomaly` as a control and then, on arrival, `Measure price anomaly` again as
+content — and whether that reads as _you have arrived at the thing you
+pressed_ or as _the reader is stuck_ is a question only a person with a reader
+answers. It is deliberate (one home for the step's sentence; a second spelling
+would be a string to keep in step) and it is untested by any listener.
+
+## `SUPPORTED` on the synthesis is structurally unreachable on every gated machine, permanently — and this is a fact rather than a gap
+
+**Added 2026-12-28 by Task 8.6.5**, at Story 8.6's close, and worded as a
+**permanent structural fact** rather than as a coverage gap, because nothing a
+backfill, a schedule or a longer session can do will change it on the machines
+a gate runs on.
+
+**The claim.** `SYNTHESIS_CONFIDENCE` answers `SUPPORTED` only where **both**
+sources are `SUPPORTED` or better (`packages/shared/src/finding.ts`). The two
+sources are the **price** finding (`calculate_return_percentile`) and the
+**industry-breadth** finding. The breadth half answers an honest `ok` anywhere
+a browser has attached. The price half needs a five-minute return out of a
+process-memory trailing window fed by a **live socket**, and a 60-session
+baseline out of a **nightly table**:
+
+- **CI** has zero bars, no provider, no live socket and no baseline
+  generation, so the price step refuses on every gated run, for ever.
+- **This developer's store** has the baseline and **no provider**, so the
+  trailing window is empty and the price step refuses there too.
+- **Only a real deployment, mid-session**, can put both halves at `SUPPORTED`
+  at once.
+
+So the composed claim's strongest arm — the one Epic 8's own exit criterion is
+written around — has been produced by **no machine in this repository and no
+person**, and `POSSIBLE` is the answer every gate and every laptop sees.
+
+**Why it is not mechanisable**: it is not a defect. Each arm of
+`SYNTHESIS_CONFIDENCE` is unit-tested over all sixteen cells, and the wire and
+the reducer are proved; what cannot be produced is the **input state**, which
+is a property of the store and the clock rather than of the code.
+
+**What that costs, concretely.** The `SUPPORTED` mark has never been drawn
+beside a composed claim in any browser, on any route, anywhere — so the one
+visual state this story's own confidence derivation exists to reach is the one
+nobody has seen. Its three siblings (`POSSIBLE`, `UNKNOWN`, and the
+no-mark-at-all arm) are all drawn in Storybook and two of them on a real route.
+
+**Re-measure:** on the deployed product, between 09:35 and 15:55 ET on a
+trading day, press `Investigate` on `/securities/NVDA`, open
+`/investigations/<id>`, and read the mark beside the composed claim. Anything
+other than `SUPPORTED` means the price step refused and the reason is on that
+row.
+
+**Owner: `LIVE-REHEARSAL.md` row 8.6** — a person, mid-session, on the
+deployment, which is the only configuration that can produce it.
+
+## A reproducible CONCURRENCY sensitivity, not a load one: three instruments failed at four workers and passed alone at HIGHER load — and one of the four occurrences turned out to be a real defect
+
+**Added 2026-12-28 by Task 8.6.5**, pooling four occurrences across Story 8.6.
+It wants an entry of its own rather than another line on an existing contention
+note, because **every existing contention entry in this file reasons from
+load**, and every reading in this story says load is not the discriminator.
+
+**The readings, with the load average taken BEFORE each run** (never during —
+`CLAUDE.md`'s own rule, and a full suite is its own plant):
+
+| Instrument                                    | Failed at load     | Passed at load                         |
+| --------------------------------------------- | ------------------ | -------------------------------------- |
+| `pnpm e2e`, 4 workers                         | 41.79 and **3.76** | scoped, 1 worker, at **14.16**         |
+| `pnpm verify` → `test:process`                | 14.10              | alone, at **30.44** (41/41)            |
+| `pnpm verify` → `pnpm -r run test` (frontend) | **2.91**           | suite alone ×2, at **12.87** (2502 ×2) |
+| `pnpm verify` → `test:process` ×2             | 52.38              | —                                      |
+
+**A run that failed at 2.91 and a run that passed at 30.44 are the whole
+argument.** The discriminator is **worker count**, not machine load.
+
+**`pnpm verify` creates its own concurrency and nothing refuses it.**
+`pnpm -r run test` runs the shared, backend and frontend suites **in
+parallel** — 2,502 frontend tests beside 1,634 backend ones — and
+`test:process` then spawns real child processes and real sockets. The
+heavy-job lock covers `pnpm e2e` **only**. Three `verify` runs produced three
+**different** failure sets (one process test, then one frontend test, then two
+process tests), which is this file's own _"a different random set of tests on
+each run, each failure carrying a real assertion message… the worst shape a
+failure can have, because nothing about it looks like a flake"_ arriving at
+`pnpm verify` rather than at the browser suite. The one unambiguous reading:
+`closes the market stream on SIGTERM` took **91,700 ms** under load 52.38,
+against a test whose whole subject is a shutdown ceiling.
+
+**AND ONE OF THE FOUR WAS NOT CONTENTION AT ALL — this is the part worth
+keeping.** `investigation-workspace.spec.ts:308` recurred in **every**
+four-worker run and was filed as contention for **three consecutive tasks**
+before CI caught it on PR #785 and named it: `strict mode violation … resolved
+to 2 elements` — the drawn sentence and its visually-hidden spoken twin. The
+assertion was unscoped and the live region fills only once
+`pastCoverThreshold` is true at **160 ms**, so it matched **one** element
+before that instant and **two** after it. **Concurrency changed the timing;
+the ambiguity was always there.** Repaired in Task 8.6.4 by scoping to the
+drawn sentence, proved in both directions (9 passed; the row's sentence
+planted away → _element(s) not found_).
+
+**So a four-worker run exposing a real racing assertion is the instrument
+working**, and the honest split is: **one** of the four occurrences was a real
+defect, now fixed; the other three (the degraded grid's three widths, the
+process suite's socket and SIGTERM tests) remain unexplained by anything but
+concurrency and have **not** been shown to be defects.
+
+**The lesson, and it is the reason this entry exists at all: a contention
+verdict is a HYPOTHESIS ABOUT A CAUSE, and this story has a worked example of
+it being wrong.** A scoped one-worker re-run that passes is consistent with
+contention **and** with a race the extra workers happen to expose; it does not
+distinguish them. What distinguished this one was CI reading the assertion's
+own message.
+
+**And the orchestrator was repeatedly its own plant**: two of the four
+occurrences followed runs it had started minutes earlier.
+
+**Why it is not mechanisable**: nothing can tell a contended failure from a
+regression from the exit code, which is the whole subject. What **could** be
+mechanised and is not: `pnpm -r run test`'s parallelism, and the heavy-job
+lock covering `verify` as well as `e2e`. Both are product decisions about the
+gate rather than defects.
+
+**Re-measure:** `uptime` before the run, then `pnpm verify`; on a failure,
+re-run **the failing suite alone** and record both load averages and the
+worker count. Read **which** assertion failed, never only that one did.
+
+**Owner: the first task that is prepared to serialise `pnpm -r run test`, or
+to put `pnpm verify` under the heavy-job lock** — a condition rather than a
+story number, and either one closes the measurable half.

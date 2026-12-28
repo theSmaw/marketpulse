@@ -508,3 +508,132 @@ No real screen reader has heard the two-series sentence — the
 seventeenth standing entry, and the first that names a drawn series and
 has therefore never rendered at all. Epic 8 still has no
 `LIVE-REHEARSAL.md` row.
+
+---
+
+## 10. Story 8.6 (The Industry-Breadth Tool & the Synthesis Finding): the epic's own exit criterion, built rather than approximated
+
+**Closed 2026-12-28, five tasks.** This is the story Epic 8 was accepted
+against: _"the move is broader than NVDA but concentrated within
+semiconductors"_ needed two things nothing in this product computed — breadth
+inside the subject's own group, and **a claim built from other claims**. Both
+ship.
+
+### 10.1 What a reader meets
+
+A **seventh row** on `Investigate`'s checklist, on both surfaces:
+`Semiconductors & Semiconductor Equipment — 18 up, 2 down, 0 flat of 20
+measured on 2026-09-11`, two rows under the market-wide count it is provably a
+subset of. And on `/investigations/:id` alone, **first in the `Findings`
+panel**, an **eighth claim** that is nobody's step: a 2px `--rule-strong` left
+edge, the eyebrow `TAKEN TOGETHER`, the composed sentence
+(`Semiconductors & Semiconductor Equipment — the price move set against its
+breadth`), a `ConfidenceMark`, and one control per source finding labelled with
+that step's own description. Pressing either moves focus onto that step's row.
+
+### 10.2 The five decisions that shaped it, in one place
+
+1. **The population is the GICS INDUSTRY GROUP, not a sector** — there is no
+   `semiconductors` sector in this product. NVDA's group is **20** securities
+   against technology's **73**. `PRODUCT_SPEC.md` §17's amendment 7 and §11's
+   own amendment carry it.
+2. **The breadth read is a LAZY ACCESSOR over the retained overview pass** —
+   `figureOf`'s sibling, injected rather than imported (the review's own repair:
+   the first draft would have been this repository's only value-import cycle).
+   Zero `market_bars` reads, no second join, no migration.
+3. **The synthesis is a THIRD ARM on the `Finding` union** — `sourceFindingIds`
+   as a non-empty tuple, **no `stepId`, no `type`, no `Evidence`** — composed by
+   the **orchestrator**, never by a tool, held by
+   `the-synthesiser-is-not-a-tool`.
+4. **The claim carries NO FIGURE and NO VERDICT ADJECTIVE** — corrected twice,
+   the first correction being the Product Owner's own. The figures sit a hundred
+   pixels below; restating them would be two homes for one fact, and neither
+   _broader_ nor _concentrated_ has a derived threshold in this product. So the
+   exit criterion is met **in substance while diverging from its own two
+   adjectives**, presented plainly at Gate 2 rather than smoothed over.
+5. **The block draws on the WORKSPACE only** — the source controls focus
+   `li[data-step-key]`, which renders only on the timeline, so AC 5 is
+   structurally unreachable on `/securities/:symbol`. Reversal condition: _the
+   first time the security page's own panel is given room it does not have
+   today._
+
+### 10.3 The figures, and the n beside each
+
+**AC 6a — the seven-step press path**, `scripts/investigation-instrument.mjs`
+(kept, now reading `INVESTIGATION_STEP_COUNT` rather than holding a third copy
+of it, with two new synthesis milestones and **every step's own `durationMs`
+read on every press**). All seven rows reached `completed` on **72 of 72**
+presses across four arms. `allCompleted` p50: **80.8 ms** local (n = 24),
+**47.6 ms** `marketpulse_bare` (n = 24), **1,414.2 ms** deployed (n = 12),
+**1,245.8 ms** deployed-cold (n = 12). `firstRow` — §28's visible-feedback
+milestone — **29.6 / 30.9 / 30.8 / 30.9 ms** p50, client-seeded.
+
+**The sixth step's own distribution, which is what this measurement existed
+for.** Story 7.7 published it at **n = 1** per arm, read once from the final
+rows; it is now per-press: **56 / 2 / 944 / 886 ms** p50 across the four arms.
+`calculate_rolling_correlation` is 60–70% of a deployed run's whole duration.
+
+**And the cold arm contradicted its own hypothesis.** The container was
+restarted on purpose (one action, authorised in advance). Press 1 cold read
+**2,096.5 ms**; the **warm** arm's own press 1 read **4,845.8 ms**, and the
+cold arm's p50 sits _below_ the warm one's. The first press against a
+freshly-opened page costs more than the first press against a freshly-restarted
+container. `docs/GAPS.md`'s correlation-tool entry is discharged on that
+reading.
+
+**AC 6b — the per-batch producer path, stated as a comparison.** Two arms
+interleaved over an all-observed 516-security input, calibrator in its own
+loop, taken twice: **0.113 / 0.113 ms** p50 with and without the accessor (run
+2: **0.107 / 0.107**). The two agree to the instrument's own resolution. The
+accessor's **invocation** — a press cost, not a batch cost — is **0.008 ms**
+first call and **0.000 ms** memoised, n = 400. Every absolute is a Node
+tight-loop upper bound. Epic 14's `/` backend clause was evaluated in writing
+and **did not fire**; that epic's own `EPIC.md` carries the hand-off.
+
+### 10.4 What no machine and no person has seen
+
+**`SUPPORTED` on the synthesis is structurally unreachable on every gated
+machine and on this developer's store, permanently** — it needs **both**
+sources at `SUPPORTED`, and the price half needs a live socket CI does not have
+and a provider this laptop does not have. Only the deployment, mid-session, can
+produce it. So the strongest arm of this story's own confidence derivation has
+been drawn **nowhere**, and `POSSIBLE` is what every gate and every laptop
+meets.
+
+**A gated investigation is seven refusals and two confident-looking zeroes,
+measured for the first time**: 24 presses against `marketpulse_bare` (CI's own
+shape) complete in **47.6 ms** p50 with all seven rows `completed`. A smaller
+denominator makes the zero look _more_ confident, not less — `0 of 20` reads as
+a tidy census where `0 of 501` reads as _we heard from nobody_.
+
+**And nobody has looked.** `LIVE-REHEARSAL.md` carries row **8.6**, unwatched,
+and it is the first row in this epic's own ledger entry at all. The three
+things only a sitting returns are on it; the sharpest is whether a synthesis
+over two refusals reads as careful or as broken.
+
+### 10.5 The defects this story found in things it did not build
+
+- **A real racing assertion mis-filed as contention for three tasks.**
+  `investigation-workspace.spec.ts:308` failed in **every** four-worker run and
+  was routed as machine contention until CI read its own message out loud:
+  `strict mode violation … resolved to 2 elements`, the drawn sentence and its
+  visually-hidden twin, with the live region filling only past a 160 ms
+  threshold. **Concurrency changed the timing; the ambiguity was always
+  there.** `docs/GAPS.md`'s fourth-flake entry had diagnosed it correctly in
+  advance and three tasks re-ran past it anyway — which is why that file now
+  carries _a contention verdict is a hypothesis about a cause_ with this as the
+  worked example.
+- **A spec's arithmetic that was already one row short of its own comment**
+  (`STEP_COUNT - 2` under _"stand on the row that will transition LAST"_), now
+  keyed on the last DOM row by construction.
+- **A Storybook surface naming a tool the pipeline does not run at that row**,
+  read by nobody but a person, which is exactly who stories are for.
+- **Two live claims written the day before, false in opposite directions** —
+  both stale quotations of a superseded draft rather than measurements that
+  moved.
+- **Four sections of `PRODUCT_SPEC.md` reconciled**, two of them (§20 and §11)
+  live sites of a correction §9 made on **2026-10-07** and propagated to
+  nothing. Found by going to build the figure, not by reading. §17's count now
+  has a `pnpm invariants` entry behind it
+  (`the-spec-lists-every-shipped-tool`), because a dated amendment is a claim
+  about a mechanism.

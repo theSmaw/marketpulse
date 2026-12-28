@@ -809,6 +809,34 @@ Example:
 
 > 82% of semiconductor securities currently negative.
 
+> **Amended 2026-12-28 by Story 8.6 — this example is a percentage, and it is
+> the second live site of a correction §9 made on 2026-10-07 and propagated to
+> nothing.** The decision is §9's own amendment of that date and the reasoning
+> is there: three independently-rounded percentages sum to 99 or 101, and a
+> percentage **hides its denominator** where the denominator is the part of the
+> market we heard from in the last five minutes. §20's `✓ 82% of semiconductor
+group negative` is the other site, amended in the same change; it was found
+> by going to build the figure rather than by anyone reading, which is
+> `CLAUDE.md`'s _recording a correction and propagating it are two
+> obligations_ arriving on this repository's own content.
+>
+> **What shipped** (Story 8.6, `get_industry_breadth`): counts over a stated
+> population, with the group named, at the grain §17's amendment 7 describes —
+> `Semiconductors & Semiconductor Equipment — 18 up, 2 down, 0 flat of 20
+measured on 2026-09-11`. The "semiconductor securities" of this example are
+> the **twenty** members of a GICS industry group, not a sector: this product
+> has no `semiconductors` sector, and `apps/backend/src/universe.ts`' own header
+> records that the curated universe was coarsened to level 2 specifically to
+> make this example's claim reachable at all (it was "arithmetic over 8").
+>
+> **And this factor never shipped as a FACTOR, so a reader should not expect
+> this figure inside a score.** `COMPOSITE_FACTORS` is `price`, `excess`,
+> `volume` (`packages/shared/src/composite-score.ts`); Story 5.6's own Gate 1
+> refused breadth as a weight because it is **identical for every member of a
+> group** and so adds no ordering within one. Breadth reaches a reader as a
+> claim on an investigation's own row — twice, at two populations — and never
+> as a contribution in the ledger beneath a 0–100 score.
+
 ---
 
 ## Composite anomaly score
@@ -1305,6 +1333,43 @@ Findings should appear as cards in the investigation.
 
 Selecting a finding focuses the relevant evidence.
 
+> **Amended 2026-12-28 by Story 8.6 — the example above is left standing, and
+> three of its lines name things this product does not produce.** Story 8.6
+> built the composed claim this example sketches; AC 7 asked for the
+> reconciliation rather than a rewrite, and what survives unchanged is the part
+> the story was written against.
+>
+> **1. `type: RELATIVE_MOVE` is a shipped `FindingType` meaning something
+> else.** Story 7.3 took that word verbatim from this example and gave it to
+> `compare_securities` — a comparison of one security against its **sector
+> benchmark ETF**. So the name in this example is live, and it names a
+> different claim. The composed claim Story 8.6 shipped has **no
+> `FindingType` at all**: a `FindingType` is one per step by that vocabulary's
+> own first sentence, and a claim no step produced has no step-kind. It is a
+> third arm on the `Finding` union (`SynthesisFinding`,
+> `packages/shared/src/finding.ts`), carrying `sourceFindingIds` and no
+> `stepId`, `type` or `Evidence`.
+>
+> **2. `semiconductorMedian: -2.0%` has no producer and is not owed one.**
+> Story 5.6's own Gate 1 refused the unweighted peer median by name, which is
+> why the shipped comparison step is described as `Compare against sector
+benchmark` — a capitalisation-weighted SPDR, not a median of peers. See §17's
+> amendment 7 for the grain this product does classify at.
+>
+> **3. `semiconductorBreadth: 82%` is a percentage, which §9's own 2026-10-07
+> amendment refused** — see §20's and §11's amendments, which carry the same
+> correction for the same figure.
+>
+> **What survives unchanged, and is why the example is left standing rather
+> than struck:** that a finding is a **card**; that **selecting one focuses the
+> relevant evidence** (Story 8.4's roving list, Story 8.5's comparison region
+> keyed on focus, and Story 8.6's own source controls, which move focus to the
+> contributing step's row); and the claim's own sentence, which is figure-free
+> prose and is exactly the register the shipped composed claim keeps. The
+> shipped claim diverges from it in one stated way — **no verdict adjective**,
+> because neither _broader_ nor _concentrated_ has a derived threshold behind
+> it in this product — recorded in Story 8.6's own AC 3.
+
 ---
 
 # 16. Evidence
@@ -1425,6 +1490,44 @@ than a coverage gap**, it is not a defect, and a reader of this section should n
 expect a figure from it. The day a distribution is stored the word leaves
 `TOOL_REFUSALS` with the arm that produces it — see Epic 14's own inherited
 hand-off, which carries the two constraints that travel with building one.
+
+**Amended 2026-12-28 (Task 8.6.5, at Story 8.6's close) — two more parts, and
+the first of them runs the OPPOSITE direction to all five above.** Each of
+1–5 explains a **listed name with nothing behind it**. Part 6 records a
+**shipped tool this list never named**, which is the first reconciliation in
+this section of that kind, and part 7 records the grain it counts over.
+
+**6. `get_industry_breadth` ships, is a real `AnalyticalTool` and a real
+pipeline step, and appears nowhere in either list above.** It was built by
+Story 8.6 (Task 8.6.1) and is `TOOL_NAMES`' seventh member, placed **beside**
+`get_market_breadth` rather than at the end of the vocabulary, because two
+populations of one quantity read as siblings only when they are adjacent.
+**The count in the 2026-12-07 amendment's own first paragraph — _"Epic 7 built
+six tools"_ — is left standing as Epic 7's dated close and is no longer the
+pipeline's length.** Across two epics, the pipeline runs 7 tools. The
+figure to take is `investigationTools` in `apps/backend/src/index.ts`, and
+since this date `pnpm invariants` carries
+`the-spec-lists-every-shipped-tool`, which fails the build when that registry's
+own `toRunnableTool(` count disagrees with the count stated here — so this
+paragraph is a claim about a mechanism with a mechanism behind it, rather than
+the shape `CLAUDE.md` warns reads identically either way.
+
+**7. The population is the GICS INDUSTRY GROUP on `Security.industry`, not a
+`Sector` — because this product has no `semiconductors` sector, and both this
+section's list and §11's own breadth example read as though it does.** Quoting
+`apps/backend/src/universe.ts`' own header rather than re-deriving it: _"`industry`
+is the GICS **industry group** (level 2, 25 of them) rather than the sub-industry
+(level 4, 127 of them) this file carried before… PRODUCT_SPEC.md §11's worked
+breadth example — '82% of semiconductor securities currently negative' — needs a
+group of at least 11 to be reachable at all, and was arithmetic over 8;
+`Semiconductors & Semiconductor Equipment` is 20 here, and 20 of the 25 groups
+clear that bar."_ So for `NVDA` the tool counts over **twenty** securities, not
+over technology's **seventy-three**, and a sector-scoped tool could not have
+produced Epic 8's exit criterion in its own words — it would ship
+"concentrated within technology". The tool's `Input` carries the subject's
+ticker and its `Output` declares no symbol, no score and no band: the subject
+**scopes** the population and is never graded by it, which is `get_market_breadth`'s
+own AC 5 held by an absence one grain down.
 
 Initial tools:
 
@@ -1584,6 +1687,29 @@ The user asks:
 The agent calculates equal-weighted versus weighted behaviour and updates the UI.
 
 The conversation has therefore become an **interactive investigation**, not a sequence of prose answers.
+
+> **Amended 2026-12-28 by Story 8.6 — `✓ 82% of semiconductor group negative`
+> is a percentage, and this product refused percentages for breadth on
+> 2026-10-07.** §9's own amendment of that date settled it, for two reasons
+> neither of which is cosmetic: three independently-rounded percentages sum to
+> 99 or 101, and **a percentage hides its denominator** while the denominator
+> here is _the part of the market we heard from in the last five minutes_,
+> which on IEX is a fact about our reach rather than about the market.
+>
+> **The correction was recorded in one place and propagated to none, and that
+> is the finding rather than the figure.** It sat in §9 for twelve weeks while
+> this line and §11's own breadth example went on drawing the same percentage;
+> it was found by Story 8.6 **going to build the figure**, not by anyone
+> reading. `CLAUDE.md`'s own rule — _recording a correction and propagating it
+> are two obligations_ — landing on this repository's own content.
+>
+> **What the shipped row says instead**, verbatim from a real investigation on
+> a populated store: `Semiconductors & Semiconductor Equipment — 18 up, 2 down,
+0 flat of 20 measured on 2026-09-11`. Counts, a stated population, and the
+> group named — a complete census of a group rather than an estimate, which is
+> also why Story 8.6 struck its own thinness-refusal criterion: there is no
+> standard error to grow as a group shrinks, and `1 up, 1 down, 0 flat of 2
+measured` is exactly as true as the same sentence over two hundred.
 
 ---
 

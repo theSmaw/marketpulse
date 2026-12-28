@@ -6,6 +6,8 @@
 //   node scripts/investigation-instrument.mjs --presses 24
 //   node scripts/investigation-instrument.mjs --deployed       # the real network, see below
 //   node scripts/investigation-instrument.mjs --ceiling 1.4    # recorded in the output
+//   node scripts/investigation-instrument.mjs --bare --only-press        # CI's own store
+//   node scripts/investigation-instrument.mjs --deployed --deployed-only --cold
 //
 // Not a gate, not a spec, not a `pnpm verify` step: it needs a built tree, two
 // ports, a browser and — for the figure anybody actually wants — a populated
@@ -22,14 +24,22 @@
 //
 // ## What it measures, and why each milestone is a separate figure
 //
-// Five paint-anchored milestones from the press of `Investigate` on
-// `/securities/NVDA`:
+// Seven paint-anchored milestones from the press of `Investigate` on
+// `/securities/NVDA` — **five since Task 7.7.4 and two since Task 8.6.5**:
 //
 //   firstRow         the first checklist row visible                 (§28's "visible feedback")
 //   allRowsPainted   every row painted                               (the client-optimistic paint)
 //   firstComplete    the first step rendered terminal
 //   allTerminal      every row terminal (completed OR failed)        (the run is over on screen)
 //   allCompleted     every row rendered `completed`                  (the WHOLE-pipeline figure)
+//   synthesisPainted the composed block exists in the DOM             (Task 8.6.5)
+//   synthesisClaimed that block carries a sentence                    (Task 8.6.5)
+//
+// **And one distribution per step, read on EVERY press** (Task 8.6.5). Story
+// 7.7's deployed figure for step 6 is `n = 1` — the final rows were read once,
+// after the last press — and `docs/GAPS.md` records that as its weakness. Each
+// step's own `durationMs` is now read off its drawn cell on every press, so a
+// seventh step cannot be published the same way.
 //
 // `allTerminal` and `allCompleted` are two figures rather than one on purpose,
 // and the difference is the whole of what Story 7.2 could not take: a run where
@@ -144,11 +154,36 @@ const PRESSES = flag("presses", 24);
 /** The one security this epic's exit criterion names. */
 const SUBJECT = "/securities/NVDA";
 
-/** `investigationTools`' own length — six since Story 7.2, **seven since Task
- * 8.6.1**'s industry-breadth step. A third copy of the pipeline's length that
- * `the-checklist-seeds-one-row-per-tool` cannot reach, which is why it is
- * named here rather than spelled at the three predicates that read it. */
-const STEP_COUNT = 7;
+/**
+ * The pipeline's length, **read from the frontend's own constant rather than
+ * spelled here** (Task 8.6.5).
+ *
+ * It was a literal `6`, then a literal `7`, and in both spellings it was a
+ * **third uncounted copy** of a number `the-checklist-seeds-one-row-per-tool`
+ * holds in exactly two places and cannot reach in this one — Task 8.6.1 moved
+ * it by hand and Task 8.6.1's own review then found the instrument's legend
+ * still reading *the SIX-step figure* three lines from `STEP_COUNT = 7`. A
+ * copy that nothing reconciles is the shape this repository keeps paying for,
+ * so this reads `INVESTIGATION_STEP_COUNT` off the file the invariant already
+ * anchors on, with the same regex, and refuses rather than falling back.
+ */
+const STEP_COUNT = (() => {
+  const path = resolve(
+    REPO_ROOT,
+    "apps/frontend/src/investigations/investigation-checklist-state.ts",
+  );
+  const found = /export const INVESTIGATION_STEP_COUNT\s*=\s*(\d+)\s*;/u.exec(
+    readFileSync(path, "utf8"),
+  );
+  if (found === null)
+    throw new Error(
+      `No \`export const INVESTIGATION_STEP_COUNT = <n>;\` in ${path}. ` +
+        "This instrument reads the pipeline's length from there rather than " +
+        "holding a third copy of it; if the constant moved, repoint this in " +
+        "the same change.",
+    );
+  return Number(found[1]);
+})();
 
 /** The plant's two delays, recovered from the recorder rather than assumed. */
 const PLANT_ROWS_MS = 150;
@@ -164,6 +199,29 @@ const VIEWPORT = { width: 1440, height: 900 };
 
 const ceilingArgument = flag("ceiling", LOAD_CEILING);
 const wantDeployed = process.argv.includes("--deployed");
+
+/**
+ * Three arm selectors added by Task 8.6.5, so the four arms AC 6a asks for can
+ * each be taken on its own rather than one run having to hold all of them.
+ *
+ * `--bare` drives `marketpulse_bare` — **CI's own store, published rather than
+ * inferred**. Every figure in this epic that mentions CI reasons from *five of
+ * seven tools refuse there*; nobody has ever measured what that costs.
+ *
+ * `--cold` only changes the deployed arm's **label** to `deployed-cold`. The
+ * restart it names is a deliberate, separately-authorised production action
+ * taken by hand before the run; this flag is how the transcript records which
+ * side of it a figure was taken on, and it deliberately cannot perform one.
+ *
+ * `--deployed-only` skips the local pair entirely, which is what makes a
+ * deployed arm cheap enough to take twice around a restart.
+ */
+const wantBare = process.argv.includes("--bare");
+const coldLabel = process.argv.includes("--cold");
+const deployedOnly = process.argv.includes("--deployed-only");
+
+/** Skip the held-arrow arm, which is Story 8.5's AC 7 and not AC 6a's. */
+const onlyPress = process.argv.includes("--only-press") || deployedOnly;
 
 /**
  * Skip the press arm and run only the held-arrow one (Task 8.5.5).
@@ -272,12 +330,22 @@ const pageInstrument = () => `(() => {
   let run = null;
   const finished = [];
 
+  // **Seven milestones since Task 8.6.5, and the last two are the synthesis's
+  // — two figures rather than one, deliberately.** \`synthesisPainted\` is *the
+  // block exists in the DOM*; \`synthesisClaimed\` is *it carries a sentence*.
+  // One number for both would re-create exactly the \`allTerminal\`/
+  // \`allCompleted\` conflation the five above were split to make unavailable:
+  // a block that renders with an empty claim and a block carrying a composed
+  // claim would be one figure, and a reader of that figure could not tell
+  // which they had measured.
   const MILESTONES = [
     ["firstRow", (state) => state.rows >= 1],
     ["allRowsPainted", (state) => state.rows >= STEP_COUNT],
     ["firstComplete", (state) => state.terminal >= 1],
     ["allTerminal", (state) => state.terminal >= STEP_COUNT],
     ["allCompleted", (state) => state.completed >= STEP_COUNT],
+    ["synthesisPainted", (state) => state.synthesis === true],
+    ["synthesisClaimed", (state) => (state.synthesisClaim ?? "").length > 0],
   ];
 
   const readState = () => {
@@ -285,19 +353,59 @@ const pageInstrument = () => `(() => {
     let completed = 0;
     let terminal = 0;
     const statuses = [];
+    // **Every step's own duration, on EVERY press** (Task 8.6.5). Story 7.7's
+    // deployed step-6 figure is \`n = 1\` — \`finalRows\` was read once, after
+    // the last press — and \`docs/GAPS.md\` records that as its weakness. A
+    // seventh step published the same way would repeat it exactly.
+    //
+    // Read from the drawn cell rather than from a data attribute, because
+    // this task adds no product change: the duration is the row's own \`<p>\`
+    // whose whole text is \`<digits> ms\`, which is \`InvestigationChecklist\`'s
+    // shipped format. A row that has not reported one answers \`null\` rather
+    // than 0 — *not yet* and *zero* are different facts.
+    const steps = [];
 
-    for (const row of rows) {
+    for (const [index, row] of [...rows].entries()) {
       const status = row.dataset.step ?? "?";
       statuses.push(status);
       if (status === "completed") { completed += 1; terminal += 1; }
       else if (status === "failed") { terminal += 1; }
+
+      const paragraphs = [...row.querySelectorAll(":scope > p")];
+      let durationMs = null;
+      for (const paragraph of paragraphs) {
+        const matched = /^\\s*(\\d+) ms\\s*$/u.exec(paragraph.textContent ?? "");
+        if (matched !== null) durationMs = Number(matched[1]);
+      }
+
+      steps.push({
+        index,
+        status,
+        description: (paragraphs[0]?.textContent ?? "").trim().slice(0, 48),
+        durationMs,
+      });
     }
+
+    // **The synthesis is NOT a step, so \`li[data-step]\` cannot see it** — it
+    // has its own attribute and its own selector. The claim is the block's
+    // second \`<p>\` (eyebrow, claim, qualification), which is order-dependent
+    // and is why the plant below builds the same three-paragraph shape: a
+    // selector nothing has proved positively is a selector that reports
+    // absence for ever.
+    const synthesis = document.querySelector('[data-investigation="synthesis"]');
+    const claim =
+      synthesis === null
+        ? null
+        : ([...synthesis.querySelectorAll(":scope > p")][1]?.textContent ?? "").trim();
 
     return {
       rows: rows.length,
       completed,
       terminal,
       statuses,
+      steps,
+      synthesis: synthesis !== null,
+      synthesisClaim: claim,
       outcome:
         document.querySelector('[data-investigation="outcome"]')?.textContent ?? null,
     };
@@ -433,7 +541,29 @@ const pageInstrument = () => `(() => {
       await new Promise((done) => setTimeout(done, terminalAfterMs));
       for (const [index, row] of [...list.children].entries()) {
         row.dataset.step = index === 0 ? "failed" : "completed";
+        // A duration in the shipped cell's own format, so the per-step reader
+        // is proved POSITIVELY here and its \`null\` on a real press is an
+        // absence rather than a broken selector.
+        const cell = document.createElement("p");
+        cell.textContent = String(index + 1) + " ms";
+        row.append(cell);
       }
+
+      // **The synthesis block's own plant, in the same shape the component
+      // draws** — eyebrow, claim, qualification — so \`synthesisPainted\` and
+      // \`synthesisClaimed\` are both recovered here. On the real press path
+      // they come back \`null\` for a STRUCTURAL reason (Gate 1 decision 4: the
+      // block draws on the workspace only), and without this plant
+      // *it never rendered* and *the recorder never attached* would be one
+      // output.
+      const block = document.createElement("div");
+      block.dataset.investigation = "synthesis";
+      for (const text of ["TAKEN TOGETHER", "planted composed claim", "From"]) {
+        const line = document.createElement("p");
+        line.textContent = text;
+        block.append(line);
+      }
+      host.append(block);
 
       // Two frames, so the recorder's own one-frame paint anchor can land.
       await new Promise((done) =>
@@ -443,6 +573,7 @@ const pageInstrument = () => `(() => {
       const record = globalThis.__mpInvClose();
       control.remove();
       list.remove();
+      block.remove();
       return record;
     },
 
@@ -653,6 +784,16 @@ async function runArm({ browser, origin, label, presses, plant }) {
       allCompletedIsNull: planted?.milestones?.allCompleted === undefined,
       rowsRecovered: planted?.milestones?.firstRow ?? null,
       terminalRecovered: planted?.milestones?.allTerminal ?? null,
+      // **The synthesis recorder's positive half** — both of its milestones
+      // recovered off a planted block, so a `null` on the real press path is
+      // a structural absence rather than a dead selector.
+      synthesisRecovered: planted?.milestones?.synthesisPainted ?? null,
+      synthesisClaimRecovered: planted?.milestones?.synthesisClaimed ?? null,
+      // **And the per-step duration reader's positive half**, read off the
+      // planted rows' own `<n> ms` cells in the shipped format.
+      durationsRecovered: (planted?.lastState?.steps ?? [])
+        .map((row) => row.durationMs)
+        .filter((value) => typeof value === "number").length,
     };
     plants.frameBlock = {
       plantedMs: PLANT_BLOCK_MS,
@@ -668,6 +809,9 @@ async function runArm({ browser, origin, label, presses, plant }) {
     };
     plants.proved =
       plants.rowPlant.allCompletedIsNull &&
+      typeof plants.rowPlant.synthesisRecovered === "number" &&
+      typeof plants.rowPlant.synthesisClaimRecovered === "number" &&
+      plants.rowPlant.durationsRecovered === STEP_COUNT &&
       typeof plants.rowPlant.rowsRecovered === "number" &&
       plants.rowPlant.rowsRecovered >= PLANT_ROWS_MS * 0.8 &&
       typeof plants.rowPlant.terminalRecovered === "number" &&
@@ -678,7 +822,8 @@ async function runArm({ browser, origin, label, presses, plant }) {
 
     say(
       `  plants: rows ${JSON.stringify(plants.rowPlant.milestones)} ` +
-        `(allCompleted null: ${String(plants.rowPlant.allCompletedIsNull)})\n` +
+        `(allCompleted null: ${String(plants.rowPlant.allCompletedIsNull)}, ` +
+        `durations recovered ${String(plants.rowPlant.durationsRecovered)}/${String(STEP_COUNT)})\n` +
         `          block ${String(PLANT_BLOCK_MS)} ms — LoAF ${JSON.stringify(plants.frameBlock.caughtByLoaf)} ` +
         `longtask ${JSON.stringify(plants.frameBlock.caughtByLongtask)} ` +
         `rAF-gap ${JSON.stringify(plants.frameBlock.caughtByRafGap)}\n` +
@@ -756,6 +901,11 @@ async function runArm({ browser, origin, label, presses, plant }) {
       milestones: record?.milestones ?? {},
       statuses: record?.lastState?.statuses ?? null,
       rows: record?.lastState?.rows ?? null,
+      // **This press's own seven durations** — the whole point of Task
+      // 8.6.5's change to this file.
+      steps: record?.lastState?.steps ?? null,
+      synthesis: record?.lastState?.synthesis ?? null,
+      synthesisClaim: record?.lastState?.synthesisClaim ?? null,
       outcome: record?.lastState?.outcome ?? null,
       worstGapMs: Math.max(...(drained?.gaps ?? [0]), 0),
       longOver50: (drained?.longs ?? []).filter((row) => row.ms > 50).length,
@@ -795,12 +945,41 @@ async function runArm({ browser, origin, label, presses, plant }) {
         .filter((value) => typeof value === "number"),
     );
 
+  // **One distribution per step, over every press** (Task 8.6.5). Keyed on the
+  // row's own index and carrying the description it drew, so a figure cannot
+  // be attributed to the wrong tool; `n` is stated per step rather than for
+  // the arm, because a step that refuses on some presses and answers on
+  // others has a smaller n than the arm does and the two must not be confused.
+  const stepFigures = Array.from({ length: STEP_COUNT }, (_, index) => {
+    const seen = records
+      .map((row) => (row.steps ?? [])[index])
+      .filter((row) => row !== undefined);
+    const durations = seen
+      .map((row) => row.durationMs)
+      .filter((value) => typeof value === "number");
+
+    return {
+      index,
+      descriptions: [...new Set(seen.map((row) => row.description))],
+      statuses: [...new Set(seen.map((row) => row.status))],
+      n: durations.length,
+      presses: seen.length,
+      durationMs: distribution(durations),
+    };
+  });
+
   return {
     label,
     origin,
     visibility,
     presses: records.length,
     plants,
+    stepFigures,
+    // **The synthesis on the press path, stated rather than omitted.** Gate 1
+    // decision 4 draws the block on `/investigations/:id` alone, so these are
+    // a structural absence here — and the plant above is what makes that
+    // readable as an absence rather than as a channel that went quiet.
+    synthesisPresses: records.filter((row) => row.synthesis === true).length,
     pageErrors: pageErrors.slice(0, 8),
     milestones: {
       firstRow: at("firstRow"),
@@ -808,6 +987,8 @@ async function runArm({ browser, origin, label, presses, plant }) {
       firstComplete: at("firstComplete"),
       allTerminal: at("allTerminal"),
       allCompleted: at("allCompleted"),
+      synthesisPainted: at("synthesisPainted"),
+      synthesisClaimed: at("synthesisClaimed"),
     },
     reachedAllCompleted: records.filter(
       (row) => typeof row.milestones.allCompleted === "number",
@@ -1363,15 +1544,25 @@ say("\n2. The pair");
 // refusals and two empty counts arriving quickly. `provider=none` is what makes that safe —
 // `index.ts` hangs Story 3.8's live bar writer off any configured stream, and
 // `startProductionPair` refuses the unsafe combination by name.
-const pair = await startProductionPair({
-  provider: liveFeed ? "fixture" : "none",
-  databaseName: liveFeed ? "marketpulse_bare" : "marketpulse",
-});
+//
+// **`--bare` drives `marketpulse_bare` instead, and that arm is a figure about
+// a different product** (Task 8.6.5): five of the seven tools refuse there
+// permanently and the two breadth counts answer an honest zero, which is CI's
+// own shape — published rather than inferred, since every claim in this epic
+// about what CI costs has been reasoned from rather than measured.
+const localStore = liveFeed || wantBare ? "marketpulse_bare" : "marketpulse";
+const pair = deployedOnly
+  ? null
+  : await startProductionPair({
+      provider: liveFeed ? "fixture" : "none",
+      databaseName: localStore,
+    });
 
 const summary = {
   startedAt: new Date().toISOString(),
   load: { before: loadBefore },
-  build: pair.build,
+  build: pair?.build ?? null,
+  store: deployedOnly ? null : localStore,
   presses: PRESSES,
   subject: SUBJECT,
   stepCount: STEP_COUNT,
@@ -1395,20 +1586,20 @@ try {
 
   say(
     `\n3. ${String(PRESSES)} presses of \`Investigate\` on ${SUBJECT} — ` +
-      "production build, store `marketpulse`, loopback\n",
+      `production build, store \`${String(summary.store)}\`, loopback\n`,
   );
 
-  if (!onlyHeld) {
+  if (!onlyHeld && pair !== null) {
     const local = await runArm({
       browser,
       origin: pair.frontendOrigin,
-      label: "local",
+      label: wantBare ? "local-bare" : "local",
       presses: PRESSES,
       plant: true,
     });
     summary.arms.push(local);
   } else {
-    say("   skipped (--only-held)");
+    say(`   skipped (${onlyHeld ? "--only-held" : "--deployed-only"})`);
   }
 
   // --- 3b. The held arrow key on the workspace route (Task 8.5.5) --------
@@ -1419,31 +1610,35 @@ try {
       `${String(HOLD_INTERVAL_MS)} ms\n`,
   );
 
-  const investigationId = await startInvestigation(
-    pair.backendOrigin,
-    HOLD_SUBJECT,
-  );
-  say(`   investigation ${String(investigationId)} (${HOLD_SUBJECT})`);
-
-  // Let every step finish, so each row carries its own claim and a held arrow
-  // crosses the real mixture of chartable and non-chartable kinds rather than
-  // rows that have not reported yet.
-  await new Promise((done) => setTimeout(done, 4_000));
-
   summary.held = [];
 
-  for (const [label, scale] of HOLD_SCALES) {
-    const arm = await runHeldArrowArm({
-      browser,
-      origin: pair.frontendOrigin,
-      investigationId,
-      label,
-      scale,
-      subject: HOLD_SUBJECT,
-      viewport: VIEWPORT,
-      waitForBars: liveFeed,
-    });
-    summary.held.push(arm);
+  if (onlyPress || pair === null) {
+    say("   skipped (--only-press / --deployed-only) — Story 8.5's AC 7");
+  } else {
+    const investigationId = await startInvestigation(
+      pair.backendOrigin,
+      HOLD_SUBJECT,
+    );
+    say(`   investigation ${String(investigationId)} (${HOLD_SUBJECT})`);
+
+    // Let every step finish, so each row carries its own claim and a held arrow
+    // crosses the real mixture of chartable and non-chartable kinds rather than
+    // rows that have not reported yet.
+    await new Promise((done) => setTimeout(done, 4_000));
+
+    for (const [label, scale] of HOLD_SCALES) {
+      const arm = await runHeldArrowArm({
+        browser,
+        origin: pair.frontendOrigin,
+        investigationId,
+        label,
+        scale,
+        subject: HOLD_SUBJECT,
+        viewport: VIEWPORT,
+        waitForBars: liveFeed,
+      });
+      summary.held.push(arm);
+    }
   }
 
   // --- 4. The deployed arm, if asked for and reachable -------------------
@@ -1490,7 +1685,7 @@ try {
         const arm = await runArm({
           browser,
           origin: frontend,
-          label: "deployed",
+          label: coldLabel ? "deployed-cold" : "deployed",
           presses: PRESSES,
           plant: true,
         });
@@ -1512,7 +1707,7 @@ try {
   }
 } finally {
   await browser.close();
-  await pair.stop();
+  if (pair !== null) await pair.stop();
 }
 
 summary.load.after = await readMachineLoad({ ceiling: ceilingArgument });
@@ -1534,6 +1729,19 @@ for (const arm of summary.arms) {
       `allTerminal ${String(arm.reachedAllTerminal)}/${String(arm.presses)}`,
   );
   say(`  row statuses     ${JSON.stringify(arm.statusSets)}`);
+  say(
+    `  synthesis drawn  ${String(arm.synthesisPresses)}/${String(arm.presses)} ` +
+      "presses (0 is STRUCTURAL on this route — the block draws on " +
+      "/investigations/:id alone; the plant above is what makes that an " +
+      "absence rather than a dead recorder)",
+  );
+  for (const step of arm.stepFigures ?? []) {
+    say(
+      `  step ${String(step.index)} n=${String(step.n)}/${String(step.presses)} ` +
+        `${JSON.stringify(step.durationMs)} ` +
+        `${JSON.stringify(step.statuses)} ${JSON.stringify(step.descriptions)}`,
+    );
+  }
   say(`  run sentence     ${JSON.stringify(arm.outcomes)}`);
   say(
     `  calibrator       ref ${JSON.stringify(arm.calibratorReference)} ` +

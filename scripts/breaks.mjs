@@ -7216,6 +7216,37 @@ export const BREAKS = [
     command: ["node", "scripts/check-invariants.mjs"],
     expect: "the-checklist-seeds-one-row-per-tool",
   },
+  {
+    name: "the-spec-undercounts-the-pipeline",
+    proves:
+      "`the-spec-lists-every-shipped-tool` goes red when §17's own stated " +
+      "count of shipped tools disagrees with the pipeline's real length.\n\n" +
+      "**The plant edits the SPEC rather than the registry, and that is the " +
+      "deliberate half.** The registry-side defect — an eighth tool added " +
+      "with nothing in the spec moved — is the one the next author writes, " +
+      "and `a-seventh-tool-the-checklist-never-paints` already plants it; " +
+      "run with this check in place it goes red on BOTH checks at once, " +
+      "which is proof of two things and a clean read of neither. Editing " +
+      "the count instead isolates this clause, and it is itself a real " +
+      "defect somebody writes: §17's own first paragraph still says *Epic 7 " +
+      "built six tools* three screens above, left standing as a dated " +
+      "record, and a reader reconciling the two by hand would reach for " +
+      "exactly this edit.\n\n" +
+      "**Nothing else sees it.** `pnpm links` reads the links and not the " +
+      "prose; `pnpm test` instruments no Markdown at all; and the spec's " +
+      "own two `text` blocks have never listed this tool, so a reader who " +
+      "checks the list against the count finds them agreeing on a number " +
+      "that is wrong.\n\n" +
+      "**The substitution keeps the found text** (2026-10-16's rule) — it " +
+      "rewrites the digit inside the sentence this check greps for, so the " +
+      "`find` string still matches the file after the break lands and " +
+      "`every-break-can-still-land` keeps holding.",
+    file: "planning/PRODUCT_SPEC.md",
+    find: "the pipeline runs 7 tools",
+    replace: "the pipeline runs 6 tools",
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "the-spec-lists-every-shipped-tool",
+  },
   // ## Task 7.3.1's two: the finding's brand, and the event type a decoder
   // ## never learnt
   {

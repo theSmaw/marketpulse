@@ -1267,3 +1267,52 @@ are different numbers and `40` is not one of them. So the constraint is to
 inequality beside the new floors — **re-applying `elevated ≤ 40 < high` to a
 three-factor distribution would be this repository's own _measure rather than
 cite_ rule broken on the one figure it was written for.**
+
+---
+
+## Handed here by Story 8.6's close — 2026-12-28 (Task 8.6.5): your backend clause evaluated in writing, and it did NOT fire
+
+**The evaluation is owed whether or not the verdict is interesting**, which is
+this epic's own established practice, so it is written down rather than left to
+inference. Story 8.6 added a seventh analytical tool and a new lazy accessor on
+the one retained overview pass.
+
+**Half 1 — the cadence. Unfired, and unchanged.** `apps/backend/src/alpaca-stream.ts`'s
+`subscribe` action still carries `bars:` and `updatedBars:` and nothing else;
+this story touched no stream file at all.
+
+**Half 2 — the producer paths. Unfired, and the mechanism is what says so.**
+`overviewPassOf` gained one delegating accessor and `index.ts` gained one
+injected argument; **no new call site of `buildMarketOverview` or
+`overviewMessage` exists**, and `pnpm invariants`'
+`the-aggregate-has-three-producer-paths` and
+`one-producer-of-the-overview-aggregate` both hold. The tool **reads** the pass
+rather than producing one, which is the whole of Story 8.6's Gate-1 decision 2:
+zero `market_bars` reads, no second join, no second `asOf`, no second
+eligibility predicate, no migration.
+
+**And the cost is a measured comparison rather than an assumed zero** — AC 6b,
+taken twice on an all-observed 516-security input against the built artefact,
+interleaved one arm per iteration, calibrator in its own loop:
+
+```
+perBatchWith     n=400  p50 0.113 ms  p95 0.126  min 0.106  max 0.199
+perBatchWithout  n=400  p50 0.113 ms  p95 0.124  min 0.107  max 0.182
+   (run 2: 0.107 / 0.107 at p50, calibrator 1.246 → 1.241 ms)
+```
+
+`with` is the shipped `overviewPassOf(inputs, industryBreadth)`; `without` is
+that function's body with Task 8.6.1's two added lines removed — a
+**reconstruction**, because nothing in this tree builds the old shape any more,
+and it is labelled as one. **The two arms agree to the instrument's own
+resolution at the median in both runs.** What the accessor costs per applied
+batch is one `Map` allocation and one closure property that nothing invokes.
+
+**The invocation, which is a PRESS cost rather than a per-batch one**:
+`industryBreadthOf` first call **p50 0.008 ms** (n = 400), memoised second call
+**p50 0.000 ms**. Every absolute above is a **Node tight-loop upper bound** and
+carries that caveat, never the browser ×1.00 one.
+
+**What this hand-off does NOT discharge.** Nothing here re-takes the
+`/securities` cold-load breach or the `/` per-batch figure, both of which are
+still yours and still pre-repair where this file says so.
