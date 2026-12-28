@@ -9281,6 +9281,26 @@ no-auth entry above names Epic 12 too and is deliberately **not** owned by it �
 that one needs an **identity** to scope a read to, which persistence alone does
 not supply; this one needs only durability, which persistence is.)
 
+**Measured incidentally 2026-12-28 by Task 8.6.5, and it is worse than "a
+deploy makes that sentence true again": the deployed process went away on its
+own.** That task wrote **twelve** real investigations to the deployed backend,
+confirmed on the wire (`total: 12`), and read the same route **about 75 minutes
+later**: `{"investigations":[],"total":0}`, with `/health` reporting an uptime
+of **2,904 s** — a process that began roughly **27 minutes after** the task's
+own one deliberate restart, and is not the process that served those twelve
+runs. `maxReplicas` and `minReplicas` are both **1**, so this is not a second
+replica answering; it is the one process having been replaced.
+
+**Two readings, neither asserted**: the platform recycled the replica on its
+own, or the deliberate restart's own rolling replacement completed later than
+its `"Restart succeeded"` suggested. Either way the observable fact stands —
+**five real rows a visitor could have seen disappeared with nothing on screen
+ever having said they were temporary, and no deploy was involved.** So the
+sentence this entry is about becomes true again at a cadence nobody controls
+and nobody measures, not only at deploys. **The owner is unchanged**, and the
+condition is sharper: durability has to outlive a replica replacement, not just
+a release.
+
 ## `one-home-for-the-investigation-stream` does not catch a second caller of `streamInvestigationEvents` — only a second transport
 
 **Found 2026-12-10 by Task 8.1.2's own independent review, and confirmed

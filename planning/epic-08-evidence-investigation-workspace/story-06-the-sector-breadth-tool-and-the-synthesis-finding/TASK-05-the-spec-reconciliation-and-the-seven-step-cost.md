@@ -688,6 +688,21 @@ every real press while recovering both milestones off the plant.
    and the investigation store was empty, which is how the restart was
    confirmed rather than assumed.
 
+**And the twelve rows were gone 75 minutes later, with no further action from
+anybody.** Checked at the end of this task: `{"investigations":[],"total":0}`,
+`/health` reporting **2,904 s** of uptime — a process that began roughly 27
+minutes **after** the deliberate restart and is not the one that served the
+cold arm. `maxReplicas` and `minReplicas` are both **1**, so it is not a
+second replica answering. Either the platform recycled the replica on its own
+or the restart's rolling replacement completed later than its
+`"Restart succeeded"` suggested; **neither reading is asserted**, and the
+observable fact is written into `docs/GAPS.md`'s own zero-state entry: the
+region's `No investigations yet.` becomes true again at a cadence nobody
+controls, not only at a deploy. It also means the visitor-visible window this
+task's grant describes **closed on its own, sooner than the grant assumed**.
+The warm arm's own figures are unaffected — `/health` read **10,665 s** of
+continuous uptime immediately before it.
+
 **No second restart, no configuration change, and no write that is not a real
 investigation.** The deployment was confirmed current with `main` before the
 arms (`gh run list --workflow=deploy.yml` → `success … 2026-12-28T00:43:44Z`,
