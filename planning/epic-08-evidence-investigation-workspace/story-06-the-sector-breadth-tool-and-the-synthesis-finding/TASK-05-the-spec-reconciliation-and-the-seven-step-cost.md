@@ -1,6 +1,6 @@
 # Task 8.6.5 — The spec reconciliation and the seven-step cost
 
-**Status:** Not started
+**Status:** In progress — 2026-12-28
 **Story:** [8.6 The Industry-Breadth Tool & the Synthesis Finding](STORY.md)
 **Depends on:** 8.6.1, 8.6.2, 8.6.3, 8.6.4
 
@@ -144,6 +144,29 @@ re-run (`30 passed (4.8m)`, then `18 passed (3.4m)`) with the machine
 **degraded-grid** and **burst-absorption** entries, each of which carries a
 running count this task must increment rather than leave stale. Task
 8.6.1's own Gates section holds the full per-spec list.
+
+> **CORRECTED 2026-12-28, before this task started, and the correction
+> changes what the entry may say.** One of the occurrences below —
+> `investigation-workspace.spec.ts:308`, the one that recurred in **every**
+> four-worker run — was **a real defect, not contention.** CI finally
+> caught it on PR #785 and named it: `strict mode violation … resolved to
+2 elements`, the drawn sentence and its visually-hidden spoken twin. The
+> assertion was unscoped and the live region fills only once
+> `pastCoverThreshold` is true at **160 ms**, so it matched **one** element
+> before that instant and **two** after it. Concurrency changed the
+> timing; **the ambiguity was always there.** Repaired by scoping to the
+> drawn sentence, proved in both directions (9 passed; the row's sentence
+> planted away → _element(s) not found_).
+>
+> **So do NOT write a `docs/GAPS.md` entry claiming these were all
+> contention.** The honest split is: **a four-worker run exposing a real
+> racing assertion is the instrument working**, and the remaining
+> occurrences (the degraded grid's three widths, the process suite's socket
+> and SIGTERM tests) are still unexplained by anything but concurrency and
+> have **not** been shown to be defects. Say which is which, and say that
+> one of four was mis-filed by the orchestrator for three tasks before CI
+> caught it — a contention verdict is a **hypothesis about a cause**, and
+> this story has one worked example of it being wrong.
 
 **And by Task 8.6.4 it is a PATTERN rather than three incidents — four
 occurrences, three instruments, one cause.** Recorded here because the
