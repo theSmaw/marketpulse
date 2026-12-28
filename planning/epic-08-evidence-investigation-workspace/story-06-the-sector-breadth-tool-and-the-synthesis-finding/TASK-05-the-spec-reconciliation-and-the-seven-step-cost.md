@@ -212,6 +212,30 @@ person can clear: whether a synthesis sentence over two refusals reads as
 _careful_ or as _broken_ is the question every gated machine is
 permanently unable to answer.
 
+## Authorised by the Product Owner — 2026-12-28, BEFORE the run
+
+Both production actions this task needs were put to the Product Owner and
+granted **in advance**, which is the correction to Task 7.7.4's own
+precedent: that task took the deployed write inside its own scope and
+flagged it only afterwards.
+
+1. **The deployed presses.** ~24 presses against the live backend, leaving
+   five rows and a `Showing 5 of N` denominator visible to **every
+   visitor** of `/`'s `Current investigations` until the container next
+   restarts. It clears the standing _production only tells the truth_ rule
+   because the rows describe investigations that **genuinely ran** — real
+   product data, not synthetic or replayed market data. Without it AC 6a
+   has no deployed figure and Story 7.7's six-step one stays the last this
+   product has.
+2. **A deliberate container restart**, for the `deployed-cold` arm — the
+   figure `docs/GAPS.md` names as still owed, and the one Story 7.7's own
+   `n = 1` deployed step-6 reading records as its weakness. The restart
+   also clears the rows from (1), so one action serves both.
+
+**What is still NOT authorised and must not be assumed from the above:**
+any write that is not a real investigation, any change to deployed
+configuration, and any second restart. If the run wants one, ask again.
+
 ## Boundaries
 
 - **No product change.** If this task wants one, it is a finding to route,
