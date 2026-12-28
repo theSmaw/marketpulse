@@ -145,6 +145,40 @@ re-run (`30 passed (4.8m)`, then `18 passed (3.4m)`) with the machine
 running count this task must increment rather than leave stale. Task
 8.6.1's own Gates section holds the full per-spec list.
 
+**And by Task 8.6.4 it is a PATTERN rather than three incidents — four
+occurrences, three instruments, one cause.** Recorded here because the
+existing contention entries all reason from **load**, and every reading in
+this story says load is not the discriminator:
+
+| Instrument                                    | Failed at load     | Passed at load                         |
+| --------------------------------------------- | ------------------ | -------------------------------------- |
+| `pnpm e2e`, 4 workers                         | 41.79 and **3.76** | scoped, 1 worker, at **14.16**         |
+| `pnpm verify` → `test:process`                | 14.10              | alone, at **30.44** (41/41)            |
+| `pnpm verify` → `pnpm -r run test` (frontend) | **2.91**           | suite alone ×2, at **12.87** (2502 ×2) |
+| `pnpm verify` → `test:process` ×2             | 52.38              | —                                      |
+
+**Three `verify` runs produced three DIFFERENT failure sets** — one
+process test, then one frontend test, then two process tests — which is
+`docs/GAPS.md`'s own _"a different random set of tests on each run, each
+failure carrying a real assertion message… the worst shape a failure can
+have, because nothing about it looks like a flake"_, arriving at
+`pnpm verify` rather than at the browser suite. The one unambiguous
+reading: `closes the market stream on SIGTERM` took **91,700 ms** under
+load 52.38, against a test whose whole subject is a shutdown ceiling.
+
+**The cause is concurrency, and `pnpm verify` creates its own**: `pnpm -r
+run test` runs the shared, backend and frontend suites **in parallel**, so
+2,502 frontend tests execute beside 1,634 backend ones, and `test:process`
+spawns real child processes and real sockets after them. Nothing refuses
+it — the heavy-job lock covers `pnpm e2e` only.
+
+**And the orchestrator was repeatedly its own plant**: two of the four
+occurrences followed runs it had started minutes earlier, which is
+`CLAUDE.md`'s own _the suite is its own plant_ with the arrow turned at
+whoever is scheduling. **Read `uptime` before the run, and do not re-run a
+failed gate into a machine you have just loaded** — the second reading is
+worth less than the first, not more.
+
 **A new characterisation owed from Task 8.6.2, and it is not the usual
 contention note.** `investigation-workspace.spec.ts:308` ("a stream that
 stops mid-run…") failed in **two consecutive full `pnpm e2e` runs at four
@@ -177,6 +211,30 @@ structural fact rather than a current gap.
 person can clear: whether a synthesis sentence over two refusals reads as
 _careful_ or as _broken_ is the question every gated machine is
 permanently unable to answer.
+
+## Authorised by the Product Owner — 2026-12-28, BEFORE the run
+
+Both production actions this task needs were put to the Product Owner and
+granted **in advance**, which is the correction to Task 7.7.4's own
+precedent: that task took the deployed write inside its own scope and
+flagged it only afterwards.
+
+1. **The deployed presses.** ~24 presses against the live backend, leaving
+   five rows and a `Showing 5 of N` denominator visible to **every
+   visitor** of `/`'s `Current investigations` until the container next
+   restarts. It clears the standing _production only tells the truth_ rule
+   because the rows describe investigations that **genuinely ran** — real
+   product data, not synthetic or replayed market data. Without it AC 6a
+   has no deployed figure and Story 7.7's six-step one stays the last this
+   product has.
+2. **A deliberate container restart**, for the `deployed-cold` arm — the
+   figure `docs/GAPS.md` names as still owed, and the one Story 7.7's own
+   `n = 1` deployed step-6 reading records as its weakness. The restart
+   also clears the rows from (1), so one action serves both.
+
+**What is still NOT authorised and must not be assumed from the above:**
+any write that is not a real investigation, any change to deployed
+configuration, and any second restart. If the run wants one, ask again.
 
 ## Boundaries
 

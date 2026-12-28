@@ -9418,3 +9418,89 @@ resolved colours means the tokens survived.
 **Owner: the next story that takes more than one greyscale photograph of one
 page** — or the first that re-reads a figure recorded by one of the three
 specs above.
+
+## `SynthesisView.stale` has no reachable call site on any route — the SAME defect as `EvidenceLedger`'s `stale`, found by going to build it
+
+**Added 2026-12-27 by Task 8.6.4**, which was told by its own task file to
+establish this rather than assume it, specifically so a second dead path
+would not be built believing it was live.
+
+Task 8.6.3 put `stale` on `SynthesisView` and carries it through
+`resetForNewRun`, dimming a previous press's composed claim rather than
+blanking the first thing in the panel. The reducer is right and its test
+is real. **The flag is nevertheless unreachable**, for exactly the pair of
+reasons the `EvidenceLedger` entry above records:
+
+- `resetForNewRun` is called from `use-investigation.ts` — the **press**
+  hook, whose only caller is `/securities/:symbol`, where `showSynthesis`
+  is `false` and the block is not drawn at all.
+- `/investigations/:id` is the only surface with `showSynthesis` on, and
+  it reads `use-investigation-replay.ts`, which has **no press, no second
+  run and no `resetForNewRun`**.
+
+**So Task 8.6.4 did not build a `stale` arm**, which is the one difference
+from the entry above: there is no `.synthesisStale` rule, the block passes
+no `stale` to `ConfidenceMark`, and the flag is read by nothing in the
+component. Drawing it would have been the same dead path twice in one
+epic, which that entry's own existence is the argument against. The cost
+is that the day the two halves meet, a carried-forward composed claim is
+drawn at full strength above seven dimmed rows — a visible inconsistency
+rather than a silent one, which is the side of the trade that gets
+noticed.
+
+**Re-measure:** `grep -n "resetForNewRun" apps/frontend/src/investigations/*.ts`
+and `grep -rn "showSynthesis" apps/frontend/src/routes/`. If one call site
+appears in a file the other's surface reads, the path is reachable — open
+that route, press twice, and look at whether the block reads as a current
+claim or a carried-forward one.
+
+**Owner: the first surface that draws `InvestigationChecklist` with
+`showSynthesis` on AND can be pressed a second time.** The reversal
+condition on the prop's own docblock — _the first time a reader is
+expected to read a composed claim without opening the investigation_ — is
+the likeliest way that happens.
+
+## An EIGHTEENTH entry for the standing screen-reader item — the composed claim's block is first in the panel and says nothing at all
+
+**Added 2026-12-27 by Task 8.6.4**, and it is owed rather than open: the
+silence is a decision taken at that task's own Gate 1 and written into its
+Boundaries, not an oversight.
+
+`/investigations/:id` draws a claim about the other claims above the seven
+rows — an eyebrow, a sentence, a `ConfidenceMark` and two controls that
+move focus onto the rows the claim rests on. **None of it is announced.**
+Story 8.4 narrowed this page to exactly one live-region writer
+(`useInvestigationReplay`'s own `announcement`) and a second writer is the
+defect that story protected against, so the block carries no
+`role="status"`, no `aria-live` and no `aria-describedby`: a listener
+meets the claim by walking into the panel, where it is first in document
+order.
+
+**Three things only a person with a reader can answer**, and all three
+were reasoned rather than heard:
+
+- **Does _first in the panel_ actually reach a listener first?** The
+  panel is a named `<section>` that is itself a tab stop (ADR 0039), and
+  what a browse-mode reader meets after entering it is the eyebrow —
+  `TAKEN TOGETHER`, an upper-cased micro label that is deliberately **not
+  a heading**, so it is not in any heading list and cannot be jumped to.
+- **How the qualification line is spoken.** `textContent` runs it
+  together as `Confidence: POSSIBLE From Measure price anomaly ·
+Calculate industry breadth` — measured verbatim in this task's own
+  browser spec — and whether the `·` is spoken, skipped, or heard as a
+  pause differs by reader, which is the same unanswerable this list
+  already carries three times.
+- **What pressing a source control sounds like.** Focus moves onto an
+  `<li>` that carries no role and no accessible name of its own — three
+  `<p>`s in a grid line — so what a listener is handed on arrival is the
+  row's own strings run together, with nothing saying _you have been
+  moved_. The visible half is proved (`document.activeElement` is the
+  right `<li>`, by pointer and by keyboard, at the browser level); the
+  audible half is not.
+
+**Re-measure:** open `/investigations/<a real id>` with a reader, enter
+the `Findings` panel, and listen to the first thing spoken; then press
+each source control and listen to what follows.
+
+**Owner: the same person with the same screen reader**, before Epic 11
+hands this surface to an agent.

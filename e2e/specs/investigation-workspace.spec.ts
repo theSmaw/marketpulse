@@ -336,7 +336,26 @@ test("a stream that stops mid-run says nothing more is arriving, not that the ru
   await expect(page.locator("[data-step]")).toHaveCount(STEP_COUNT, {
     timeout: 10_000,
   });
-  await expect(page.getByText(CONNECTION_LOST)).toBeVisible();
+  // **Scoped to the DRAWN sentence, because this product deliberately has
+  // two renderings of it** — repaired 2026-12-28 after this line went red on
+  // CI with a strict-mode violation naming both:
+  //
+  //   1) <p role="status" class="_visuallyHidden_">  … (the spoken twin)
+  //   2) <p class="_description_ _dropped_">         … (the drawn row)
+  //
+  // That is ADR 0029's own permitted shape — *a drawn sentence and its spoken
+  // twin are one string with two renderings* — so the PRODUCT is right and
+  // this assertion was the defect. It was **latent and timing-dependent**:
+  // `use-investigation-replay.ts` fills the live region only once
+  // `pastCoverThreshold` is true at 160 ms, so an unscoped `getByText` matched
+  // one element before that instant and two after it. The row's own treatment
+  // (`droppedSentence`) predates this epic's seventh step by three tasks; what
+  // changed is only how long the panel now takes to paint, which moved the
+  // assertion to the far side of a threshold it was always racing.
+  //
+  // Scoping to the list is what makes the claim the test is actually about —
+  // *the reader SEES it* — rather than *the string occurs somewhere*.
+  await expect(page.getByRole("list").getByText(CONNECTION_LOST)).toBeVisible();
   // And it is told apart from both of the other two absences by construction:
   // neither sentence is reachable once a run has been named.
   await expect(page.getByText(NOT_HELD)).toHaveCount(0);

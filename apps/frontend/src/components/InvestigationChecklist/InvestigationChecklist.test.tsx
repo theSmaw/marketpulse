@@ -34,6 +34,7 @@ import {
   OPEN_INVESTIGATION_LABEL,
   SHOW_EVIDENCE_LABEL,
   STEP_FAILED_SENTENCE,
+  SYNTHESIS_EYEBROW,
   TIMELINE_KEY_HINT,
   UNTRACKED_SUBJECT_SENTENCE,
 } from "./InvestigationChecklist.js";
@@ -2328,5 +2329,286 @@ describe("InvestigationChecklist — the timeline", () => {
       expect(outcome?.closest('[role="status"]')).toBeNull();
       expect(outcome?.getAttribute("tabindex")).toBeNull();
     });
+  });
+});
+
+// The composed claim's block — Task 8.6.4, Story 8.6's exit criterion and
+// AC 5. The treatment itself (a 2px `--rule-strong` left edge, zero colour,
+// the reserved room) is a CSS class this level cannot see; what it CAN see is
+// which surface draws it, what it says, where it sits in the tree, and where
+// pressing a source control leaves `document.activeElement`.
+describe("the composed claim (Task 8.6.4)", () => {
+  const SYNTHESIS_CLAIM =
+    "Semiconductors & Semiconductor Equipment — the price move ran with it";
+
+  const composed = (
+    synthesis: ChecklistState["synthesis"],
+  ): ChecklistState => ({
+    symbol: "NVDA",
+    investigationId: "inv-1",
+    runState: "completed",
+    connectionLost: false,
+    synthesis,
+    steps: [
+      "Measure move",
+      "Measure price anomaly",
+      "Measure volume anomaly",
+      "Compare against sector benchmark",
+      "Calculate market breadth",
+      "Calculate industry breadth",
+      "Compare against the broad market",
+    ].map((description, index) => ({
+      id: `step-${String(index)}`,
+      description,
+      status: "completed" as const,
+      startedAt: "2026-12-27T14:00:00.000Z",
+      completedAt: "2026-12-27T14:00:00.001Z",
+      durationMs: 1,
+      claim: "Measured",
+      confidence: "SUPPORTED" as const,
+      evidence: undefined,
+      findingId:
+        index === 1
+          ? "finding-price"
+          : index === 5
+            ? "finding-industry"
+            : undefined,
+      findingType: undefined,
+      comparedWith: undefined,
+      stale: false,
+    })),
+  });
+
+  const SYNTHESIS: NonNullable<ChecklistState["synthesis"]> = {
+    findingId: "finding-synthesis",
+    claim: SYNTHESIS_CLAIM,
+    confidence: "SUPPORTED",
+    sourceFindingIds: ["finding-price", "finding-industry"],
+    stale: false,
+  };
+
+  const workspace = (checklist: ChecklistState) => (
+    <InvestigationChecklist
+      checklist={checklist}
+      announcement=""
+      pastCoverThreshold={false}
+      subjectUntracked={false}
+      showEvidence
+      timeline
+      showSynthesis
+    />
+  );
+
+  const block = (container: HTMLElement) =>
+    container.querySelector<HTMLElement>('[data-investigation="synthesis"]');
+  const sources = (container: HTMLElement) => [
+    ...container.querySelectorAll<HTMLElement>(
+      '[data-investigation="synthesis-source"]',
+    ),
+  ];
+
+  /** One source control, or a thrown test — `!` is forbidden in this tree and
+   * a silent `undefined` reaching `fireEvent` is a test that passes by doing
+   * nothing. */
+  const sourceAt = (container: HTMLElement, at: number): HTMLElement => {
+    const control = sources(container)[at];
+    if (control === undefined)
+      throw new Error(`no source control at ${String(at)}`);
+    return control;
+  };
+
+  it("draws the claim, the eyebrow and the confidence mark", () => {
+    const { container } = render(workspace(composed(SYNTHESIS)));
+
+    expect(block(container)?.textContent).toContain(SYNTHESIS_CLAIM);
+    expect(block(container)?.textContent).toContain(SYNTHESIS_EYEBROW);
+    expect(block(container)?.textContent).toContain("SUPPORTED");
+  });
+
+  // **The whole of Gate 1's surface split**, and the prop's default is what
+  // holds it: `/securities/:symbol` passes neither `timeline` nor this, and
+  // its panel is unchanged to the element.
+  it("draws NOTHING on a surface that does not ask for it", () => {
+    const { container } = render(
+      <InvestigationChecklist
+        checklist={composed(SYNTHESIS)}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+      />,
+    );
+
+    expect(block(container)).toBeNull();
+    expect(sources(container)).toHaveLength(0);
+  });
+
+  // First in the panel, above the `<ul>` — `AbnormalMove`'s own
+  // summary-then-evidence order, and the one thing a reader's eye depends on.
+  it("sits before the list and outside it", () => {
+    const { container } = render(workspace(composed(SYNTHESIS)));
+    const drawn = block(container);
+    const list = container.querySelector("ul");
+    if (drawn === null || list === null)
+      throw new Error("the block and the list must both be drawn");
+
+    expect(drawn.closest("ul")).toBeNull();
+    expect(
+      drawn.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  // **A block, not a region** — ADR 0039 makes a named surface a tab stop
+  // unconditionally, and a third stop landing BEFORE the rows is what this
+  // shape exists to avoid. The two source controls are the only focusable
+  // things it adds.
+  it("adds no region, no heading and no stop of its own", () => {
+    const { container } = render(workspace(composed(SYNTHESIS)));
+    const drawn = block(container);
+
+    expect(drawn?.querySelector("h1, h2, h3, h4, h5, h6")).toBeNull();
+    expect(drawn?.getAttribute("tabindex")).toBeNull();
+    expect(drawn?.getAttribute("role")).toBeNull();
+    expect(drawn?.closest("section")).toBeNull();
+  });
+
+  // The labels are each source step's own `description`, verbatim — one string
+  // with two renderings, never a second spelling.
+  it("labels each source control with its step's own description", () => {
+    const { container } = render(workspace(composed(SYNTHESIS)));
+
+    expect(
+      sources(container).map((control) => control.textContent),
+    ).toStrictEqual(["Measure price anomaly", "Calculate industry breadth"]);
+  });
+
+  // **AC 5.** Focus moves; nothing is activated and nothing navigates.
+  it("moves focus to the source step's own row — by queue position", () => {
+    const { container } = render(workspace(composed(SYNTHESIS)));
+    act(() => {
+      fireEvent.click(sourceAt(container, 0));
+    });
+    expect(document.activeElement?.getAttribute("data-step-key")).toBe("1");
+
+    act(() => {
+      fireEvent.click(sourceAt(container, 1));
+    });
+    expect(document.activeElement?.getAttribute("data-step-key")).toBe("5");
+  });
+
+  // The press lands on a row before any focus has happened anywhere, which is
+  // the whole reason `useStepStop` learns its `<ul>` from a real `ref` rather
+  // than from a `focus` event.
+  it("reaches a row with no prior focus anywhere on the page", () => {
+    const { container } = render(workspace(composed(SYNTHESIS)));
+
+    expect(document.activeElement).toBe(document.body);
+    act(() => {
+      fireEvent.click(sourceAt(container, 0));
+    });
+
+    expect(document.activeElement?.getAttribute("data-step-key")).toBe("1");
+  });
+
+  // **The sources are joined by FINDING ID, never by position** — the
+  // synthesiser composes by `FindingType` for the same reason, and a pair keyed
+  // on *the second and sixth rows* composes the wrong pair the day somebody
+  // inserts a tool.
+  it("follows the finding id when the rows are reordered", () => {
+    const base = composed(SYNTHESIS);
+    const reversed: ChecklistState = {
+      ...base,
+      steps: [...base.steps].reverse(),
+    };
+    const { container } = render(workspace(reversed));
+
+    act(() => {
+      fireEvent.click(sourceAt(container, 0));
+    });
+
+    expect(
+      document.activeElement?.parentElement?.textContent ??
+        document.activeElement?.textContent,
+    ).toContain("Measure price anomaly");
+  });
+
+  // **Fixed arity**: the room is held whether or not anything draws in it, and
+  // the room holds NOTHING mid-run — not even the eyebrow. An empty labelled
+  // slot is a promise; empty room is just room.
+  it("holds the room and draws no ink at all before a claim is composed", () => {
+    const { container } = render(workspace(composed(undefined)));
+
+    expect(block(container)).toBeNull();
+    expect(sources(container)).toHaveLength(0);
+    expect(
+      container.querySelector(`.${styles.synthesisRoom ?? "synthesisRoom"}`),
+    ).not.toBeNull();
+  });
+
+  // **Not before a press.** `checklist === undefined` renders nothing at all,
+  // reserved room included — this component's own first rule.
+  it("reserves no room at all before any press", () => {
+    const { container } = render(
+      <InvestigationChecklist
+        checklist={undefined}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+        showEvidence
+        timeline
+        showSynthesis
+      />,
+    );
+
+    expect(
+      container.querySelector(`.${styles.synthesisRoom ?? "synthesisRoom"}`),
+    ).toBeNull();
+  });
+
+  // **A refused source is still a source.** Dropping a control when its step
+  // refuses would make the navigation appear and disappear under a reader —
+  // and this is the one state every gated machine is permanently in.
+  it("draws both controls where both sources refused", () => {
+    const refused = composed(SYNTHESIS);
+    const { container } = render(
+      workspace({
+        ...refused,
+        synthesis: { ...SYNTHESIS, confidence: "UNKNOWN" },
+        steps: refused.steps.map((step) => ({
+          ...step,
+          claim: "nothing observed to measure",
+          confidence: "UNKNOWN" as const,
+        })),
+      }),
+    );
+
+    expect(sources(container)).toHaveLength(2);
+    expect(block(container)?.textContent).toContain("UNKNOWN");
+  });
+
+  // **It does not speak.** Story 8.4 narrowed this page to one live-region
+  // writer and a second is the defect that story protected against.
+  it("carries no live region of its own", () => {
+    const { container } = render(workspace(composed(SYNTHESIS)));
+    const drawn = block(container);
+
+    expect(drawn?.querySelector('[role="status"], [aria-live]')).toBeNull();
+    expect(drawn?.closest('[role="status"]')).toBeNull();
+  });
+
+  // The acknowledgement on the two contributing rows is a weight step and
+  // nothing else — asserted as *which rows carry the class*, because what a
+  // weight looks like is not visible below a browser.
+  it("marks exactly the two source rows and no others", () => {
+    const { container } = render(workspace(composed(SYNTHESIS)));
+    const marked = [
+      ...container.querySelectorAll<HTMLElement>(
+        `li .${styles.descriptionSource ?? "descriptionSource"}`,
+      ),
+    ];
+
+    expect(marked.map((element) => element.textContent)).toStrictEqual([
+      "Measure price anomaly",
+      "Calculate industry breadth",
+    ]);
   });
 });

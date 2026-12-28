@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useId,
   useLayoutEffect,
@@ -6,6 +7,7 @@ import {
   useState,
   type FocusEvent,
   type KeyboardEvent,
+  type RefObject,
 } from "react";
 import { Link } from "react-router";
 
@@ -13,6 +15,7 @@ import type {
   ChecklistState,
   ChecklistStepStatus,
   ChecklistStepView,
+  SynthesisView,
 } from "../../investigations/index.js";
 import {
   CONNECTION_LOST_SENTENCE,
@@ -289,6 +292,27 @@ export interface InvestigationChecklistProps {
    * (see {@link orderRows}).
    */
   readonly onFocusedStep?: (queuePosition: number | undefined) => void;
+  /**
+   * **May this surface draw the composed claim?** (Task 8.6.4, Story 8.6's
+   * exit criterion) — `true` draws {@link SynthesisBlock} first in the panel,
+   * above the `<ul>`, and changes nothing else; `false` draws exactly what
+   * Story 8.5 shipped, to the pixel.
+   *
+   * **Optional and defaulting to `false`, `showEvidence`'s and `timeline`'s own
+   * shape rather than `subjectUntracked`'s** — the fourth prop in this
+   * component to answer *which surface am I*, and a caller can only get it
+   * wrong by being the wrong surface. Settled at Story 8.6's own Gate 1: the
+   * security page gets the seventh row and not the block, because
+   * `Abnormal-move indicators`' subject is the security and a claim composed
+   * from two of its rows is a fact about the **run**, which is this other
+   * page's whole subject. That panel is also already 781px with six rows at
+   * 390×780 (this file's own header), and this block reserves room in every
+   * state including the ones where nothing is composed.
+   *
+   * *Reversal condition: the first time a reader is expected to read a
+   * composed claim without opening the investigation.*
+   */
+  readonly showSynthesis?: boolean;
 }
 
 export function InvestigationChecklist({
@@ -300,6 +324,7 @@ export function InvestigationChecklist({
   showEvidence = false,
   timeline = false,
   onFocusedStep,
+  showSynthesis = false,
 }: InvestigationChecklistProps) {
   const outcome =
     checklist === undefined ? undefined : describeRunOutcome(checklist);
@@ -324,7 +349,31 @@ export function InvestigationChecklist({
    * note beside its second `useRovingStop`. What `timeline` gates is whether
    * the stop it returns ever reaches an `<li>`.
    */
-  const stop = useStepStop(rows, timeline);
+  /**
+   * **The `<ul>` itself, declared here and passed into {@link useStepStop}**
+   * (Task 8.6.4).
+   *
+   * It lives in the component rather than inside the hook because the React
+   * Compiler's `react-hooks/refs` rule refuses a hook that RETURNS a ref: every
+   * property read on the returned object is then a ref access during render,
+   * and `ref={stop.list}`, `onFocus={stop.onFocus}` and `onKeyDown=` all went
+   * red together. Passing it in is the simpler shape as well as the legal one —
+   * the hook asks for the element it needs and the element's one home is the
+   * JSX that renders it.
+   */
+  const list = useRef<HTMLUListElement | null>(null);
+  const stop = useStepStop(rows, timeline, list);
+
+  /*
+   * **Which rows the composed claim rests on** (Task 8.6.4) — resolved from
+   * `sourceFindingIds` against the rows' own `findingId`, never from a
+   * position on the wire, and empty on the surface that does not draw the
+   * block at all.
+   */
+  const sources = showSynthesis ? synthesisSources(checklist) : [];
+  const sourcePositions = new Set(
+    sources.map((source) => source.queuePosition),
+  );
 
   /*
    * **The stop, reported upward once per change** (Task 8.5.2) — see
@@ -391,6 +440,23 @@ export function InvestigationChecklist({
           {TIMELINE_KEY_HINT}
         </p>
       ) : null}
+      {/*
+       * **The claim about the other claims, FIRST in the panel** (Task 8.6.4,
+       * Story 8.6's exit criterion) — `AbnormalMove`'s own precedent, where
+       * the score band is the first band of the region above the three it
+       * summarises, so the surface reads summary-then-evidence.
+       *
+       * Inside the `checklist === undefined` guard, so a reader who has never
+       * pressed anything meets no reserved room here either — this component's
+       * own first rule, and the one thing the room would otherwise break.
+       */}
+      {showSynthesis && checklist !== undefined ? (
+        <SynthesisBlock
+          sources={sources}
+          synthesis={checklist.synthesis}
+          onSource={stop.focusStep}
+        />
+      ) : null}
       {checklist === undefined ? null : (
         // **A `<ul>` of `<li>`s, not a `<div>` of `<div>`s** (Task 7.3.3, AC
         // 12). A browse-mode screen reader announces "list, 7 items" and
@@ -403,6 +469,9 @@ export function InvestigationChecklist({
         // resets the list's own default marker and indent, below.
         <ul
           className={cx(styles.checklist)}
+          /* See {@link useStepStop}'s own header for why this is a real `ref`
+           * since Task 8.6.4 rather than an element learned from a `focus`. */
+          ref={list}
           /*
            * **One roving group, on the list rather than on each row** (Task
            * 8.4.1) — `focus` and `keydown` both bubble, so one pair of
@@ -428,6 +497,7 @@ export function InvestigationChecklist({
               breathing={step.status === "running" && pastCoverThreshold}
               neverRan={stepNeverRan(checklist, step)}
               showEvidence={showEvidence}
+              isSynthesisSource={sourcePositions.has(queuePosition)}
               tabIndex={timeline ? stop.tabIndexFor(queuePosition) : undefined}
               droppedSentence={
                 checklist.connectionLost &&
@@ -757,8 +827,27 @@ const stepsIn = (list: HTMLElement): readonly HTMLElement[] => [
  * **Focus moves; nothing is activated.** A step row has no destination and no
  * handler, so a recovered focus is a reader standing somewhere new and can
  * never be a navigation they did not ask for.
+ *
+ * ## The `<ul>` arrives as an argument, and it was learned from a `focus` event
+ * ## until Task 8.6.4
+ *
+ * `useRovingStop`'s own reason (*the element is only ever read after a focus
+ * has happened inside this list*) held for exactly as long as the recovery was
+ * its only reader. {@link focusStep} is the second, and it is called from the
+ * synthesis block **before any focus has happened anywhere**: a reader's first
+ * gesture on this page can be a press on a source control, which must land on a
+ * row. An event-learned element is `null` at that moment, so the press would do
+ * nothing at all.
+ *
+ * The assignment in {@link onFocus} went with the change rather than being kept
+ * beside it — two writers for one element is the defect, and
+ * `event.currentTarget` there is this same `<ul>` by construction.
  */
-function useStepStop(rows: readonly ChecklistRow[], timeline: boolean) {
+function useStepStop(
+  rows: readonly ChecklistRow[],
+  timeline: boolean,
+  list: RefObject<HTMLUListElement | null>,
+) {
   /*
    * The whole of this hook's state, and it holds a queue position rather than
    * an index into the drawn order — written from a `focus` event rather than
@@ -785,11 +874,6 @@ function useStepStop(rows: readonly ChecklistRow[], timeline: boolean) {
    * it, or the list would have no stop for `Tab` to find at all. */
   const stop = selected ?? keys[0];
 
-  /** The `<ul>`, taken off the focus event rather than from a `ref` —
-   * `useRovingStop`'s own reason: the element is only ever read after a focus
-   * has happened inside this list, which is the only state the recovery runs
-   * in. */
-  const list = useRef<HTMLElement | null>(null);
   /** The panel's own box, captured at the same moment, because the list itself
    * can be the thing that goes: `checklist === undefined` draws no `<ul>` at
    * all, and `closest()` on a detached node reaches nothing. */
@@ -849,7 +933,6 @@ function useStepStop(rows: readonly ChecklistRow[], timeline: boolean) {
     // disclosure return to the list rather than to the top of it.
     if (key === null) return;
     setFocused(Number(key));
-    list.current = event.currentTarget;
     box.current = event.currentTarget.closest("section");
     held.current = event.target;
   }
@@ -907,7 +990,46 @@ function useStepStop(rows: readonly ChecklistRow[], timeline: boolean) {
   const tabIndexFor = (queuePosition: number): 0 | -1 =>
     timeline && stop === queuePosition ? 0 : -1;
 
-  return { selected, tabIndexFor, onFocus, onKeyDown };
+  /**
+   * **Send focus to one step's row, by QUEUE POSITION** (Task 8.6.4, Story
+   * 8.6's AC 5) — the synthesis block's two source controls and nothing else.
+   *
+   * ## It moves focus and activates nothing
+   *
+   * A step row has no destination and no handler, so this can never be a
+   * navigation a reader did not ask for — `useRovingStop`'s own recovery makes
+   * the same promise one component over, and the one-home-for-imperative-
+   * navigation check has nothing to find here because nothing navigates.
+   *
+   * ## The stop follows, without a second write
+   *
+   * `.focus()` fires a `focus` event that bubbles to {@link onFocus}, which is
+   * what moves the group's single stop — so a reader sent to row 5 then
+   * presses `Down` to row 6 rather than `Tab`-ing back into row 1. Writing
+   * `setFocused` here as well would be a second writer for one fact.
+   *
+   * ## Keyed on the position, resolved against the DOM
+   *
+   * {@link STEP_KEY_ATTRIBUTE} is the queue position, which is the one
+   * identity on this surface that survives a status transition — never an
+   * index into the drawn order, which the timeline deliberately re-sorts (see
+   * {@link orderRows}), and never a `stepId`, which does not exist on a queued
+   * row.
+   *
+   * A row that is not there, or is not focusable (every row on
+   * `/securities/:symbol`), is a silent no-op: the source control draws only
+   * where a composed claim does, and a composed claim exists only once both of
+   * its source steps have reached a terminal state.
+   */
+  const focusStep = (queuePosition: number) => {
+    list.current
+      ?.querySelector<HTMLElement>(
+        `li[${STEP_KEY_ATTRIBUTE}="${String(queuePosition)}"]`,
+      )
+      ?.focus();
+  };
+
+  return { selected, tabIndexFor, focusStep, onFocus, onKeyDown };
 }
 
 function Row({
@@ -917,6 +1039,7 @@ function Row({
   neverRan,
   droppedSentence,
   showEvidence,
+  isSynthesisSource,
   tabIndex,
 }: {
   readonly step: ChecklistStepView;
@@ -932,6 +1055,24 @@ function Row({
   readonly tabIndex: 0 | -1 | undefined;
   /** See `InvestigationChecklistProps.showEvidence`. */
   readonly showEvidence: boolean;
+  /**
+   * **Is the composed claim resting on this row?** (Task 8.6.4) — a weight step
+   * on the description and **nothing else**: no geometry, no box, no ink
+   * change, no glyph.
+   *
+   * Deliberately weak, and the second-choice answer. The stronger one — a
+   * shared `--rule-strong` spine through the summary and exactly its sources —
+   * is refused on a measured geometry collision: `.rowTimeline:focus-visible`
+   * draws its ring **inset** because adjacent rows' border boxes touch at a
+   * measured 0px, so a 2px near-black left border plus a 2px near-black ring
+   * 2px inside it is two near-black verticals 2px apart on the one row a
+   * reader was just sent to. *Reversal condition: the first time a timeline
+   * row's focus ring stops being drawn inside its own border box.*
+   *
+   * `false` on every row of `/securities/:symbol`, which draws no block for
+   * the step weights to acknowledge.
+   */
+  readonly isSynthesisSource: boolean;
   /** Past the 160 ms cover threshold — see `InvestigationChecklistProps
    * .pastCoverThreshold`. Never derived from `step` alone. */
   readonly breathing: boolean;
@@ -1167,7 +1308,14 @@ function Row({
       >
         <StepGlyph status={step.status} />
       </span>
-      <p className={cx(styles.description)}>{step.description ?? NBSP}</p>
+      <p
+        className={cx(
+          styles.description,
+          isSynthesisSource ? styles.descriptionSource : undefined,
+        )}
+      >
+        {step.description ?? NBSP}
+      </p>
       {/*
        * **`not run` in the column that was already reserved** (Task 7.5.3) —
        * the duration's own `8ch`, held by an `NBSP` since Task 7.1.4, so a
@@ -1417,6 +1565,237 @@ function Row({
 function ToggleReserve() {
   return <span aria-hidden="true" className={cx(styles.toggleReserve)} />;
 }
+
+/** One row the composed claim rests on: where it sits in the queue, and the
+ * step's own sentence — never a second spelling of it. */
+interface SynthesisSource {
+  readonly queuePosition: number;
+  readonly description: string;
+}
+
+/**
+ * **The rows behind the composed claim, found by FINDING ID** (Task 8.6.4,
+ * Story 8.6's AC 5).
+ *
+ * `SynthesisView.sourceFindingIds` carries ids and nothing else, and each row
+ * already knows the id of the finding it drew (`ChecklistStepView.findingId`,
+ * Task 8.5.1) — so the join is here, at render, and there is no second copy of
+ * *which step produced which finding* anywhere.
+ *
+ * **Never a position on the wire.** The synthesiser itself composes *by
+ * `FindingType` rather than by index*, for the reason its own header gives: a
+ * pipeline order is `index.ts`' to decide, and a pair keyed on *the second and
+ * sixth rows* composes the wrong pair silently the day somebody inserts a tool.
+ * A control keyed on a wire-side position would reintroduce exactly that on
+ * this side of the seam.
+ *
+ * A source whose row cannot be found, or whose row has no sentence yet, is
+ * **dropped rather than drawn as a nameless control** — the label is the step's
+ * own description, one string with two renderings, so there is nothing to put
+ * on a control that has no row. Not reachable today: a finding's id exists only
+ * because a row drew it.
+ */
+function synthesisSources(
+  checklist: ChecklistState | undefined,
+): readonly SynthesisSource[] {
+  const ids = checklist?.synthesis?.sourceFindingIds;
+  if (checklist === undefined || ids === undefined) return [];
+
+  return ids.flatMap((id) => {
+    const queuePosition = checklist.steps.findIndex(
+      (step) => step.findingId === id,
+    );
+    const description = checklist.steps[queuePosition]?.description;
+    return queuePosition < 0 || description === undefined
+      ? []
+      : [{ queuePosition, description }];
+  });
+}
+
+/**
+ * **A claim about the other claims** (Task 8.6.4, Story 8.6's exit criterion) —
+ * one sentence saying how broad the move is and where it is concentrated, the
+ * confidence behind it, and the two rows it rests on as controls.
+ *
+ * ## A BLOCK, not a row, and not a `Panel` or a `Region`
+ *
+ * It sits outside the `<ul>` entirely, which is what lets it be **first**
+ * without reopening Story 8.4's keyboard model, Story 8.5's chart pairing or
+ * Story 8.3's header: the roving group walks `li[data-step-key]`, the
+ * comparison region reads a queue position, and neither can see this. A
+ * `Region` would be a third tab stop landing *before* the rows (ADR 0039 makes
+ * a named surface a stop unconditionally), and a summary in one box beside its
+ * parts in another is the relationship undrawn — the claim rests on rows **in
+ * this panel**.
+ *
+ * ## No heading, an eyebrow instead
+ *
+ * `<h2> Findings` stays the one heading over both. An `<h3>` here would need a
+ * second over the seven rows, which have none today.
+ *
+ * ## The treatment: one structural edge, and no colour at all
+ *
+ * A 2px `--rule-strong` left edge — `tokens.css` names *"the left edge of a
+ * callout"* among that token's own uses and says it *"most says 'instrument'
+ * rather than 'admin panel'"*, and `--border-width`'s own comment reserves 2px
+ * for a structural marker. Everything else is weight, size and ink:
+ * `Findings` (16px) → this claim (13px medium, primary) → a row's description
+ * (13px regular, primary) → a row's claim (11px regular, secondary), four
+ * legible steps inside one panel.
+ *
+ * **No ground**: `.running` animates through `--surface-sunken`, so a running
+ * row would momentarily match a sunken block — two meanings at one tone on one
+ * panel. **No border box, no radius, no shadow** (`EvidenceLedger`'s own
+ * box-in-a-box argument). **No amber**: `--anomaly-*`, `--feed-stale`,
+ * `--service-degraded` and `--provenance-synthetic` all resolve to
+ * `--palette-amber`, and `amber-appears-once-in-the-rail` holds that ramp to
+ * exactly two readers — this adds no third and reads no `--anomaly-*` token in
+ * any declaration. **No crimson, no icon, no glyph** (this product has no
+ * "summary" silhouette and `Marker`'s own header has refused a fourth meaning
+ * for one shape twice). **No motion** — the room is held in every state, so
+ * nothing arrives into anything, and a primary-ink sentence fading in at the
+ * top of a panel would read as a notification rather than as a claim.
+ *
+ * ## No chevron and no evidence disclosure
+ *
+ * There are no `Evidence` items to disclose — a composed finding is
+ * unevidenced by construction — and a disclosure holding two restated claims
+ * is the prose version AC 5 forbids, wearing a disclosure's clothes.
+ *
+ * ## It does not speak
+ *
+ * Story 8.4 narrowed this page to one live-region writer and a second is the
+ * defect that story protected against. A listener meets the claim by walking
+ * into the panel, where it is first. `docs/GAPS.md` carries it.
+ */
+function SynthesisBlock({
+  synthesis,
+  sources,
+  onSource,
+}: {
+  /** `undefined` until the run's own pipeline has settled, and on every run
+   * where either source minted no finding at all. */
+  readonly synthesis: SynthesisView | undefined;
+  /** {@link synthesisSources}' answer — never derived here. */
+  readonly sources: readonly SynthesisSource[];
+  /** {@link useStepStop}'s own `focusStep`. Focus moves; nothing is
+   * activated. */
+  readonly onSource: (queuePosition: number) => void;
+}) {
+  return (
+    /*
+     * **The room, held in every state** — `.ledgerRoom`'s own mechanism, and
+     * for a sharper reason than that one has: this block is the FIRST thing in
+     * the panel, so everything below it moves when it changes height,
+     * including seven rows a reader is watching fill.
+     *
+     * **Not yet composable, mid-run: the room, and nothing in it, including
+     * the eyebrow.** An empty labelled slot is a promise; empty room is just
+     * room — Task 4.7.11's *a degraded region reads as one nobody has built*
+     * arriving at a block. No skeleton (invariant 1: a drawn shape that is not
+     * data) and no `Composing…` (a seven-step run settles well inside ADR
+     * 0028's own 160 ms cover threshold).
+     */
+    <div className={cx(styles.synthesisRoom)}>
+      {synthesis === undefined ? null : (
+        <div className={cx(styles.synthesis)} data-investigation="synthesis">
+          {/* Not a heading — see the component header. */}
+          <p className={cx(styles.synthesisEyebrow)}>{SYNTHESIS_EYEBROW}</p>
+          <p className={cx(styles.synthesisClaim)}>{synthesis.claim}</p>
+          {/*
+           * **The qualification: the mark, the word, and the two sources.**
+           *
+           * The mark is `ConfidenceMark` unchanged — the same component every
+           * row draws, so there is one home for what `SUPPORTED` looks like
+           * and the two never share a row (Story 8.3's own division: a band is
+           * a fact about the security, a mark a fact about one claim).
+           *
+           * **Independently optional**, exactly as a row's claim already is: a
+           * level this bundle does not recognise is dropped by the decoder
+           * without dropping the claim with it, so a composed claim with no
+           * mark beside it is a reachable, correct state rather than a defect.
+           *
+           * **Both source controls are drawn even where both sources refused**
+           * — a refused source is still a source, and the synthesiser composes
+           * one (its own header: *a refused source IS composed*). Dropping a
+           * control when its step refuses would make this navigation appear
+           * and disappear under a reader, which is ADR 0039's failure mode one
+           * level down. There is **no warning treatment in any state**: the
+           * block spends no colour, so nothing here *can* read as a failure,
+           * which is invariant 5's *not enough evidence is a correct outcome*
+           * held by construction rather than by rule.
+           */}
+          <p className={cx(styles.synthesisFrom)}>
+            {synthesis.confidence === undefined ? null : (
+              <>
+                <ConfidenceMark confidence={synthesis.confidence} />
+                {/* An explicit space, because a `gap` is invisible to a screen
+                    reader — this file's own idiom on a row's claim. */}{" "}
+              </>
+            )}
+            <span className={cx(styles.synthesisFromWord)}>
+              {SYNTHESIS_FROM_WORD}
+            </span>{" "}
+            {sources.map((source, at) => (
+              <Fragment key={source.queuePosition}>
+                {at === 0 ? null : (
+                  /* A separator with a space either side in the MARKUP, so
+                     `textContent` does not run two sentences together — the
+                     same two mechanisms for one separation `ConfidenceMark`
+                     spends a `gap` and a `{" "}` on. */
+                  <>
+                    {" "}
+                    <span aria-hidden="true">·</span>{" "}
+                  </>
+                )}
+                <button
+                  type="button"
+                  className={cx(styles.synthesisSource)}
+                  /* **Never `data-step-key`**, which is the ROW's own identity
+                     attribute and the thing `stepsIn` walks — a selector
+                     asserting one must never be able to read the other, which
+                     is that constant's own recorded rule about `data-step`. */
+                  data-investigation="synthesis-source"
+                  onClick={() => {
+                    onSource(source.queuePosition);
+                  }}
+                >
+                  {source.description}
+                </button>
+              </Fragment>
+            ))}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * **What the block's eyebrow says** (Task 8.6.4).
+ *
+ * Not `Summary`, which names a shape rather than an operation, and not
+ * `Synthesis`, which is this repository's own word for the producer and no
+ * reader's word for anything. *Taken together* names exactly what happened —
+ * two claims read against each other — in the register the rest of this screen
+ * already uses, and it is the one phrase that makes the two controls on the
+ * line below read as *the things that were taken together*.
+ *
+ * Exported so the label is asserted by identity rather than re-typed, which is
+ * {@link OPEN_INVESTIGATION_LABEL}'s own precedent in this file.
+ */
+export const SYNTHESIS_EYEBROW = "Taken together";
+
+/**
+ * **The word before the two source controls** (Task 8.6.4).
+ *
+ * One word rather than a sentence: the controls name themselves with their own
+ * steps' descriptions, so anything longer here would be a label for labels.
+ * Lower case in the markup and upper-cased by `microLabel`'s own
+ * `text-transform`, which is how every micro eyebrow in this product is
+ * spelled — the string a listener is handed is this one.
+ */
+export const SYNTHESIS_FROM_WORD = "From";
 
 /**
  * **What the disclosure's accessible name opens with** (Task 8.2.3) — the step's

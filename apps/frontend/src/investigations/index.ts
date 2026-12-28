@@ -89,6 +89,12 @@ export type {
   ChecklistState,
   ChecklistStepStatus,
   ChecklistStepView,
+  // **The composed claim's own view** (exported 2026-12-27 by Task 8.6.4) —
+  // part of this module's API rather than its business now that
+  // `InvestigationChecklist` draws it: the block takes the value as a prop
+  // rather than re-deriving it from `ChecklistState`, so the type has to cross
+  // the module boundary with it.
+  SynthesisView,
 } from "./investigation-checklist-state.js";
 
 // **How many rows a checklist holds** (exported 2026-12-10 by Task 8.1.2). The

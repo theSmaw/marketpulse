@@ -971,3 +971,189 @@ export const Timeline: Story = {
     timeline: true,
   },
 };
+
+/*
+ * ============================================================================
+ * The composed claim (Task 8.6.4, Story 8.6's exit criterion)
+ * ============================================================================
+ *
+ * `/investigations/:id` only — the security page draws the seventh row and not
+ * this block, so every story below passes `showSynthesis` beside `timeline`
+ * exactly as `InvestigationRun.tsx` does.
+ */
+
+/**
+ * The seven rows with every description a real pipeline sends, and a
+ * `findingId` on the two the composed claim rests on.
+ *
+ * The ids matter and the positions do not: `synthesisSources` joins
+ * `SynthesisView.sourceFindingIds` against each row's own `findingId`, never
+ * against a position — see that function's own docblock for the defect that
+ * prevents.
+ */
+const SYNTHESIS_DESCRIPTIONS = [
+  "Measure move",
+  "Measure price anomaly",
+  "Measure volume anomaly",
+  "Compare against sector benchmark",
+  "Calculate market breadth",
+  "Calculate industry breadth",
+  "Compare against the broad market",
+] as const;
+
+const synthesisRows: ChecklistState = {
+  ...wholePipeline,
+  runState: "completed",
+  steps: wholePipeline.steps.map((step, index) => ({
+    ...step,
+    id: `step-${String(index + 1)}`,
+    description: SYNTHESIS_DESCRIPTIONS[index] ?? "Measure move",
+    status: "completed" as const,
+    startedAt: "2026-12-27T14:00:00.000Z",
+    completedAt: "2026-12-27T14:00:00.001Z",
+    durationMs: 1,
+    claim: step.claim ?? "Measured",
+    confidence: step.confidence ?? ("SUPPORTED" as const),
+    findingId:
+      index === 1
+        ? "finding-price"
+        : index === 5
+          ? "finding-industry"
+          : undefined,
+  })),
+};
+
+/**
+ * **The composed claim as a real run produces it** — this developer's own
+ * store, recorded 2026-12-27 off `GET /investigations/:id/events`:
+ *
+ * ```
+ * {"composed":true,"claim":"Semiconductors & Semiconductor Equipment — the
+ *  price move was not measured against it","confidence":"POSSIBLE",…}
+ * ```
+ *
+ * `unmeasured` is the arm every gated machine meets, permanently: CI has zero
+ * bars so the price step refuses there for ever, and this machine's store is
+ * 71 sessions behind with no provider and lands identically.
+ */
+const synthesisComposed: ChecklistState = {
+  ...synthesisRows,
+  synthesis: {
+    findingId: "finding-synthesis",
+    claim:
+      "Semiconductors & Semiconductor Equipment — the price move was not" +
+      " measured against it",
+    confidence: "POSSIBLE",
+    sourceFindingIds: ["finding-price", "finding-industry"],
+    stale: false,
+  },
+};
+
+/**
+ * **The longest claim this producer can make — 95 characters**, the `neither`
+ * clause against the longest curated industry label
+ * (`Pharmaceuticals, Biotechnology & Life Sciences`).
+ *
+ * It is **not** `CLAIM_CEILING` (104): that bound is the mint's, measured
+ * against a line drawn in a checklist ROW, and `synthesis-claim.ts`'s own
+ * docblock records that the rejected `its industry` spelling is what reached
+ * it. This block's reservation is sized from the figure above, because it is
+ * the widest string this surface can actually be handed.
+ *
+ * This story is what figure 2 of the task's own table was taken against — a
+ * real route cannot produce it, because the `neither` relation needs both
+ * sides measured and no store here has a price percentile.
+ */
+const synthesisAtTheCeiling: ChecklistState = {
+  ...synthesisComposed,
+  synthesis: {
+    ...synthesisComposed.synthesis,
+    claim:
+      "Pharmaceuticals, Biotechnology & Life Sciences — the price move ran" +
+      " neither with nor against it",
+    confidence: "UNKNOWN",
+    sourceFindingIds: ["finding-price", "finding-industry"],
+    findingId: "finding-synthesis",
+    stale: false,
+  },
+};
+
+export const SynthesisComposed: Story = {
+  args: {
+    checklist: synthesisComposed,
+    announcement: "",
+    pastCoverThreshold: false,
+    showEvidence: true,
+    timeline: true,
+    showSynthesis: true,
+  },
+};
+
+export const SynthesisAtTheCeiling: Story = {
+  args: {
+    checklist: synthesisAtTheCeiling,
+    announcement: "",
+    pastCoverThreshold: false,
+    showEvidence: true,
+    timeline: true,
+    showSynthesis: true,
+  },
+};
+
+/**
+ * **Mid-run, nothing composable yet: the room, and nothing in it — including
+ * the eyebrow.**
+ *
+ * An empty labelled slot is a promise; empty room is just room. Probe this
+ * story beside {@link SynthesisComposed} and {@link SynthesisAtTheCeiling} —
+ * the three are one height per width, which is the whole reason the room is
+ * reserved at all: this block is the FIRST thing in the panel, so everything
+ * below it moves when it changes height, including seven rows a reader is
+ * watching fill.
+ */
+export const SynthesisReserved: Story = {
+  args: {
+    checklist: { ...synthesisRows, synthesis: undefined },
+    announcement: "",
+    pastCoverThreshold: false,
+    showEvidence: true,
+    timeline: true,
+    showSynthesis: true,
+  },
+};
+
+/**
+ * **`grayscale(1)` over the composed claim** — figure 8 of this task's own
+ * table, and the prediction is that it is indistinguishable from the colour
+ * capture inside this block.
+ *
+ * It is structural rather than hopeful: the block declares `--rule-strong`,
+ * `--ink-primary` and `--ink-secondary` and nothing else, `ConfidenceMark`
+ * spends no colour at all by its own header's rule, and no `--anomaly-*`,
+ * `--feed-*`, `--service-*` or `--provenance-*` token is read in any
+ * declaration this task added.
+ */
+export const SynthesisInGreyscale: Story = {
+  args: {
+    checklist: synthesisComposed,
+    announcement: "",
+    pastCoverThreshold: false,
+    showEvidence: true,
+    timeline: true,
+    showSynthesis: true,
+  },
+  parameters: { controls: { disable: true } },
+  render: () => (
+    <div style={{ filter: "grayscale(1)" }}>
+      <InvestigationChecklist
+        checklist={synthesisComposed}
+        announcement=""
+        pastCoverThreshold={false}
+        subjectUntracked={false}
+        showEvidence
+        timeline
+        showSynthesis
+      />
+    </div>
+  ),
+};
