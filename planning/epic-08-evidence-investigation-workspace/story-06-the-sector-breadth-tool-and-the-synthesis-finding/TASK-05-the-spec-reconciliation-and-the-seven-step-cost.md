@@ -694,6 +694,38 @@ arms (`gh run list --workflow=deploy.yml` → `success … 2026-12-28T00:43:44Z`
 matching the container's own uptime), so the deployed arms measure the
 seven-step pipeline rather than the six-step one.
 
+### The break, and the harder plant beside it
+
+`pnpm break` refuses a target with uncommitted changes, so both ran against
+the committed tree.
+
+```
+$ pnpm break the-spec-undercounts-the-pipeline
+✓ planning/PRODUCT_SPEC.md broken → red → restored byte-identical.
+  matched: the-spec-lists-every-shipped-tool
+```
+
+**And the defect the next author actually writes, performed by hand so the
+clause could be read rather than the verdict line** — an eighth
+`toRunnableTool(` appended inside `investigationTools` with nothing in the
+spec moved:
+
+```
+  ✗ the-checklist-seeds-one-row-per-tool
+  ✗ the-spec-lists-every-shipped-tool
+    `planning/PRODUCT_SPEC.md` §17 says the pipeline runs 7 tool(s) while
+    `investigationTools` in `apps/backend/src/index.ts` runs 8.
+  ✗ the-analytical-tool-registry-is-one-class
+3 of 111 invariants failed.
+```
+
+**An assertion failure with the other 108 still collecting**, naming the right
+two numbers — not a parse error and not a different clause. It also
+demonstrates the registry entry's own stated reason for planting on the spec
+instead: the registry-side plant turns **three** checks red at once, which is
+proof of three things and a clean read of none of them. Restored with
+`git checkout -- apps/backend/src/index.ts`; `111 invariants hold.`
+
 ## For a stakeholder
 
 The product specification now says what the product does. A seventh
