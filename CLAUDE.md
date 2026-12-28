@@ -1276,8 +1276,12 @@ together by name). `docs/GAPS.md` carries all of it, with the
 seventeenth standing screen-reader entry beside them.
 
 **Story 8.6 (The Industry-Breadth Tool & the Synthesis Finding) closed
-2026-12-28, five tasks — this is the story Epic 8 was accepted against,
-built rather than approximated.** `Investigate` now runs **seven** steps:
+2026-12-28, **six** tasks — this is the story Epic 8 was accepted against,
+built rather than approximated.** (**`five` was wrong when Task 8.6.6 wrote
+it and is corrected here at the close**: six task files, six task commits, the
+sixth being 8.6.6's own — a paragraph miscounting the change that carries it,
+which is the cheapest possible instance of this file's own _measure rather
+than cite_ rule.) `Investigate` now runs **seven** steps:
 the seventh counts breadth inside the subject's own **GICS industry
 group** — twenty securities for `NVDA`, against technology's
 seventy-three — read as a **lazy accessor over the one retained overview
@@ -1296,11 +1300,24 @@ finding that moves focus onto that step's row. `pnpm invariants` holds
 corrected twice — the first correction the Product Owner's own.** The
 figures sit a hundred pixels below, so restating them would be two homes
 for one fact; and neither _broader_ nor _concentrated_ has a derived
-threshold anywhere in this product, which is why **this epic's exit
-criterion is met in substance while diverging from its own two
-adjectives**, presented plainly rather than smoothed over. Eleven
-premises were falsified across the story, including two of its own
-acceptance criteria and one of Gate 1's: the **thinness refusal was
+threshold anywhere in this product. **That reading — _met in substance,
+diverging only in its two adjectives_ — is what Task 8.6.6 wrote and what
+Gate 2 REFUSED on 2026-12-28, and the refusal is the most useful thing in
+this paragraph.** The acceptance pass found a **third** divergence nobody had
+named across six tasks of review: _"concentrated within semiconductors"_ is a
+contrast between **the industry and the wider market**, and that comparison
+**is never composed at all** — `MARKET_BREADTH` is not a source of the
+synthesis finding, so the shipped sentence cannot distinguish _the whole
+market rose and semis with it_ from _semis rose while the market did not_.
+The information is on the screen, two adjacent rows apart; the **claim over
+the pair** is the reader's to make. So the criterion is **met as a judgement
+rather than in substance**: both mechanisms shipped and a real claim is built
+from them, but **the claim asserts direction rather than breadth**.
+`docs/GAPS.md` owns the residue, under the condition _the first story that
+composes a claim from more than two findings_. **Twelve** premises were
+falsified across the story — **six of them the orchestrator's own** —
+including two of its own acceptance criteria and one of Gate 1's: the
+**thinness refusal was
 struck** because **breadth is a census, not a sample estimate** — there is
 nothing for a floor to be derived from, and `1 up, 1 down, 0 flat of 2
 measured` is exactly as true as the same sentence over two hundred, which

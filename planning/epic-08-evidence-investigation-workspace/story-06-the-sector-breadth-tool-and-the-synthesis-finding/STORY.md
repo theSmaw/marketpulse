@@ -1,9 +1,17 @@
 # Story 8.6 — The Industry-Breadth Tool & the Synthesis Finding
 
-**Status:** In progress — 2026-12-23
+**Status:** Complete — 2026-12-28, six tasks
 **Epic:** [Epic 8 — Evidence & Investigation Workspace](../EPIC.md)
 **Depends on:** 8.2, and in fact also **8.4 and 8.5** — see the Gate-1 record
 **Epic scope covered:** the exit criterion itself
+
+> **The exit criterion is met AS A JUDGEMENT, not in substance.** Both
+> mechanisms shipped and a real claim is built from them, but the claim
+> asserts **direction** rather than breadth, and _"concentrated within
+> semiconductors"_ — a contrast between the industry and the wider market —
+> **is never composed at all**. Twelve premises were falsified across the
+> story, six of them the orchestrator's own. See _The close_ at the foot of
+> this file.
 
 > **The directory is still named `story-06-the-sector-breadth-tool-…` and
 > that is deliberate.** A directory name is an address: `EPIC.md`,
@@ -394,3 +402,55 @@ border box, no amber, no crimson, no icon, no motion.
 
 <!-- Amendments from later tasks are appended here as:
 ## Amended by Task N.M.K — YYYY-MM-DD: <what changed> -->
+
+---
+
+## The close — 2026-12-28
+
+Accepted by the Product Owner. Six tasks, seven PRs (#780, #782, #783, #784,
+#785, #786, #787) plus the Gate-1 record (#779).
+
+### The verdict table
+
+| AC  | Verdict                | What settles it                                                                                                                       |
+| --- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Met**                | `get_industry_breadth` at position 5; **7** `toRunnableTool(` sites; both surfaces proved in a real browser; zero `market_bars` reads |
+| 2   | **Met**                | Three refusal arms, each with a producer and each reachable                                                                           |
+| 3   | **Met in part**        | Every mechanical clause holds and is break-verified; `"or failed"` not built, recorded with four reasons                              |
+| 4   | **Met as a judgement** | The 4×4 total record matches the enumeration cell for cell; the criterion's own two halves disagree at `(SUPPORTED, UNKNOWN)`         |
+| 5   | **Met**                | Two real buttons; focus asserted onto the `<li>`; URL unchanged; the roving stop genuinely moved                                      |
+| 6a  | **Met in part**        | Four arms, 72/72 presses; only press 1 of the cold arm is genuinely cold                                                              |
+| 6b  | **Met**                | A comparison taken twice with nothing subtracted; Epic 14's clause evaluated and unfired, in writing                                  |
+| 7   | **Met**                | Four dated amendments, and the reconciliation made **mechanical** beyond what the criterion asked                                     |
+
+### The exit criterion, stated as it actually landed
+
+`EPIC.md` asks for _"The move is broader than NVDA but concentrated within
+semiconductors."_ What shipped is **both mechanisms the criterion needed** — a
+sub-sector breadth figure and a finding composed from findings — **and a real
+claim built from them**. Three divergences, and the third is the one nobody
+named until the acceptance pass:
+
+1. _broader_ and _concentrated_ are **verdict words with no derived
+   threshold**, and this story deliberately ships no verdict word (AC 3).
+2. _"broader than NVDA"_ is **implicit**: the claim names the industry group
+   and the subject's own move, and leaves the comparison to the reader.
+3. **_"concentrated within semiconductors"_ is never composed at all.**
+   That half is a contrast between **the industry and the wider market**, and
+   `MARKET_BREADTH` is **not a source** of the synthesis finding. The shipped
+   sentence cannot distinguish _the whole market rose and semis with it_ from
+   _semis rose while the market did not_ — a reader must infer it from two
+   adjacent rows.
+
+**Owner of (3):** the first story that composes a claim from more than two
+findings. Recorded in `docs/GAPS.md` rather than repaired here, because
+widening the source set is a change to `SYNTHESIS_CONFIDENCE`'s arity and to
+the composed claim's own ceiling, not a copy change.
+
+### What no machine and no person has seen
+
+`with`, `against` and `neither` are **structurally unreachable on every gated
+machine, permanently** — only `unmeasured` ever draws, because the price step
+needs a live feed CI does not have. Nobody has seen any of this on a
+deployment, or at 1× on a real screen: `LIVE-REHEARSAL.md` row 8.6 is
+unwatched. The composed block's own paint cost is unmeasured.
