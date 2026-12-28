@@ -145,6 +145,40 @@ re-run (`30 passed (4.8m)`, then `18 passed (3.4m)`) with the machine
 running count this task must increment rather than leave stale. Task
 8.6.1's own Gates section holds the full per-spec list.
 
+**And by Task 8.6.4 it is a PATTERN rather than three incidents — four
+occurrences, three instruments, one cause.** Recorded here because the
+existing contention entries all reason from **load**, and every reading in
+this story says load is not the discriminator:
+
+| Instrument                                    | Failed at load     | Passed at load                         |
+| --------------------------------------------- | ------------------ | -------------------------------------- |
+| `pnpm e2e`, 4 workers                         | 41.79 and **3.76** | scoped, 1 worker, at **14.16**         |
+| `pnpm verify` → `test:process`                | 14.10              | alone, at **30.44** (41/41)            |
+| `pnpm verify` → `pnpm -r run test` (frontend) | **2.91**           | suite alone ×2, at **12.87** (2502 ×2) |
+| `pnpm verify` → `test:process` ×2             | 52.38              | —                                      |
+
+**Three `verify` runs produced three DIFFERENT failure sets** — one
+process test, then one frontend test, then two process tests — which is
+`docs/GAPS.md`'s own _"a different random set of tests on each run, each
+failure carrying a real assertion message… the worst shape a failure can
+have, because nothing about it looks like a flake"_, arriving at
+`pnpm verify` rather than at the browser suite. The one unambiguous
+reading: `closes the market stream on SIGTERM` took **91,700 ms** under
+load 52.38, against a test whose whole subject is a shutdown ceiling.
+
+**The cause is concurrency, and `pnpm verify` creates its own**: `pnpm -r
+run test` runs the shared, backend and frontend suites **in parallel**, so
+2,502 frontend tests execute beside 1,634 backend ones, and `test:process`
+spawns real child processes and real sockets after them. Nothing refuses
+it — the heavy-job lock covers `pnpm e2e` only.
+
+**And the orchestrator was repeatedly its own plant**: two of the four
+occurrences followed runs it had started minutes earlier, which is
+`CLAUDE.md`'s own _the suite is its own plant_ with the arrow turned at
+whoever is scheduling. **Read `uptime` before the run, and do not re-run a
+failed gate into a machine you have just loaded** — the second reading is
+worth less than the first, not more.
+
 **A new characterisation owed from Task 8.6.2, and it is not the usual
 contention note.** `investigation-workspace.spec.ts:308` ("a stream that
 stops mid-run…") failed in **two consecutive full `pnpm e2e` runs at four
