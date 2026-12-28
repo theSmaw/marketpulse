@@ -12442,6 +12442,109 @@ const INVARIANTS = [
     },
   },
   {
+    id: "the-spec-lists-every-shipped-tool",
+    claim:
+      "`PRODUCT_SPEC.md` §17's own 2026-12-28 amendment states how many tools " +
+      "the pipeline runs, and that number equals every `toRunnableTool(` in " +
+      "`apps/backend/src/index.ts`'s `investigationTools`. §17's two code " +
+      "blocks are a dated 2026-12-07 record and are deliberately NOT " +
+      "rewritten; what this check holds is the reconciliation beneath them, " +
+      "which is the only live claim in that section about what ships.",
+    check() {
+      // **Task 8.6.5, and it exists because of what it is guarding.** §17's
+      // amendment 6 records a shipped tool the spec's own list never named —
+      // the first reconciliation in that section running that direction — and
+      // a dated amendment is a claim about a mechanism, which `CLAUDE.md`
+      // says reads identically whether the mechanism is there or not. The
+      // defect this refuses is the one that produced the amendment: an eighth
+      // tool joins the pipeline and nothing in the spec moves.
+      //
+      // ## Why the count rather than the names
+      //
+      // The two `text` blocks in §17 are Epic 7's dated close and name
+      // eighteen things, of which several are deliberately-unbuilt and two
+      // are not tools at all. Requiring them to list `get_industry_breadth`
+      // would mean rewriting a historical record, which this repository
+      // forbids. The count in the amendment is the live claim, so the count
+      // is what is checked.
+      const SPEC = "planning/PRODUCT_SPEC.md";
+      const BACKEND = "apps/backend/src/index.ts";
+
+      const spec = readAnchored(resolve(REPO_ROOT, SPEC));
+      const backend = withoutComments(
+        readAnchored(resolve(REPO_ROOT, BACKEND)),
+      );
+
+      const STATED = /the pipeline runs (\d+) tools/u.exec(spec);
+      if (STATED === null) {
+        throw new InvariantFailure(
+          `No \`the pipeline runs <n> tools\` sentence in \`${SPEC}\`. ` +
+            "§17's amendment 6 carries it, and it is the one live statement " +
+            "in that section of how many tools actually ship; if the wording " +
+            "moved, repoint this check in the same change — a grep that " +
+            "matches nothing looks exactly like a grep that passes.",
+        );
+      }
+
+      const ARRAY = /const investigationTools = \[/u.exec(backend);
+      if (ARRAY === null) {
+        throw new InvariantFailure(
+          `No \`const investigationTools = [\` in \`${BACKEND}\`. The ` +
+            "pipeline's own length is read from that array; if it moved, " +
+            "repoint this check with it.",
+        );
+      }
+
+      // The array's own `[` to its balanced `]`, so a `toRunnableTool(`
+      // elsewhere in this 2,000-line module is not counted — the same walk
+      // `the-checklist-seeds-one-row-per-tool` performs, deliberately
+      // duplicated rather than shared: that check holds the FRONTEND against
+      // the pipeline and this one holds the SPEC against it, and a helper
+      // both read is one edit away from making the two checks one.
+      const from = backend.indexOf("[", ARRAY.index);
+      let depth = 0;
+      let to = backend.length;
+      for (let index = from; index < backend.length; index += 1) {
+        const character = backend[index];
+        if (character === "[") depth += 1;
+        else if (character === "]") {
+          depth -= 1;
+          if (depth === 0) {
+            to = index;
+            break;
+          }
+        }
+      }
+
+      const tools = (
+        backend.slice(from, to).match(/\btoRunnableTool\(/gu) ?? []
+      ).length;
+
+      if (tools === 0) {
+        throw new InvariantFailure(
+          `\`investigationTools\` in \`${BACKEND}\` holds no ` +
+            "`toRunnableTool(` call at all — either the pipeline is empty, " +
+            "which is the defect, or the adapter was renamed, in which " +
+            "case repoint this check with it.",
+        );
+      }
+
+      const stated = Number(STATED[1]);
+      if (stated !== tools) {
+        throw new InvariantFailure(
+          `\`${SPEC}\` §17 says the pipeline runs ${String(stated)} tool(s) ` +
+            `while \`investigationTools\` in \`${BACKEND}\` runs ` +
+            `${String(tools)}. The spec is this product's authoritative ` +
+            "definition and §17 is the section a reader goes to for *what " +
+            "can the pipeline ask*; a tool that ships without appearing " +
+            "there is invisible to every reader who has not read the " +
+            "registry — which is exactly the gap Story 8.6 found and that " +
+            "amendment closed. Amend §17 in the same change as the tool.",
+        );
+      }
+    },
+  },
+  {
     id: "two-mint-sites-for-a-finding",
     claim:
       "A `Finding`'s brand is minted in exactly three places — " +
