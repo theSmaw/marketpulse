@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { marketSessionOn, toMarketDate } from "@marketpulse/shared";
+import {
+  BASELINE_LOOKBACK_SESSIONS,
+  lastMarketSessions,
+  marketSessionOn,
+  toMarketDate,
+} from "@marketpulse/shared";
 
 import { parseBaselineArguments } from "./baseline-session-argument.js";
 import { namedSessionFrontier } from "./compute-baselines.js";
@@ -118,6 +123,54 @@ describe("the three refusals a parse can make on its own", () => {
       if (outcome.kind !== "refused") continue;
       expect(outcome.refusal).toBe("not-a-trading-day");
     }
+  });
+
+  it("refuses a real trading day whose WINDOW reaches before the calendar", () => {
+    // **The hole found reviewing this task, and the reason it is its own
+    // refusal word.** 2024-01-02 … 2024-03-26 are 59 real trading days the
+    // calendar knows perfectly well: they pass the date check, they pass the
+    // trading-day check, and before this clause existed they reached
+    // `baselineWindowEndingAt` and **threw**, naming `2023-12-31` — a date the
+    // operator never typed — and recommending a calendar extension, which
+    // repairs a different problem.
+    for (const value of ["2024-01-02", "2024-02-15", "2024-03-26"]) {
+      const outcome = parseBaselineArguments(["--session", value]);
+      expect(outcome.kind).toBe("refused");
+      if (outcome.kind !== "refused") continue;
+      expect(outcome.refusal).toBe("window-reaches-before-the-calendar");
+      // Not `outside-the-calendar`: the DATE is inside it. Asserted because
+      // collapsing the two is exactly the mistake this clause exists to undo.
+      expect(outcome.message).toContain("is a real trading day");
+      // The message names the repair the operator can actually take.
+      expect(outcome.message).toContain("2024-03-27");
+    }
+  });
+
+  it("accepts the first scorable session — the boundary, from both sides", () => {
+    // **2024-03-26 refuses and 2024-03-27 is accepted**, which is the whole
+    // content of the clause. The figure is derived in the module (the
+    // calendar's first session advanced `BASELINE_LOOKBACK_SESSIONS - 1`
+    // times) and spelled here, so a change to the lookback or to
+    // `MARKET_CALENDAR_RANGE.firstDate` fails this test rather than silently
+    // moving the boundary.
+    const before = parseBaselineArguments(["--session", "2024-03-26"]);
+    expect(before.kind).toBe("refused");
+
+    const at = parseBaselineArguments(["--session", "2024-03-27"]);
+    expect(at.kind).toBe("ok");
+    if (at.kind !== "ok") return;
+    if (at.request.kind !== "session") throw new Error("not a session");
+    expect(at.request.date).toBe("2024-03-27");
+
+    // And the thing the refusal was protecting: at the boundary the window
+    // builds, reaching exactly to the calendar's own first session and no
+    // further. Asked of the same function that used to throw.
+    const window = lastMarketSessions(
+      BASELINE_LOOKBACK_SESSIONS,
+      at.request.date,
+    );
+    expect(window).toHaveLength(BASELINE_LOOKBACK_SESSIONS);
+    expect(window[0]?.date).toBe("2024-01-02");
   });
 
   it("accepts a real session, carrying the session itself", () => {

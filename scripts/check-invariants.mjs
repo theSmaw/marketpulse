@@ -8378,6 +8378,114 @@ const INVARIANTS = [
     },
   },
   {
+    id: "the-nightly-baseline-names-no-session",
+    claim:
+      "No workflow invokes `pnpm baselines` with an argument. The scheduled " +
+      "pass takes its window from `bar_coverage`; `--session` exists for a " +
+      "person repairing history by hand and never for a cron.",
+    check() {
+      // **Added 2026-12-29, reviewing Task 8.7.1, and it exists because the
+      // rule was PROSE.** That task added `--session <YYYY-MM-DD>` and wrote
+      // into `backfill.yml` a comment saying never to add the flag there — "a
+      // claim about a mechanism reads identically whether the mechanism is
+      // there or not", which is this repository's most-recorded defect class
+      // and was sitting in the same change that created the hazard.
+      //
+      // ## The defect it forbids, and why a cron is the dangerous caller
+      //
+      // `--session` replaces the window-end derivation. On a person's machine
+      // that is the point: they name a past session and the four refusals make
+      // a wrong choice loud. In a **scheduled** job it is the opposite —
+      // `bar_coverage`'s per-tape frontier is the ONE answer to *which session
+      // has the backfill actually completed*, and a cron carrying a date is a
+      // second home for that answer which cannot be right twice: a literal
+      // date pins every future run to one session for ever, and a shell
+      // expression (`$(date -u +%F)`, `--session "$(date …)"`) reintroduces
+      // exactly the 2026-10-15 production defect — a generation stamped for a
+      // session that had not closed, because the runner's clock and the fill's
+      // own frontier are not the same fact. That defect ran twice in one day
+      // and `baseline-frontier.ts` carries both transcripts.
+      //
+      // ## The clause a re-implementer cannot avoid writing
+      //
+      // Not the comment, and not `backfill.yml` by name. Whoever schedules
+      // this pass has to **invoke the command**, so the corpus is every
+      // workflow and the clause is that the invocation carries no flag — which
+      // also closes the dodge of adding a second workflow rather than editing
+      // the one the comment is in.
+      const workflows = readdirSync(
+        resolve(REPO_ROOT, ".github/workflows"),
+      ).filter((name) => name.endsWith(".yml") || name.endsWith(".yaml"));
+
+      // The invocation and the rest of its line. `pnpm baselines` rather than
+      // the script path, because that is what a workflow writes.
+      const INVOCATION = /pnpm\s+baselines(?<rest>[^\n]*)/gu;
+
+      let invocations = 0;
+      const offenders = [];
+
+      for (const name of workflows) {
+        const text = readFileSync(
+          resolve(REPO_ROOT, ".github/workflows", name),
+          "utf8",
+        );
+
+        for (const match of text.matchAll(INVOCATION)) {
+          // A comment that merely MENTIONS the command is not an invocation —
+          // `backfill.yml`'s own paragraph says "never add `--session` here"
+          // and would otherwise be the thing that fails this check.
+          const line = text.slice(
+            text.lastIndexOf("\n", match.index) + 1,
+            match.index,
+          );
+          if (line.trimStart().startsWith("#")) continue;
+
+          invocations += 1;
+
+          const rest = match.groups?.rest ?? "";
+          // Everything up to a pipe or a redirect is the command's own
+          // arguments; `| tee /tmp/baselines.txt` is the shipped form and its
+          // own flags are `tee`'s, not ours.
+          const own = rest.split(/[|>]/u)[0] ?? "";
+          if (own.includes("--")) {
+            offenders.push(`${name}: pnpm baselines${own.trimEnd()}`);
+          }
+        }
+      }
+
+      // **No match is a failure.** A grep whose anchor has moved returns
+      // nothing and reads exactly like a pass — and the thing that moves this
+      // one is somebody renaming the command or replacing the invocation with
+      // a script, at which point this check is green on a workflow it can no
+      // longer see.
+      if (invocations === 0) {
+        throw new InvariantFailure(
+          "No workflow invokes `pnpm baselines`, so this check can no longer " +
+            "see the scheduled pass being run anywhere. Either the nightly " +
+            "job was removed — in which case the derived tables stop being " +
+            "rebuilt and nothing else says so — or the invocation was " +
+            "renamed and this check has been passing vacuously.",
+        );
+      }
+
+      if (offenders.length > 0) {
+        throw new InvariantFailure(
+          `${String(offenders.length)} scheduled invocation(s) of ` +
+            `\`pnpm baselines\` carry an argument:\n      ` +
+            offenders.join("\n      ") +
+            "\n    The window a SCHEDULED pass computes over comes from " +
+            "`bar_coverage`'s per-tape frontier and from nothing else. A " +
+            "literal date pins every future run to one session; a date built " +
+            "from the runner's clock is the 2026-10-15 defect exactly — a " +
+            "generation stamped and labelled for a session that had not " +
+            "closed, because a runner's clock and the fill's own frontier " +
+            "are different facts. `--session` is for a person repairing " +
+            "history by hand, where four refusals make a wrong choice loud.",
+        );
+      }
+    },
+  },
+  {
     id: "the-volume-baseline-reads-one-tape-by-name",
     claim:
       "The volume baseline's window read spells `feed = 'iex'` in the " +

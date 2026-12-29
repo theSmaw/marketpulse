@@ -1,8 +1,10 @@
 import {
+  BASELINE_LOOKBACK_SESSIONS,
   MARKET_CALENDAR_RANGE,
   MarketCalendarRangeError,
   isMarketDate,
   marketSessionOn,
+  nextMarketSession,
   toMarketDate,
 } from "@marketpulse/shared";
 
@@ -36,7 +38,7 @@ import type { MarketDate, MarketSession } from "@marketpulse/shared";
  * the disagreement the docblock warns about is not invisible: somebody chose it
  * and the refusals below make a wrong choice loud.
  *
- * ## Refuse rather than guess — three pure refusals and one that needs a store
+ * ## Refuse rather than guess — four pure refusals and one that needs a store
  *
  * A silently wrong `observed_at` writes a row **claiming a session that never
  * closed**, which is the live production defect of 2026-10-15 arriving by a
@@ -56,8 +58,15 @@ import type { MarketDate, MarketSession } from "@marketpulse/shared";
  *   - **`not-a-trading-day`** — a weekend or a full closure. `marketSessionOn`
  *     answers `undefined` for both, which is the right collapse here: neither
  *     has a close for an `observed_at` to be.
+ *   - **`window-reaches-before-the-calendar`** — a real trading day whose
+ *     60-session **window** reaches back past the calendar's first date, even
+ *     though the **date itself** is comfortably inside it. See
+ *     {@link earliestScorableSession}: this is a distinct refusal because
+ *     *the date is outside the table* and *the window is* are different facts
+ *     with different repairs, and until it existed the 59 trading days of
+ *     early 2024 passed every check here and **threw** two layers down.
  *
- * The fourth — **a session with no completed bar coverage** — is deliberately
+ * The fifth — **a session with no completed bar coverage** — is deliberately
  * NOT here, because answering it needs a database and this module reads
  * nothing. `compute-baselines.ts` asks it through
  * `sessionIsTapeCovered`, which is the **same predicate the default frontier
@@ -99,7 +108,8 @@ export type BaselineArgumentRefusal =
   | "missing-value"
   | "not-a-date"
   | "outside-the-calendar"
-  | "not-a-trading-day";
+  | "not-a-trading-day"
+  | "window-reaches-before-the-calendar";
 
 export type BaselineArgumentOutcome =
   | { readonly kind: "ok"; readonly request: BaselineSessionRequest }
@@ -204,5 +214,83 @@ export function parseBaselineArguments(
     };
   }
 
+  // **The window, not only the date** — see {@link earliestScorableSession}.
+  // Asked LAST, because it is the only refusal here that is about the
+  // baseline's own depth rather than about the calendar: every date it turns
+  // away is a real trading day the calendar knows perfectly well.
+  const earliest = earliestScorableSession();
+  if (date < earliest) {
+    return {
+      kind: "refused",
+      refusal: "window-reaches-before-the-calendar",
+      message:
+        `${date} is a real trading day, and a ` +
+        `${String(BASELINE_LOOKBACK_SESSIONS)}-session window ending on it reaches\n` +
+        `back before ${MARKET_CALENDAR_RANGE.firstDate}, where the trading calendar ` +
+        "stops. The baseline\nwould be computed over fewer sessions than it claims, or " +
+        "not at all.\n\n" +
+        `The earliest session this product can score is **${earliest}**. Name that or ` +
+        "later.\nExtending `MARKET_CALENDAR` backwards would also work and is almost " +
+        "certainly not\nwhat you want: the store holds no bars that far back either.",
+    };
+  }
+
   return { kind: "ok", request: { kind: "session", date, session } };
+}
+
+/**
+ * **The earliest session a 60-session window can be built for, derived rather
+ * than spelled** (added 2026-12-29, reviewing Task 8.7.1).
+ *
+ * ## The hole this closes, which the first draft of this module did not have
+ *
+ * `2024-01-02` through `2024-03-26` — **59 real trading days** — passed every
+ * refusal above and then **threw** inside `baselineWindowEndingAt`, because
+ * `lastMarketSessions(BASELINE_LOOKBACK_SESSIONS, …)` walks off the start of
+ * the calendar. Two things made that worse than a refusal:
+ *
+ *   - the thrown message names **`2023-12-31`**, a date the operator never
+ *     typed and cannot connect to what they asked for; and
+ *   - it recommends **extending `MARKET_CALENDAR`**, which is a repair for a
+ *     different problem — the calendar is not what is short, the *history* is,
+ *     and no store this product has holds bars in 2023 either.
+ *
+ * It was **unreachable in practice** only because `sessionIsTapeCovered` runs
+ * first and no store here has bars that far back. That is a coincidence of
+ * data, not a property of the code, and the module's own stated taxonomy
+ * claimed to cover it: *a date outside the calendar is refused*. What was
+ * actually refused was a **date** outside it, never a **window** outside it.
+ *
+ * ## Walked rather than computed, and never hard-coded
+ *
+ * The answer today is `2024-03-27`, and that figure appears **nowhere in this
+ * file**: it is the calendar's own first session advanced
+ * `BASELINE_LOOKBACK_SESSIONS - 1` times, so it moves on its own if either the
+ * lookback or `MARKET_CALENDAR_RANGE.firstDate` changes. A spelled date is two
+ * homes for one fact and the second one does not move.
+ *
+ * **Memoised for `marketCalendarIndex`'s reason** — it is a pure function of a
+ * checked-in table and a constant, neither of which changes while the process
+ * runs, and the walk is ~60 `nextMarketSession` calls that would otherwise run
+ * on every invocation of a command that is about to read 48 million bars.
+ */
+let earliest: MarketDate | undefined;
+
+function earliestScorableSession(): MarketDate {
+  if (earliest !== undefined) return earliest;
+
+  const first = toMarketDate(MARKET_CALENDAR_RANGE.firstDate);
+  // The range's own first date need not be a session — 2024-01-01 is New
+  // Year's Day — so the walk starts at the first session **on or after** it.
+  let cursor = marketSessionOn(first)?.date ?? nextMarketSession(first).date;
+
+  // `- 1` because the window is inclusive of its own last session: a
+  // 60-session window ending on the 60th session of the calendar reaches
+  // exactly to the 1st and no further.
+  for (let step = 1; step < BASELINE_LOOKBACK_SESSIONS; step += 1) {
+    cursor = nextMarketSession(cursor).date;
+  }
+
+  earliest = cursor;
+  return earliest;
 }

@@ -466,14 +466,45 @@ has not written_, and the cheapest thing that satisfies it is a **named session
 on the existing command line** rather than a second home for the pass:
 `pnpm baselines --session <YYYY-MM-DD>`, which replaces the window-end
 derivation and nothing else. The no-argument path — `backfill.yml`'s nightly
-job — is unchanged, and `.github/workflows/backfill.yml` now carries a comment
-saying never to add the flag there, because a nightly run that names its own
-session is a second home for _which session is newest_.
+job — is unchanged, and **that is held by a check rather than by a comment**:
+`pnpm invariants`' `the-nightly-baseline-names-no-session` refuses an argument
+on any workflow's invocation of `pnpm baselines`, with a `pnpm break` entry
+behind it. It shipped first as prose in `.github/workflows/backfill.yml` and was
+made mechanical on review — _a claim about a mechanism reads identically whether
+the mechanism is there or not_ — and the naive version of that check (assert the
+workflow still states the rule) was confirmed **green** on a nightly job
+carrying `--session "$(date -u +%F)"`, with the paragraph forbidding the flag
+sitting directly above the line using it.
+
+**A cron is the dangerous caller, which is why the check is scoped to
+workflows.** `bar_coverage`'s per-tape frontier is the one answer to _which
+session has the fill actually completed_, and a scheduled job carrying a date is
+a second home for that answer which cannot be right twice: a literal date pins
+every future run to one session for ever, and a date built from the runner's
+clock is **this ADR's own worst recorded defect exactly** — a generation stamped
+and labelled for a session that had not closed, because a runner's clock and the
+fill's own frontier are different facts. That ran twice on 2026-10-15.
 
 **Refusals rather than guesses, which is the half that earns the flag.** A
 non-trading day, a date outside `market-calendar.ts`' checked-in 2024–2028
-table, and a session with no completed coverage of the baseline's own tape are
-each refused with a named reason. The fourth goes through the **same**
+table, a real trading day whose 60-session **window** reaches back before that
+table even though the date itself does not, and a session with no completed
+coverage of the baseline's own tape are each refused with a named reason.
+
+**The third of those was found by review rather than by design**, and it is the
+one worth carrying here because it is a fact about this ADR's own family rather
+than about one flag: a derived aggregate keyed by the session it is FOR is
+computed over a **window**, so _the date is inside the calendar_ and _the window
+is_ are different questions, and only the first is answered by a date check. The
+59 trading days of early 2024 passed every other refusal and then threw inside
+`baselineWindowEndingAt`, naming a date the operator never typed and
+recommending a calendar extension that repairs a different problem. The boundary
+is **derived** from `MARKET_CALENDAR_RANGE.firstDate` and
+`BASELINE_LOOKBACK_SESSIONS` rather than spelled, so it moves if either does.
+**Any later member of this family with a different lookback inherits the
+question and not the answer.**
+
+The last goes through the **same**
 predicate the per-tape frontier walk applies (`baseline-frontier.ts`'
 `anySubjectHoldsTheTape`), not a second one, so an explicitly named session can
 never be accepted where the default walk would have refused the same session as

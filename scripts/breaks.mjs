@@ -5489,6 +5489,45 @@ export const BREAKS = [
     command: ["node", "scripts/check-invariants.mjs"],
     expect: "the-baseline-window-ends-on-a-tape",
   },
+  {
+    name: "the-nightly-baseline-names-a-session",
+    proves:
+      "The SCHEDULED baseline pass names its own session instead of taking " +
+      "the window from `bar_coverage`'s per-tape frontier. A literal date " +
+      "pins every future run to one session for ever; a date built from the " +
+      "runner's clock is the 2026-10-15 production defect exactly — a " +
+      "generation stamped and labelled for a session that had not closed, " +
+      "because a runner's clock and the fill's own frontier are different " +
+      "facts. That defect ran twice in one day.",
+    // **This break exists because the rule shipped as PROSE** (2026-12-29,
+    // reviewing Task 8.7.1). That task added `--session` and wrote into
+    // `backfill.yml` a comment saying never to add the flag there — a claim
+    // about a mechanism, in the same change that created the hazard, with no
+    // mechanism behind it.
+    //
+    // **The naive draft was confirmed green on this defect first**, which is
+    // the half of the procedure that is easy to skip. The obvious check — the
+    // one the comment itself invites — is *does the workflow still state the
+    // rule*, and against a nightly job carrying
+    // `pnpm baselines --session "$(date -u +%F)"` it reported
+    // `naive draft verdict: PASS`, because the paragraph forbidding the flag
+    // was still sitting directly above the line using it. Guarding the prose
+    // guards the one thing that cannot go wrong.
+    //
+    // **The plant APPENDS a second invocation rather than editing the real
+    // one**, so the registry's own `find` survives its own break (the
+    // 2026-10-16 rule) — and it is also the likelier defect of the two: a
+    // "catch-up" step added beside the nightly run, rather than the existing
+    // line being rewritten.
+    file: ".github/workflows/backfill.yml",
+    find: "          pnpm baselines | tee /tmp/baselines.txt",
+    replace:
+      "          pnpm baselines | tee /tmp/baselines.txt\n" +
+      "          # pnpm break: reverted automatically\n" +
+      '          pnpm baselines --session "$(date -u +%F)"',
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "the-nightly-baseline-names-no-session",
+  },
   // ## Task 5.5.2's three, and the first is the one the task was written for
   //
   // **Hand-performed rather than through `pnpm break`**, because the subject

@@ -138,16 +138,17 @@ import type { CorrelationCandidate } from "./return-correlation-selection.js";
  * is a **named session on the existing command line**, not a second home for
  * the pass. So `computeBaselines` gained one optional argument —
  * `--session <YYYY-MM-DD>`, parsed in `baseline-session-argument.ts`, refusing
- * a non-trading day, a date outside `market-calendar.ts`' 2024–2028 table and a
- * session with no completed coverage of the baseline's own tape — and the
- * no-argument path, which is the nightly job's, is unchanged.
+ * a non-trading day, a date outside `market-calendar.ts`' 2024–2028 table, a
+ * real trading day whose 60-session **window** reaches back before that table
+ * even though the date does not, and a session with no completed coverage of
+ * the baseline's own tape — and the no-argument path, which is the nightly
+ * job's, is unchanged.
  *
  * **The trigger is therefore spent and is not re-armed.** The next condition
  * worth naming is a different one: *the first reader that must score a RANGE of
  * sessions*, which this task deliberately refused to build (a range arm invites
  * somebody to point it at a year and discover the per-session cost at scale).
  *
-
  * ## One security at a time, and the loop is sequential on purpose
  *
  * `return-baseline-store.ts`' header carries the regime argument. What belongs

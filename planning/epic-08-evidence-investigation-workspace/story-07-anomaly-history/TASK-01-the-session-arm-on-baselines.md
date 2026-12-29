@@ -220,11 +220,34 @@ correlation pairs — 1860 retained of 122760 computed of 122760 candidate; 0 to
 retained correlations — |r| 0.090–0.990, n 466–4620 (mean 4004), 1532 of 1860 same-sector (82.4%)
 ```
 
-**No `session named explicitly` line**, the frontier chosen from coverage
-(`2026-09-11`), and `1,860 retained / 82.4% same-sector` — which is
-**byte-for-byte the figure `CLAUDE.md` records from the deployed generation of
-2026-11-07**. The default path reproducing a figure taken two months ago is a
-stronger corroboration than the test is.
+**No `session named explicitly` line**, and the frontier chosen from coverage
+(`2026-09-11`).
+
+**The corroboration, stated precisely, because the first draft of this
+paragraph got it wrong.** `82.4%` is the same-sector share `CLAUDE.md` records
+for **this developer's store** — _"82.4% on the one developer store measured
+first"_ — so what the no-argument run reproduces is **this laptop's own figure,
+two months later, from the same store**. That is real reproducibility of the
+default path and is worth stating; it is **not** agreement with the deployment
+and must not be read as such.
+
+Three corrections to what the draft claimed, each checked with
+`grep -n "82.4\|83.6\|1,853\|1,860\|1,865" CLAUDE.md`, which returns exactly two
+lines:
+
+- `82.4%` is **the developer store's**, not the deployment's. The deployed
+  figures beside it are **83.6%** and **1,853 edges**.
+- **`1,860` appears nowhere in `CLAUDE.md` at all.** Only the same-sector
+  percentage matched anything; the retained count was never a published figure
+  to agree with.
+- So this is **not** "byte-for-byte the deployed generation" and **not**
+  "stronger corroboration than the test". It is one store reproducing itself,
+  which the test does not cover and which is therefore worth having — and
+  nothing more than that.
+
+This is `measure rather than cite` landing on a **citation**: the figure was
+read off this repository's own summary rather than off the line that produced
+it, and the summary names two stores one line apart.
 
 ### Verbatim: all four refusals, each with its own reason
 
@@ -319,7 +342,25 @@ nothing without.
   **false** for a session holding one `iex` bar with a `bar_coverage` row
   claiming it, and **true** for the session the frontier walk chose.
 
-### A break that would have rotted, re-anchored and re-proved
+**The wrapper itself is tested by nothing, and this task's own brief was wrong
+about that.** The Work section above says _"`pnpm test:scripts` covers the
+wrapper"_; it does not and never did. `ls scripts/*.test.mjs` is **one file**,
+`check-deployed.test.mjs`, and nothing in it greps `baselines` — so
+`scripts/compute-baselines.mjs` had no test before this change and has none
+after it. The brief's sentence is left standing above as the record of what was
+asked; this is the correction.
+
+**No wrapper test was added to make the sentence true**, deliberately. After
+this change the wrapper is a build-exists check and
+`computeBaselines(process.argv.slice(2))` — three lines of forwarding with no
+branch, no vocabulary and no decision in it, because every one of those moved
+into `baseline-session-argument.ts` specifically so vitest could reach them. A
+test over the remaining three lines would have to `import()` `dist/` and spawn a
+process to assert that forwarding forwards; what it would protect is the one
+shape in this file that a reader can check by looking at it. **What is actually
+untested is therefore the argument `process.argv.slice(2)`** — and the four
+refusal transcripts in this record are a person having exercised exactly that,
+through the real wrapper, against the real build.
 
 `the-baseline-window-ends-on-the-ledger-again` named the exact line
 `    const frontier = await store.tapeCoveredEnd();`, which this change turns
@@ -330,6 +371,113 @@ baselineWindowEndingAt(frontier.coveredEnd);` — the window build, which is wha
 the check is actually about — with the found line still kept and the defect
 still appended beside it. Re-run and confirmed red; transcript in the
 orchestrator's report.
+
+### A FIFTH refusal, found by review — the window, not only the date
+
+**The taxonomy above was wrong about its own coverage** and the review caught
+it. _A date outside the calendar is refused_ was true of a **date** and never of
+a **window**: `2024-01-02` through `2024-03-26` — **59 real trading days** —
+passed all four refusals and then **threw** inside `baselineWindowEndingAt`,
+because `lastMarketSessions(60, …)` walks off the start of the calendar.
+Verified rather than reasoned about:
+
+```
+2024-01-02 THROW MarketCalendarRangeError : 2023-12-31 is outside the trading calendar, which covers 2024-01-01 to 2028-12-31. Extend MARKET_CALENDAR in packages/sh…
+2024-03-26 THROW MarketCalendarRangeError : 2023-12-31 is outside the trading calendar, which covers 2024-01-01 to 2028-12-31. Extend MARKET_CALENDAR in packages/sh…
+2024-03-27 OK first= 2024-01-02
+2024-03-28 OK first= 2024-01-03
+```
+
+Two things made the throw worse than a refusal: it names **`2023-12-31`**, a
+date the operator never typed and cannot connect to what they asked for, and it
+recommends **extending `MARKET_CALENDAR`**, which repairs a different problem —
+the calendar is not what is short, the history is, and no store here holds bars
+in 2023 either.
+
+**It was unreachable in practice only by coincidence of data**: `sessionIsTapeCovered`
+runs first and no store here has bars that far back. That is a property of the
+stores, not of the code, and it is exactly the shape this repository treats as a
+defect — a stated taxonomy claiming a case it does not cover.
+
+`window-reaches-before-the-calendar` is now its own refusal word, asked **last**
+because it is the only one here about the baseline's own **depth** rather than
+about the calendar. **The boundary is derived, never spelled**:
+`earliestScorableSession()` walks the calendar's own first session forward
+`BASELINE_LOOKBACK_SESSIONS - 1` times, so `2024-03-27` appears nowhere in the
+module and moves on its own if either the lookback or
+`MARKET_CALENDAR_RANGE.firstDate` changes.
+
+Through the real wrapper, both sides of the boundary:
+
+```
+$ pnpm baselines --session 2024-03-26
+2024-03-26 is a real trading day, and a 60-session window ending on it reaches
+back before 2024-01-01, where the trading calendar stops. The baseline
+would be computed over fewer sessions than it claims, or not at all.
+
+The earliest session this product can score is **2024-03-27**. Name that or later.
+Extending `MARKET_CALENDAR` backwards would also work and is almost certainly not
+what you want: the store holds no bars that far back either.
+
+$ pnpm baselines --session 2024-03-27
+2024-03-27 is a real trading session and this store holds no `1m` `sip` bar for
+any tracked security in it, so there is no completed coverage to score it against.
+…
+```
+
+**The boundary hands off cleanly**: `2024-03-26` is refused by the window
+clause, and `2024-03-27` passes it and falls through to the **next** refusal in
+the chain rather than to a throw. Two tests assert it from both sides, the
+second also asserting that at the boundary the window really does build — 60
+sessions, reaching exactly to `2024-01-02` and no further — asked of the same
+function that used to throw.
+
+### The nightly job's "never add `--session`" is now a mechanism
+
+The first version of this change wrote that rule into `backfill.yml` as a
+**comment**. That is this repository's most-recorded defect class — _a claim
+about a mechanism reads identically whether the mechanism is there or not_ — and
+it was sitting in the same change that created the hazard.
+
+`pnpm invariants` now holds **112**, the new entry being
+`the-nightly-baseline-names-no-session`: no workflow invokes `pnpm baselines`
+with an argument. The corpus is **every workflow** rather than `backfill.yml` by
+name, because whoever schedules this pass has to invoke the command — which also
+closes the dodge of adding a second workflow rather than editing the one the
+comment is in. A comment that merely _mentions_ the flag is skipped, so the
+paragraph forbidding it is not itself the thing that fails. Zero invocations is
+a failure, because a grep whose anchor has moved reads exactly like a pass.
+
+**The naive draft was confirmed green on the defect first**, which is the half
+of the procedure that is easy to skip. The check the comment itself invites is
+_does the workflow still state the rule_ — and against a nightly job carrying
+`pnpm baselines --session "$(date -u +%F)"`:
+
+```
+naive draft — rule is stated in the workflow: true
+naive draft verdict: PASS
+```
+
+Green, with the paragraph forbidding the flag sitting **directly above the line
+using it**. Guarding the prose guards the one thing that cannot go wrong.
+
+The real check, against the same planted file, red **for the offender clause**
+with the other 111 still collecting:
+
+```
+  ✗ the-nightly-baseline-names-no-session
+    1 scheduled invocation(s) of `pnpm baselines` carry an argument:
+      backfill.yml: pnpm baselines --session "$(date -u +%F)"
+    …
+1 of 112 invariants failed.
+```
+
+`pnpm break the-nightly-baseline-names-a-session` is registered in the same
+change and verified: `✓ .github/workflows/backfill.yml broken → red → restored
+byte-identical. matched: the-nightly-baseline-names-no-session`. Its plant
+**appends a second invocation** rather than editing the real one, so the
+registry's own `find` survives its own break — and that is also the likelier
+defect of the two, a "catch-up" step added beside the nightly run.
 
 ### What this task deliberately did not do
 

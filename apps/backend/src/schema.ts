@@ -1421,8 +1421,9 @@ export interface ExcessMoveBaselinePassesTable {
  *
  * **The mechanism now exists**: `pnpm baselines --session <YYYY-MM-DD>` scores
  * one named past session, refusing a non-trading day, a date outside
- * `market-calendar.ts`' 2024–2028 table and a session with no completed
- * coverage of the baseline's own tape.
+ * `market-calendar.ts`' 2024–2028 table, a real trading day whose 60-session
+ * **window** reaches back before that table even though the date does not, and
+ * a session with no completed coverage of the baseline's own tape.
  *
  * **What it costs, measured rather than estimated** — this developer's
  * populated store, 48.8 M bars, 516 securities, one run per session, four
