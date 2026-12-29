@@ -3,7 +3,13 @@ import type pg from "pg";
 
 import { toTicker, type Ticker, type TimeRange } from "@marketpulse/shared";
 
-import { baselineTapeFrontier } from "./baseline-frontier.js";
+import {
+  baselineTapeFrontier,
+  // Aliased, because the method below has the same name: a method shorthand
+  // creates no binding, so the unaliased form would resolve correctly and read
+  // like a recursive call to anybody skimming it.
+  sessionIsTapeCovered as tapeCoversSession,
+} from "./baseline-frontier.js";
 import { createMarketBarsRepository } from "./market-bars.js";
 import type { Database } from "./schema.js";
 import type { ReturnBaselineOutcome } from "./return-baseline.js";
@@ -205,6 +211,22 @@ export interface ReturnBaselineStore {
    * tracked securities is kept and `baseline-frontier.ts` says why.
    */
   tapeCoveredEnd(): Promise<Date | undefined>;
+
+  /**
+   * **Whether a NAMED session has completed coverage of the baseline's own
+   * tape** — `pnpm baselines --session <date>`'s fourth refusal (Task 8.7.1).
+   *
+   * It applies the **same** predicate {@link tapeCoveredEnd}'s frontier walk
+   * does, through the same function, rather than a second definition of *has
+   * this session got bars*: an explicit session that this store could not have
+   * offered as a frontier must not be scorable either, because the row it would
+   * write carries an `observed_at` claiming a session the consolidated tape
+   * never reached. `baseline-frontier.ts` carries the 2026-10-15 transcripts.
+   */
+  sessionIsTapeCovered(session: {
+    readonly open: Date;
+    readonly close: Date;
+  }): Promise<boolean>;
 
   /**
    * One security's `sip` minute closes over the window, keyed by the bar's own
@@ -546,6 +568,15 @@ export function createReturnBaselineStore(pool: pg.Pool): ReturnBaselineStore {
       if (ledgerEnd === undefined) return undefined;
 
       return baselineTapeFrontier({ activeSubjects, tapeCounts }, ledgerEnd);
+    },
+
+    // **The ledger is deliberately not consulted here.** A named session is
+    // bounded by the calendar rather than by the walk's candidate window, and
+    // the ledger is the tape-blind thing `tapeCoveredEnd` above narrows AWAY
+    // from — so asking it would reintroduce exactly the 2026-10-15 defect on
+    // the one path a person types by hand. What is asked is the tape itself.
+    async sessionIsTapeCovered(session) {
+      return tapeCoversSession({ activeSubjects, tapeCounts }, session);
     },
 
     async subjectFor(symbol) {

@@ -580,8 +580,18 @@ jobs:
           # whole task.** This pass makes no vendor request: it reads
           # `market_bars`, which the fill above has already filled. Nothing in
           # it is metered, nothing in it is paced, and a re-run costs nothing
-          # but the time — which is why the write is an upsert and the command
-          # takes no arguments.
+          # but the time — which is why the write is an upsert and **this job
+          # passes no argument**.
+          #
+          # ~~the command takes no arguments~~ — corrected 2026-12-29 by Task
+          # 8.7.1, which added `--session <YYYY-MM-DD>` so Story 8.7's
+          # `Anomaly history` has more than one session to draw. **This
+          # invocation is unchanged**: with no argument the window is still
+          # derived from `store.tapeCoveredEnd()`, the per-tape frontier walk,
+          # and nothing about this job's path moved. Never add a `--session`
+          # here — a nightly run that names its own session is a second home
+          # for *which session is newest*, which is the whole thing the
+          # coverage derivation exists to answer.
           DATABASE_PASSWORD="$(az account get-access-token \
             --resource https://ossrdbms-aad.database.windows.net \
             --query accessToken -o tsv)"

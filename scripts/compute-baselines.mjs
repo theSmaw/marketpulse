@@ -12,22 +12,33 @@
 // A thin wrapper over the mechanism, exactly as `prepare-indexes.mjs` is over
 // `prepare-indexes.ts`: the repository's rule is that a root script is a
 // wrapper or a mechanism, never half of each.
+//
+// **The window is read from `bar_coverage` by DEFAULT — the last session the
+// backfill has COMPLETED — rather than from a flag**, because those two
+// disagree between the bell and the nightly run and the disagreement is
+// invisible in the stored row. `backfill.yml`'s nightly job passes nothing and
+// that path is unchanged to the byte.
+//
+// **That is an argument about the DEFAULT and not a prohibition on an explicit
+// override**, which is the distinction Task 8.7.1 drew when it added
+// `--session <YYYY-MM-DD>`: the disagreement above is dangerous precisely
+// because nobody chose it, and a named session is one somebody did choose — so
+// a date that is not a real, completed trading session is **refused with a
+// named reason** rather than scored. The flag exists because
+// `compute-baselines.ts`' own stated reversal trigger — *"the first reader that
+// must score a session the nightly runner has not yet written"* — fired on
+// Story 8.7, whose whole subject is a history of more than one session.
+//
+// **The parsing, the vocabulary and the refusal prose are in the mechanism**
+// (`apps/backend/src/baseline-session-argument.ts`), not here, for this file's
+// own stated rule: a wrapper that validated arguments would be half a
+// mechanism, and vitest cannot reach a `.mjs` that imports `dist/`.
 import { existsSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import process from "node:process";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const RUNNER = resolve(REPO_ROOT, "apps/backend/dist/compute-baselines.js");
-
-if (process.argv.length > 2) {
-  console.error(
-    "\n`pnpm baselines` takes no arguments. The window it computes over is read from\n" +
-      "`bar_coverage` — the last session the backfill has COMPLETED — rather than from\n" +
-      "a flag, because those two disagree between the bell and the nightly run and the\n" +
-      "disagreement is invisible in the stored row.\n",
-  );
-  process.exit(1);
-}
 
 if (!existsSync(RUNNER)) {
   console.error(
@@ -36,10 +47,10 @@ if (!existsSync(RUNNER)) {
   process.exit(1);
 }
 
-/** @type {{ computeBaselines: () => Promise<{ exitCode: 0 | 1, lines: readonly string[], errors: readonly string[] }> }} */
+/** @type {{ computeBaselines: (argv: readonly string[]) => Promise<{ exitCode: 0 | 1, lines: readonly string[], errors: readonly string[] }> }} */
 const { computeBaselines } = await import(RUNNER);
 
-const outcome = await computeBaselines();
+const outcome = await computeBaselines(process.argv.slice(2));
 
 for (const line of outcome.lines) console.log(line);
 for (const line of outcome.errors) console.error(line);

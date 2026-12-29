@@ -19,6 +19,8 @@ import type {
 import { RETURN_SPAN_MINUTES } from "./five-minute-return.js";
 import type { ReturnRefusal } from "./five-minute-return.js";
 
+import { parseBaselineArguments } from "./baseline-session-argument.js";
+import type { BaselineSessionRequest } from "./baseline-session-argument.js";
 import { ConfigError, loadConfig, loadEnvFile } from "./config.js";
 import { closeDatabasePool, createDatabasePool } from "./database.js";
 import type { DatabaseLogger } from "./database.js";
@@ -118,6 +120,34 @@ import type { CorrelationCandidate } from "./return-correlation-selection.js";
  * restarts it mid-pass with no record that it failed. **Reversal trigger, a
  * condition:** *the first reader that must score a session the nightly runner
  * has not yet written.*
+ *
+ * ## That trigger FIRED on 2026-12-29 (Task 8.7.1), and what it moved is the
+ * ## ARGUMENT rather than the five reasons above
+ *
+ * Story 8.7's `Anomaly history` draws one security's own past unusual days, and
+ * a past session the runner never wrote **is** a session it has not yet
+ * written — so the condition is met exactly as worded. Measured at that story's
+ * Gate 1: this developer's store held **one** distinct `observed_at` in
+ * `session_composite_scores`, CI's holds **zero** permanently, and no command
+ * in this repository could score any other session.
+ *
+ * **What it did NOT do is move the pass into the backend process.** All five
+ * reasons above are properties of the 0.25 vCPU / 0.5 GiB container and are
+ * unchanged; the trigger's own wording asks for *a reader that must score a
+ * session the runner has not written*, and the cheapest thing that satisfies it
+ * is a **named session on the existing command line**, not a second home for
+ * the pass. So `computeBaselines` gained one optional argument —
+ * `--session <YYYY-MM-DD>`, parsed in `baseline-session-argument.ts`, refusing
+ * a non-trading day, a date outside `market-calendar.ts`' 2024–2028 table, a
+ * real trading day whose 60-session **window** reaches back before that table
+ * even though the date does not, and a session with no completed coverage of
+ * the baseline's own tape — and the no-argument path, which is the nightly
+ * job's, is unchanged.
+ *
+ * **The trigger is therefore spent and is not re-armed.** The next condition
+ * worth naming is a different one: *the first reader that must score a RANGE of
+ * sessions*, which this task deliberately refused to build (a range arm invites
+ * somebody to point it at a year and discover the per-session cost at scale).
  *
  * ## One security at a time, and the loop is sequential on purpose
  *
@@ -650,7 +680,24 @@ export const noVolumeTally = (): VolumeTally => ({
   drawable: [],
 });
 
-export async function computeBaselines(): Promise<ComputeBaselinesOutcome> {
+/**
+ * @param argv What `pnpm baselines` was invoked with, after the script name.
+ *   **Empty is the nightly job's own path and is byte-identically unchanged** —
+ *   `baseline-session-argument.ts` carries the argument for why an explicit
+ *   override does not contradict the default's own docblock.
+ */
+export async function computeBaselines(
+  argv: readonly string[] = [],
+): Promise<ComputeBaselinesOutcome> {
+  // **Parsed before the config is even read**, because every refusal here is a
+  // fact about the argument rather than about this machine: a typo should not
+  // need a database to be told it is a typo.
+  const parsed = parseBaselineArguments(argv);
+  if (parsed.kind === "refused") {
+    return { exitCode: 1, lines: [], errors: [`\n${parsed.message}\n`] };
+  }
+  const requested = parsed.request;
+
   loadEnvFile();
 
   let config;
@@ -709,9 +756,22 @@ export async function computeBaselines(): Promise<ComputeBaselinesOutcome> {
     // `baseline-frontier.ts` for the two production transcripts of the one
     // this repaired — a generation stamped four hours into the future at 09:04
     // ET, and a session the fill then never fetched at all.
-    const frontier = await store.tapeCoveredEnd();
+    //
+    // **`--session` replaces this derivation and nothing else** (Task 8.7.1).
+    // `baselineTapeFrontier` returns the chosen session's own **close**, so a
+    // named session's close is the same shape and produces the same window
+    // through the same `baselineWindowEndingAt` call below — there is no second
+    // window derivation and no second `observed_at` expression anywhere.
+    const frontier =
+      requested.kind === "session"
+        ? await namedSessionFrontier(store, requested)
+        : { kind: "ok" as const, coveredEnd: await store.tapeCoveredEnd() };
 
-    if (frontier === undefined) {
+    if (frontier.kind === "refused") {
+      return { exitCode: 1, lines, errors: [`\n${frontier.message}\n`] };
+    }
+
+    if (frontier.coveredEnd === undefined) {
       lines.push(
         `No session in the last ${String(BASELINE_LOOKBACK_SESSIONS)} holds a ` +
           `\`1m\` \`${BASELINE_FEED}\` bar for any tracked security, so there`,
@@ -724,8 +784,20 @@ export async function computeBaselines(): Promise<ComputeBaselinesOutcome> {
 
     // One home for the derivation; the diagnostics route reads the same
     // function so its `EXPLAIN` is of the query this pass issues.
-    const window = baselineWindowEndingAt(frontier);
+    const window = baselineWindowEndingAt(frontier.coveredEnd);
     const subjects = await store.activeSubjects();
+
+    // **Only on the named arm**, so the nightly job's transcript is unchanged
+    // to the byte. A pass whose window end somebody typed must say so in its
+    // own log: a `backfill.yml` run and a hand re-score both write the same
+    // row shape, and `recorded_at` says a row was rewritten without saying by
+    // whom.
+    if (requested.kind === "session") {
+      lines.push(
+        `session named explicitly — \`--session ${requested.date}\`, scoring ` +
+          "that session rather than `bar_coverage`'s newest",
+      );
+    }
 
     lines.push(
       `return baselines for ${window.asOfSession} — ` +
@@ -856,6 +928,50 @@ export async function computeBaselines(): Promise<ComputeBaselinesOutcome> {
   } finally {
     await closeDatabasePool(pool);
   }
+}
+
+/**
+ * **The named session's window end, or the one refusal that needs a store**
+ * (Task 8.7.1).
+ *
+ * The three pure refusals are `parseBaselineArguments`'; this is the fourth —
+ * *that was a real trading day and this store has no completed coverage of
+ * it* — and it is asked through `ReturnBaselineStore.sessionIsTapeCovered`,
+ * which is the **same predicate** the default frontier walk applies rather
+ * than a second answer to the same question.
+ *
+ * On success the answer is the session's own `close`, which is exactly what
+ * `baselineTapeFrontier` returns on the default path: one shape in, one
+ * `baselineWindowEndingAt` call, one `observed_at`.
+ *
+ * **Exported for its test rather than for a caller**, which is
+ * `tallyVolumeBuckets`' own arrangement in this file: the refusal is the
+ * product and a store is the only thing that can produce it, so the assertion
+ * wants the function and not `computeBaselines`' pool, config and six stores.
+ */
+export async function namedSessionFrontier(
+  store: Pick<ReturnBaselineStore, "sessionIsTapeCovered">,
+  requested: Extract<BaselineSessionRequest, { kind: "session" }>,
+): Promise<
+  | { readonly kind: "ok"; readonly coveredEnd: Date | undefined }
+  | { readonly kind: "refused"; readonly message: string }
+> {
+  if (await store.sessionIsTapeCovered(requested.session)) {
+    return { kind: "ok", coveredEnd: requested.session.close };
+  }
+
+  return {
+    kind: "refused",
+    message:
+      `${requested.date} is a real trading session and this store holds no ` +
+      `\`1m\` \`${BASELINE_FEED}\` bar for\nany tracked security in it, so there ` +
+      "is no completed coverage to score it against.\n" +
+      "Scoring it anyway would stamp `observed_at` with a session the " +
+      "consolidated tape\nnever reached — the 2026-10-15 production defect by a " +
+      "second door. Run\n`pnpm backfill` for that session first; this is also " +
+      "the permanent state of CI's\nstore, which holds 516 securities and zero " +
+      "bars.",
+  };
 }
 
 async function runPass(
