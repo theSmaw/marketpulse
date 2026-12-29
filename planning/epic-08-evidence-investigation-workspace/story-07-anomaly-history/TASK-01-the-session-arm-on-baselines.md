@@ -294,7 +294,7 @@ three are ordinary source files. So the dated amendment went into **both**:
   immediately under the sentence that carries the same claim — the nearest
   writable home for the identical text, so a reader who reaches the claim meets
   the amendment in the same paragraph.
-- **[ADR 0044](../../../../docs/adr/0044-a-derived-aggregate-is-computed-nightly-and-keyed-by-the-session-it-is-for.md)**,
+- **[ADR 0044](../../../docs/adr/0044-a-derived-aggregate-is-computed-nightly-and-keyed-by-the-session-it-is-for.md)**,
   as a dated amendment, because the procedure was unexecutable for the **whole
   family** of five nightly pairs rather than only for `0017`, and because the
   reversal trigger that fired is that ADR's own as much as the module's.
