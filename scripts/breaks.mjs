@@ -5471,10 +5471,19 @@ export const BREAKS = [
     // `baselineTapeFrontier` reported `64 invariants hold.` against exactly
     // this planted line: both files were still *mentioning* the right names,
     // and nothing was looking at where the argument came from.
+    //
+    // **Re-anchored 2026-12-29 by Task 8.7.1, in the same change that moved
+    // the line it named.** `const frontier = await store.tapeCoveredEnd();` is
+    // now one arm of a ternary — `--session` replaces the derivation and
+    // nothing else — so a plant appended to it would land inside an unfinished
+    // expression. The anchor moved **one statement down**, to the window build
+    // itself, which is what the check is actually about; the found line is
+    // still kept and the defect still appended beside it, so the registry's
+    // own `find` survives its own break.
     file: "apps/backend/src/compute-baselines.ts",
-    find: "    const frontier = await store.tapeCoveredEnd();",
+    find: "    const window = baselineWindowEndingAt(frontier.coveredEnd);",
     replace:
-      "    const frontier = await store.tapeCoveredEnd();\n" +
+      "    const window = baselineWindowEndingAt(frontier.coveredEnd);\n" +
       "    // pnpm break: reverted automatically\n" +
       '    const ledgerFrontier = await bars.readCoveredEnd("1m");',
     command: ["node", "scripts/check-invariants.mjs"],

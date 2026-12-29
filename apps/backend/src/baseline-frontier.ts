@@ -146,6 +146,36 @@ export async function baselineTapeFrontier(
 }
 
 /**
+ * **Does this NAMED session hold the baseline's own tape for anybody?** (Task
+ * 8.7.1).
+ *
+ * The fourth refusal `baseline-session-argument.ts` deliberately does not make,
+ * because answering it needs a database. It is here rather than beside the
+ * parser for the reason the header above gives for everything in this file: the
+ * module that reads nothing must go on reading nothing, and this asks a store a
+ * question.
+ *
+ * **It is the SAME predicate {@link baselineTapeFrontier} applies, not a second
+ * one.** Both go through {@link anySubjectHoldsTheTape}, so *has this session
+ * got completed coverage* has one definition — `> 0` bars of `BASELINE_FEED`
+ * for at least one tracked security — and `pnpm baselines --session X` can
+ * never accept a session the default walk would have refused as a frontier.
+ * That matters more than the duplication saved: the thing a wrong answer here
+ * writes is an `observed_at` claiming a session that never closed, which is the
+ * 2026-10-15 production defect this file exists to record.
+ *
+ * The cost is the same index-only shape: one `tapeCounts` probe per tracked
+ * security until the first one answers, `activeSubjects` ordered by symbol, no
+ * heap block touched.
+ */
+export async function sessionIsTapeCovered(
+  port: TapeFrontierPort,
+  session: { readonly open: Date; readonly close: Date },
+): Promise<boolean> {
+  return anySubjectHoldsTheTape(port, await port.activeSubjects(), session);
+}
+
+/**
  * Whether one session holds a bar of the baseline's tape for anybody.
  *
  * **Short-circuited in JavaScript rather than in SQL**, and that is a measured

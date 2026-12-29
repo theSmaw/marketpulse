@@ -1400,6 +1400,46 @@ export interface ExcessMoveBaselinePassesTable {
  * factor's unit mapping or the factor set is a delete and a re-run, never a
  * backfill.
  *
+ * ## Amended 2026-12-29 by Task 8.7.1 — that procedure is now EXECUTABLE, and
+ * ## until today it was not
+ *
+ * **This is the amendment `0017` §1's own sentence is owed and cannot carry.**
+ * An applied migration's checksum hashes the whole file, comments included, so
+ * editing it makes the next deploy refuse; §1 itself says the derived-and-
+ * recomputable claim is *"said in three places — here, in `schema.ts`, and in
+ * the ADR"*, and this is the nearest of the three that can be written in.
+ * [ADR 0044](../../../docs/adr/0044-a-derived-aggregate-is-computed-nightly-and-keyed-by-the-session-it-is-for.md)
+ * carries the same amendment for the family.
+ *
+ * *A delete and a re-run, never a backfill* was written when this table held
+ * **one** session. By Story 8.7's Gate 1 it held ~40 on the deployment, and
+ * `pnpm baselines` **took no arguments**: it scored `bar_coverage`'s newest
+ * completed session and upserted, so the stated procedure meant *delete ~40
+ * sessions and draw one row until forty more nights have passed*. A governing
+ * document asserting an unavailable mechanism is this repository's named defect
+ * class, and this was one.
+ *
+ * **The mechanism now exists**: `pnpm baselines --session <YYYY-MM-DD>` scores
+ * one named past session, refusing a non-trading day, a date outside
+ * `market-calendar.ts`' 2024–2028 table and a session with no completed
+ * coverage of the baseline's own tape.
+ *
+ * **What it costs, measured rather than estimated** — this developer's
+ * populated store, 48.8 M bars, 516 securities, one run per session, four
+ * sessions scored (2026-09-08 … 2026-09-11): **~34 s of wall clock per
+ * session**, writing 485 score rows and one pass row apiece plus the four
+ * sibling generations the same pass produces. So the *re-run* half of the
+ * procedure is now **linear in sessions at about half a minute each**, and a
+ * policy change over a year of history is hours rather than impossible. The
+ * figure is one laptop, one store, and it is the **whole pass** rather than the
+ * composite's share of it — the composite itself reads no bars and costs no I/O
+ * at all (§1's own claim), so what the half-minute buys is the three baselines
+ * it is computed from.
+ *
+ * **There is deliberately no range arm**, so a re-run over N sessions is N
+ * invocations: a range invites somebody to point it at a year before anybody
+ * has measured what that costs at scale.
+ *
  * ## Why it exists at all
  *
  * `/`'s `Unusual activity` has two bases. The `session` arm reads

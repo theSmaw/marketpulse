@@ -451,3 +451,62 @@ size; the measurement is 426.1 MB, **21–43× more**, because a
 8-bytes-an-entry payload. An estimate taken from the payload is not an estimate
 of a `Map` of it — which is this repository's _measure rather than cite_ rule
 arriving on a resident set rather than on a wall clock.
+
+## Amended 2026-12-29 by Task 8.7.1 — the reversal trigger FIRED, what moved was the ARGUMENT rather than the runner, and `0017` §1's stated procedure became executable
+
+**The trigger in the Decision above — _the first reader that must score a
+session the nightly runner has not yet written_ — fired, exactly as worded.**
+Story 8.7's `Anomaly history` draws one security's own past unusual days, and a
+past session the runner never wrote **is** a session it has not yet written.
+
+**It did NOT move the pass into the backend process.** All five reasons the
+Decision gives are properties of the 0.25 vCPU / 0.5 GiB container and are
+unchanged. The trigger asks for _a reader that must score a session the runner
+has not written_, and the cheapest thing that satisfies it is a **named session
+on the existing command line** rather than a second home for the pass:
+`pnpm baselines --session <YYYY-MM-DD>`, which replaces the window-end
+derivation and nothing else. The no-argument path — `backfill.yml`'s nightly
+job — is unchanged, and `.github/workflows/backfill.yml` now carries a comment
+saying never to add the flag there, because a nightly run that names its own
+session is a second home for _which session is newest_.
+
+**Refusals rather than guesses, which is the half that earns the flag.** A
+non-trading day, a date outside `market-calendar.ts`' checked-in 2024–2028
+table, and a session with no completed coverage of the baseline's own tape are
+each refused with a named reason. The fourth goes through the **same**
+predicate the per-tape frontier walk applies (`baseline-frontier.ts`'
+`anySubjectHoldsTheTape`), not a second one, so an explicitly named session can
+never be accepted where the default walk would have refused the same session as
+a frontier. The hazard is this family's own worst recorded defect, by a second
+door: a silently wrong `observed_at` writes a row claiming a session the
+consolidated tape never reached, which is what ran in production on 2026-10-15.
+
+**And `0017` §1's stated procedure became executable, which it had not been.**
+_"Changing a weight, a band floor, a factor's unit mapping or the factor set is
+a delete and a re-run, never a backfill"_ was written when
+`session_composite_scores` held **one** session; with no way to name a past
+session, the real procedure had become _delete ~40 sessions and draw one row
+until forty more nights have passed_. **The migration cannot carry this
+amendment** — an applied migration's checksum hashes the whole file, comments
+included — and §1 itself says the derived-and-recomputable claim is said in
+three places, _"here, in `schema.ts`, and in the ADR"_, so it is carried in the
+two that can be written in: `SessionCompositeScoresTable`'s docblock in
+`schema.ts`, and here.
+
+**What a re-run costs, measured rather than estimated.** On this developer's
+populated store (48.8 M bars, 516 securities), four sessions were scored one
+invocation apiece — 2026-09-08 through 2026-09-11 — at **~34 s of wall clock
+per session**, each writing 485 score rows and one pass row plus the four
+sibling generations the same pass produces. So _re-run_ is now **linear in
+sessions at about half a minute each**: a policy change over a year of history
+is hours rather than impossible. One laptop, one store, one run per session, and
+the figure is the **whole pass** rather than the composite's share of it — the
+composite reads no bars and costs no I/O at all, so what the half-minute buys is
+the three baselines it is computed from.
+
+**There is deliberately no range arm, and that is the next condition worth
+naming**: a range invites somebody to point it at a year and discover the
+per-session cost at scale. **Reversal trigger, a condition:** _the first reader
+that must score a RANGE of sessions rather than one named session_ — at which
+point the cost above is the thing to re-measure first, because 34 s × 251 is
+2.4 hours against `backfill.yml`'s 90-minute job budget.

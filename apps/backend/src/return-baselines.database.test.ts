@@ -587,4 +587,25 @@ describe("the window's end is per TAPE, not the ledger's frontier", () => {
     );
     expect(counts.sip).toBeGreaterThan(0);
   });
+
+  // **`pnpm baselines --session <date>`' fourth refusal, against a real
+  // server** (Task 8.7.1). The three others are facts about the argument and
+  // are asserted in `baseline-session-argument.test.ts`; this one is a fact
+  // about the store, and the hazard it guards is the arrangement this whole
+  // describe block builds — a session holding `iex` bars and a `bar_coverage`
+  // row claiming coverage, with no consolidated tape in it at all. That is the
+  // 2026-10-15 production defect, and a named session is the one path a person
+  // can walk into it by hand.
+  it("refuses a named session the tape has not reached, and accepts one it has", async () => {
+    // 2026-11-30 is a real trading day, the ledger says it is covered, and the
+    // only bar in it is `iex`. Scoring it would stamp `observed_at` with a
+    // session the consolidated tape never reached.
+    expect(await baselines().sessionIsTapeCovered(LIVE)).toBe(false);
+
+    // And the session the frontier walk itself chose — the same predicate,
+    // asked the other way, which is what makes `--session` unable to accept a
+    // session the default path would have refused as a frontier.
+    expect(await baselines().sessionIsTapeCovered(EARLY)).toBe(true);
+    expect(await baselines().tapeCoveredEnd()).toEqual(EARLY.close);
+  });
 });
