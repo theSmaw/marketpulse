@@ -135,6 +135,29 @@ export const BARS_ROUTE_PATTERN = "**/market-data/bars*";
 export const RELATIONSHIPS_ROUTE_PATTERN = "**/market-data/relationships*";
 
 /**
+ * A URL pattern matching the **anomaly-history endpoint** (Task 8.7.2).
+ *
+ * A glob for the reason the three above are globs and with the same fence: this
+ * application has no `/market-data/anomaly-history` **route**, so the glob
+ * cannot fulfil a document navigation by accident. The trailing `*` is what
+ * admits the query string, which **every** real request to this endpoint
+ * carries — the symbol is required and there is no parameterless form.
+ *
+ * **Spelled here rather than as a literal in the one spec that aborts it**, for
+ * `RELATIONSHIPS_ROUTE_PATTERN`'s recorded reason, and because of how this
+ * pattern came to exist: `backend-failure-states.spec.ts` claims its subject is
+ * *"every request this application makes, refused"*, and the day
+ * `/securities/:symbol` gained a fourth request that spec's own claim went
+ * **false** — `BARS_ROUTE_PATTERN` is `/market-data/bars*` and does not match
+ * this path, so `Anomaly history` was the one region on that screen still being
+ * answered by a live backend while the test photographed a dead one. A second
+ * copy of a route pattern is how one spec ends up silently matching nothing
+ * while reporting the state it meant to produce; a missing one is how a spec
+ * reports a state it never produced at all.
+ */
+export const ANOMALY_HISTORY_ROUTE_PATTERN = "**/market-data/anomaly-history*";
+
+/**
  * A predicate matching the **investigations list endpoint** (Task 7.6.2).
  *
  * A predicate rather than a glob, for `SECURITIES_ROUTE_PATTERN`'s own reason

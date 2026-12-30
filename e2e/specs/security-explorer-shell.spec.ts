@@ -161,12 +161,14 @@ test("every empty region names the epic that fills it", async ({ page }) => {
   // same staleness Task 5.7.4 found and fixed for `Anomaly history`. Only
   // `Relevant filings` still names an epic, because Epic 9 has not yet
   // started.
-  await expect(page.getByText(/^Filled by /)).toHaveCount(3);
-  await expect(
-    page.getByText(
-      "Filled by the first story that needs a score for this security from more than one past session",
-    ),
-  ).toHaveCount(1);
+  //
+  // **And TWO since Task 8.7.2 filled `Anomaly history`.** That region's
+  // condition — *the first story that needs a score for this security from more
+  // than one past session* — **fired and the region filled**, which is the one
+  // way out of this list that is not staleness, and its sentence was deleted
+  // rather than amended (Gate 1 decision 5: both halves of it went false in the
+  // same change). Two deferred regions remain on this route.
+  await expect(page.getByText(/^Filled by /)).toHaveCount(2);
   await expect(
     page.getByText(
       "Filled by the first story that reads one security’s own strongest relationships, rather than the whole night’s retained set",

@@ -282,8 +282,14 @@ export function parseSeriesRequest(
   };
 }
 
-/** A parsed value, or the refusal that stopped it. */
-type Parsed<T> = { readonly value: T } | { readonly refusal: SeriesRefusal };
+/**
+ * A parsed value, or the refusal that stopped it.
+ *
+ * Exported with {@link parseSymbol} at Task 8.7.2, because a caller that cannot
+ * name the return type cannot narrow it.
+ */
+export type Parsed<T> =
+  { readonly value: T } | { readonly refusal: SeriesRefusal };
 
 function refuse(
   reason: SeriesRefusalReason,
@@ -292,14 +298,31 @@ function refuse(
   return { refusal: { reason, message } };
 }
 
-function parseSymbol(raw: unknown): Parsed<Ticker> {
+/**
+ * **A `?symbol=` query value, as a well-formed ticker or the refusal.**
+ *
+ * **Exported since Task 8.7.2** for `GET /market-data/anomaly-history`, which
+ * takes a symbol and no window: the refusals below are the ones a caller can
+ * cause on **any** route in this namespace, and a second expression of *is this
+ * one well-formed ticker* beside a second handler is the copy that disagrees
+ * first. `reason: "symbol"` is exactly right for a route with no series in it;
+ * what it would be wrong to reuse is the four window reasons, which that route
+ * cannot produce.
+ *
+ * Whether the symbol is *listed* is deliberately not asked here — that is the
+ * route's own 404, about the **security** and never about the data.
+ */
+export function parseSymbol(raw: unknown): Parsed<Ticker> {
   if (raw === undefined) {
     return refuse("symbol", "No symbol given. Pass ?symbol=NVDA.");
   }
   if (typeof raw !== "string") {
     return refuse(
       "symbol",
-      "The symbol was given more than once. A series is for one symbol.",
+      // Generalised at Task 8.7.2, when this parser gained a second route with
+      // no series in it: the mistake is the same mistake and the sentence must
+      // be true of both answers.
+      "The symbol was given more than once. One request is about one symbol.",
     );
   }
   if (!isTicker(raw)) {

@@ -4,6 +4,7 @@ import { useNavigate } from "react-router";
 import type { LiveFeedView } from "../market/index.js";
 
 import { AbnormalMove } from "../components/AbnormalMove/AbnormalMove.js";
+import { AnomalyHistory } from "../components/AnomalyHistory/AnomalyHistory.js";
 import { BarSeriesPanel } from "../components/BarSeriesPanel/BarSeriesPanel.js";
 import { Button } from "../components/Button/Button.js";
 import { InvestigationChecklist } from "../components/InvestigationChecklist/InvestigationChecklist.js";
@@ -30,6 +31,7 @@ import type {
   InvestigationControl,
   WorkspaceHighlightState,
 } from "../investigations/index.js";
+import { useAnomalyHistory } from "../use-anomaly-history.js";
 import { useSecurities } from "../use-securities.js";
 import { securityPath } from "./paths.js";
 import { useSecuritySymbol } from "./use-security-symbol.js";
@@ -202,6 +204,16 @@ export function SecurityExplorer({
   // for a different security than the one on screen renders as nothing at
   // all, which is `useInvestigation`'s own contract.
   const investigation = useInvestigation(symbol);
+
+  // **This security's own scored past, for `Anomaly history`** (Task 8.7.2) —
+  // one request per security, not polled and not on the market socket.
+  //
+  // Called here rather than inside the region for this file's own stated rule:
+  // a component that fetches is a component the workshop cannot render, and a
+  // region that throws must hit `Region`'s boundary without taking the request
+  // that produced it with it. It is this route's **fourth** hook that makes a
+  // request, and the only one keyed on the symbol alone.
+  const anomalyHistoryView = useAnomalyHistory(symbol);
 
   // The request is a fresh object literal on every render **and that is the
   // intended call shape**: `useBarSeries` keys on `barSeriesQuery(request)`
@@ -898,39 +910,31 @@ export function SecurityExplorer({
             <RegionPlaceholder filledBy="Epic 9 — Corporate Filing Evidence" />
           </Region>
 
-          <Region
-            name="Anomaly history"
-            filledBy="Every earlier occasion this security behaved unusually, so today can be read against its own past."
-          >
-            {/*
-             * **This region names a CONDITION rather than an epic, and it is
-             * the only one on this screen that does** (Task 5.7.4, at Epic 5's
-             * close, on the owner's decision).
-             *
-             * It read `Epic 5 — Anomaly Detection` until today, and **Epic 5
-             * closed without filling it** — deferred at that epic's Gate 1 with
-             * a condition rather than a slot. So the shipped product was
-             * telling every reader of this route that the epic about to be
-             * marked complete fills a region it never will, which is ADR 0029's
-             * defer rule pointing at a date that has passed and the exact shape
-             * of the `BarSeriesPanel` duplicate this product has already
-             * deleted once.
-             *
-             * **And the original condition had stopped discriminating.** It was
-             * *the first surface that needs a score older than the process* —
-             * which Task 5.6.7 then satisfied without filling anything, because
-             * `/`'s `Unusual activity` reads `session_composite_scores`, a
-             * nightly table, on roughly 80% of the week and permanently on CI.
-             * Scores written before this process started, read by a shipped
-             * surface. Re-worded so it discriminates again: what this region
-             * needs is not *a* stored score but **a series of them for one
-             * security**, which is the thing no table holds.
-             *
-             * An epic number goes stale the day that epic closes; a condition
-             * does not, which is why `RegionPlaceholder`'s own rule is widened
-             * rather than broken here.
-             */}
-            <RegionPlaceholder filledBy="the first story that needs a score for this security from more than one past session" />
+          {/*
+           * **Filled by Task 8.7.2, and the `filledBy` sentence is DELETED
+           * rather than amended** — Gate 1 decision 5. It read *"Every earlier
+           * occasion this security behaved unusually, so today can be read
+           * against its own past"*, and both halves became false in the same
+           * change: the region draws **every scored session** rather than only
+           * the unusual ones (~45% are `normal`, so a filtered list would be
+           * variable-length and frequently empty for an ordinary security), and
+           * it makes **no arithmetic claim against today** at all (Gate 1
+           * decision 6 — today's score rides the live socket at an intraday
+           * instant and every stored row is keyed on a session's close).
+           *
+           * It is also the fourth time on this screen that §71.3's judgement
+           * has gone the same way — after Price, Volume, `Relative
+           * performance` and `Abnormal-move indicators`: what is left when the
+           * content arrives is a caption for a drawing immediately below it, in
+           * the band where height is most expensive. The region's *name* and
+           * its landmark are unchanged and still asserted.
+           *
+           * **Two deferred regions remain on this route** —
+           * `Connected securities` and `Relevant filings` — which is AC 5's own
+           * count and the comparison Task 4.7.11's routed finding asks for.
+           */}
+          <Region name="Anomaly history">
+            <AnomalyHistory symbol={symbol} view={anomalyHistoryView} />
           </Region>
 
           {/*

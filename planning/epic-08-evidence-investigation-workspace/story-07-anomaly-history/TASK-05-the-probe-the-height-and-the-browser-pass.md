@@ -100,6 +100,38 @@ outcome set AC 1 exists for (scored / pass-ran-no-row / no-pass). Boundaries:
   failure is silent — prefer 8.7.1's `--session` arm over seeding wherever a
   real score will do.
 
+## Amended by Task 8.7.2 — 2026-12-29: the deployed series is still uncounted, and `--session` does not change that
+
+> **Attribution corrected 2026-12-30.** This block was written during 8.7.1's
+> own loop and originally headed _Amended by Task 8.7.1_ — but 8.7.1's commit
+> (`b4efc209`) does not contain it, and a reader checking that commit for it
+> would find nothing. It lands with 8.7.2. Found by that task's own review,
+> and it is the same class as the two citation defects 8.7.1 itself shipped:
+> a dated attribution is a claim about a commit, and a claim about a mechanism
+> reads identically whether the mechanism is there or not.
+
+8.7.1 made a past session **recoverable** — but only by a person noticing a
+hole and typing the date. Three facts to carry into this task's
+`docs/GAPS.md` work, and the first is a correction:
+
+- **No hole in the deployed series has been demonstrated.** A shaping report
+  inferred one from `baselines` job failures on 2026-12-25 and 2026-12-27;
+  `gh run list` shows each was followed by a **same-day success**. Possible in
+  principle, not observed. Do not repeat the stronger claim.
+- **Nobody can count the deployed sessions.** There is no route reporting
+  `session_composite_scores`' distinct-session count, and the deployed database
+  is Entra-only with no password auth, so the **≤40** figure this story has
+  quoted throughout is _arithmetic from `0017`'s landing date_, not a
+  measurement. AC 2's figures are therefore unchecked on the one store that
+  has a real history. A diagnostics route would close it cheaply; whether to
+  build one is the Product Owner's, and the entry should name that rather than
+  assume it.
+- **Filling a deployed hole is a write to production** and needs explicit
+  authorisation, every time. It would not violate _production only tells the
+  truth_ — a recomputed score is a real score from real stored bars, not
+  synthetic data — but it is still a production write and is nobody's to do
+  unasked.
+
 ## Done when
 
 1. Every figure in this story's record is a measurement with the command that

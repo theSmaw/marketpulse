@@ -76,6 +76,9 @@ async function feedOn(selection: MarketDataProviderSelection) {
       relationships: {
         generationAsOf: () => Promise.reject(new Error("not used")),
       },
+      anomalyHistory: {
+        readHistory: () => Promise.reject(new Error("not used")),
+      },
     }),
   );
 

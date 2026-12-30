@@ -556,8 +556,13 @@ export function createSessionCompositeStore(
   };
 }
 
-/** One column group as the row hands it over, before it is an answer. */
-interface FactorColumnRow {
+/**
+ * One column group as the row hands it over, before it is an answer.
+ *
+ * Exported with {@link answerOf} since Task 8.7.2, because a caller that cannot
+ * name the argument type cannot build one.
+ */
+export interface FactorColumnRow {
   readonly state: FactorAnswerState;
   readonly rank: number | null;
   readonly aboveSample: boolean | null;
@@ -590,8 +595,22 @@ interface FactorColumnRow {
  *
  * `undefined` refuses a half-written group rather than substituting for it, and
  * the caller counts that with the disagreements.
+ *
+ * **Exported since Task 8.7.2**, for `security-anomaly-history-store.ts` — the
+ * second reader of this table, a per-security **range** read. It is exported
+ * rather than copied for `README.md`'s own rule: one function per domain type,
+ * beside the query. A second expression of *which members each arm requires*
+ * beside a second `select` is the copy that disagrees first, and the `bigint`
+ * judgement `count` makes below travels with it rather than being made twice.
+ *
+ * **What is deliberately NOT exported with it is the mint.** `scoreAnomaly` is
+ * called by each reader in its own file, because
+ * `a-stored-composite-is-minted-from-its-answers` puts every file that queries
+ * `session_composite_scores` in its corpus and requires that file to call it —
+ * a shared `mintRow` helper would satisfy the letter and move the one piece of
+ * arithmetic this product has out of sight of its own guard.
  */
-function answerOf(group: FactorColumnRow): FactorAnswer | undefined {
+export function answerOf(group: FactorColumnRow): FactorAnswer | undefined {
   return readFactorAnswer({
     state: group.state,
     rank: group.rank,
@@ -609,6 +628,12 @@ function answerOf(group: FactorColumnRow): FactorAnswer | undefined {
  * that conversion is decided — and it refuses rather than rounding, because a
  * count above `2^53` is a count this product cannot have and a silent
  * round-trip failure is worse than a dropped row.
+ *
+ * **Deliberately still private at Task 8.7.2**, which exported {@link answerOf}
+ * beside it: the range read reuses this mapper *through* that one, which is the
+ * whole of what reuse means here. A second caller converting the `bigint`
+ * itself would be the generic mapper `README.md` refuses — the conversion is a
+ * judgement taken beside the query, and there is one query shape.
  */
 function count(value: string | null): number | undefined {
   if (value === null) return undefined;

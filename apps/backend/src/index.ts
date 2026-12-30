@@ -116,6 +116,7 @@ import { createDiagnosticsRoutes } from "./routes/diagnostics.js";
 import { createInvestigationRoutes } from "./routes/investigations.js";
 import { createMarketDataRoutes } from "./routes/market-data.js";
 import { createSecuritiesRoutes } from "./routes/securities.js";
+import { createSecurityAnomalyHistoryStore } from "./security-anomaly-history-store.js";
 import { createSecuritiesRepository } from "./securities.js";
 import { buildServer } from "./server.js";
 import { createInvestigationStore } from "./investigation-store.js";
@@ -393,6 +394,21 @@ app.register(
     relationships: createRelationshipsCache({
       store: createReturnCorrelationStore(database),
     }),
+    // **One security's own composite score, session by session, for
+    // `/market-data/anomaly-history`** (Task 8.7.2) — the read that fills the
+    // security page's last placeholder region.
+    //
+    // **Not cached**, which is where it diverges from `relationships` above:
+    // that one serves the same whole-market generation to every visitor, so one
+    // read answers every request; this one is keyed on **which security is on
+    // screen**, so a cache would be a map of up to 516 answers refreshed on a
+    // schedule nothing here has a figure for. The read itself is an
+    // `Index Scan Backward` over an existing unique btree on a 184 kB table —
+    // the measurement that struck Story 8.7's AC 4 at Gate 1 — so the cache
+    // would be buying back a cost nobody has measured as one. The condition for
+    // adding one is the first reader of this route that is not one request per
+    // security page.
+    anomalyHistory: createSecurityAnomalyHistoryStore(database),
   }),
 );
 

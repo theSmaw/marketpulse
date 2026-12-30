@@ -630,6 +630,27 @@ export type {
   RelationshipsResponse,
 } from "./relationships-response.js";
 
+// **One security's own composite score, session by session** (Task 8.7.2) —
+// `GET /market-data/anomaly-history`, which fills the security page's last
+// placeholder region. In `/market-data`'s namespace because its subject is a
+// measurement over stored bars, and in this package because both ends read it.
+//
+// Two judgements are the shape's: `policy` is an **absent field** rather than a
+// present `null`, so *no pass has ever run* (CI, for ever) is a different answer
+// from *passes ran and never scored this one*; and a session the pass ran
+// without scoring this security is an **entry with no score** rather than a
+// missing entry, because the missing entry already means *no pass ran at all*.
+export {
+  COMPOSITE_DOMINANCE,
+  isAnomalyHistoryResponse,
+} from "./anomaly-history-response.js";
+export type {
+  AnomalyHistoryPolicyPayload,
+  AnomalyHistoryResponse,
+  AnomalyHistorySessionPayload,
+  CompositeDominance,
+} from "./anomaly-history-response.js";
+
 // A run of bars that cannot exist without saying where it came from (Task
 // 2.6.3), which is Story 2.6's acceptance criterion 3 made structural rather
 // than conventional. `BarSeries` is branded and `toBarSeries` is the only way to

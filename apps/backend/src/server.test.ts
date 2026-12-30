@@ -536,6 +536,9 @@ describe("the response-schema declaration", () => {
           relationships: {
             generationAsOf: () => Promise.reject(new Error("not used")),
           },
+          anomalyHistory: {
+            readHistory: () => Promise.reject(new Error("not used")),
+          },
         }),
       );
 
@@ -577,6 +580,9 @@ describe("the response-schema declaration", () => {
         // Task 6.5.2. The third route in that namespace, and the one whose
         // subject is a PAIR of securities.
         "/market-data/relationships",
+        // Task 8.7.2. The fourth in that namespace, and the one whose subject
+        // is ONE security across many sessions.
+        "/market-data/anomaly-history",
         // Task 7.1.3. The investigation engine's own two routes — the
         // second is the SSE one, whose 200 is never schema'd (hijacking
         // means nothing would ever read it) but whose 404/500 still are.

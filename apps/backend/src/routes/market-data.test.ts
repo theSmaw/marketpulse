@@ -11,8 +11,13 @@
 // which is why a stub is enough.
 
 import {
+  ANOMALY_BAND_FLOORS,
+  BASELINE_LOOKBACK_SESSIONS,
+  FACTOR_WEIGHTS,
+  isAnomalyHistoryResponse,
   isMarketDataResponse,
   isRelationshipsResponse,
+  scoreAnomaly,
   toBarSeries,
   toSeriesProvenance,
   toTicker,
@@ -20,8 +25,10 @@ import {
   type MarketFeed,
 } from "@marketpulse/shared";
 import type {
+  AnomalyHistoryResponse,
   ApiError,
   BarSeriesResponse,
+  FactorAnswer,
   RelationshipsResponse,
   Security,
   TimeRange,
@@ -41,6 +48,11 @@ import type {
   StoredCorrelationGeneration,
   StoredCorrelationPass,
 } from "../return-correlation-store.js";
+import type {
+  SecurityAnomalyHistory,
+  SecurityAnomalyHistorySession,
+  StoredCompositePolicyFigures,
+} from "../security-anomaly-history-store.js";
 import type { MarketData } from "../market-data.js";
 import { resolveMarketData } from "../market-data.js";
 import { loadConfig } from "../config.js";
@@ -58,6 +70,7 @@ afterEach(async () => {
   await app?.close();
   app = undefined;
   asked.length = 0;
+  askedHistory.length = 0;
 });
 
 async function serverWith(marketData: MarketData): Promise<FastifyInstance> {
@@ -331,6 +344,15 @@ interface RouteOptions {
   readonly generation?: StoredCorrelationGeneration | undefined;
   /** Thrown by the correlation cache instead of answering. */
   readonly relationshipsFails?: Error;
+  /**
+   * What the composite store answers for `/market-data/anomaly-history`
+   * (Task 8.7.2). Left out by every other test, which is the arrangement that
+   * matters: an empty history is *no pass has ever run*, the state of CI and of
+   * every store before the first `pnpm baselines`.
+   */
+  readonly history?: SecurityAnomalyHistory;
+  /** Thrown by the composite store instead of answering. */
+  readonly historyFails?: Error;
 }
 
 /**
@@ -341,6 +363,17 @@ interface RouteOptions {
  * Cleared in `afterEach` beside the server.
  */
 const asked: Date[] = [];
+
+/**
+ * Every argument list the anomaly-history route handed the store, in order.
+ *
+ * {@link asked}'s arrangement for the same reason — and the `atOrBefore` it
+ * records is what proves AC 7's *the clock bound is an argument*: the route
+ * reads its own clock once and passes it, so a pinned `now` is observable here
+ * rather than only inside a query nothing can see.
+ */
+const askedHistory: { symbol: string; atOrBefore: Date; sessions: number }[] =
+  [];
 
 async function barsServer(
   options: RouteOptions = {},
@@ -384,6 +417,18 @@ async function barsServer(
 
           asked.push(atOrBefore);
           return Promise.resolve(options.generation);
+        },
+      },
+      anomalyHistory: {
+        readHistory: (symbol, atOrBefore, sessions) => {
+          if (options.historyFails !== undefined) {
+            return Promise.reject(options.historyFails);
+          }
+
+          askedHistory.push({ symbol, atOrBefore, sessions });
+          return Promise.resolve(
+            options.history ?? { sessions: [], disagreed: 0 },
+          );
         },
       },
       now: () => options.now ?? NOW,
@@ -1643,6 +1688,330 @@ describe("GET /market-data/relationships", () => {
     const response = await instance.inject({
       method: "GET",
       url: RELATIONSHIPS_PATH,
+    });
+
+    expect(response.headers["cache-control"]).toBeUndefined();
+    expect(response.headers.etag).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// GET /market-data/anomaly-history — one security's own score, session by
+// session (Task 8.7.2).
+//
+// Driven through the assembled server for this file's own stated reason:
+// everything worth asserting is a property of the **serialised** response, and
+// `fast-json-stringify` sits between the handler and the body — which is where
+// the optional-figure decision lives. A `null` under a declared `"number"`
+// reaches the wire as `0`, so *absent* has to be an **absent key** and the
+// assertions below read the raw body rather than only the parsed one.
+// ---------------------------------------------------------------------------
+
+const HISTORY_PATH = "/market-data/anomaly-history";
+
+const POLICY: StoredCompositePolicyFigures = {
+  priceWeight: FACTOR_WEIGHTS.price,
+  excessWeight: FACTOR_WEIGHTS.excess,
+  volumeWeight: FACTOR_WEIGHTS.volume,
+  elevatedFloor: ANOMALY_BAND_FLOORS.elevated,
+  highFloor: ANOMALY_BAND_FLOORS.high,
+  extremeFloor: ANOMALY_BAND_FLOORS.extreme,
+};
+
+/** A ranked answer at one ordinal, over a counted sample. */
+function ranked(rank: number): FactorAnswer {
+  return { state: "ranked", rank, aboveSample: false, sampleCount: 4_620 };
+}
+
+/** The payload-free arm every volume factor has written since `0017`. */
+const NO_DISTRIBUTION: FactorAnswer = { state: "no-distribution" };
+
+/**
+ * One session, scored by **the real scorer** rather than by a hand-written
+ * outcome.
+ *
+ * `scoreAnomaly` is the only way to obtain an `AnomalyScore` — the brand is not
+ * exported and there is no constructor — so a fixture here is the product's own
+ * arithmetic, which is exactly what makes `dominant` an assertion about the
+ * route's derivation rather than about a literal somebody typed.
+ */
+function scoredSession(
+  observedAt: string,
+  answers: { price: FactorAnswer; excess: FactorAnswer },
+  extra: Partial<SecurityAnomalyHistorySession> = {},
+): SecurityAnomalyHistorySession {
+  const full = { ...answers, volume: NO_DISTRIBUTION };
+
+  return {
+    observedAt: new Date(observedAt),
+    policy: POLICY,
+    outcome: scoreAnomaly(full),
+    answers: full,
+    ...extra,
+  };
+}
+
+describe("GET /market-data/anomaly-history", () => {
+  it("refuses a missing, repeated or malformed symbol with a 400", async () => {
+    const instance = await barsServer();
+
+    for (const query of ["", "?symbol=NVDA&symbol=AMD", "?symbol=nvda!"]) {
+      const response = await instance.inject({
+        method: "GET",
+        url: `${HISTORY_PATH}${query}`,
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json<ApiError>().code).toBe("BAD_REQUEST");
+    }
+
+    // The store is never reached on a refused request, which is what keeps a
+    // client's mistake from costing a query.
+    expect(askedHistory).toEqual([]);
+  });
+
+  it("refuses an asOf that is not one readable instant", async () => {
+    const instance = await barsServer();
+
+    const response = await instance.inject({
+      method: "GET",
+      url: `${HISTORY_PATH}?symbol=NVDA&asOf=yesterday`,
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json<ApiError>().message).toContain("not an instant");
+  });
+
+  it("answers 404 about the SECURITY, never about the data", async () => {
+    const instance = await barsServer({ security: undefined });
+
+    const response = await instance.inject({
+      method: "GET",
+      url: `${HISTORY_PATH}?symbol=ZZZZ`,
+    });
+
+    expect(response.statusCode).toBe(404);
+    expect(response.json<ApiError>().code).toBe("NOT_FOUND");
+    // The universe is asked first, so a 404 does not depend on whether the
+    // store happens to hold anything.
+    expect(askedHistory).toEqual([]);
+  });
+
+  it("answers a tracked security with no scored session as a 200 with NO policy", async () => {
+    // CI's and `marketpulse_bare`'s permanent state: 516 securities, zero bars,
+    // no composite generation, for ever.
+    const instance = await barsServer();
+
+    const response = await instance.inject({
+      method: "GET",
+      url: `${HISTORY_PATH}?symbol=NVDA`,
+    });
+
+    expect(response.statusCode).toBe(200);
+
+    const body = response.json<AnomalyHistoryResponse>();
+    expect(isAnomalyHistoryResponse(body)).toBe(true);
+    expect(body).toEqual({
+      symbol: "NVDA",
+      sessions: [],
+      disagreed: 0,
+      sessionCap: BASELINE_LOOKBACK_SESSIONS,
+    });
+    // The absence is the SHAPE: `policy` is an absent key, not a null and not
+    // a zeroed object.
+    expect(Object.keys(body)).not.toContain("policy");
+  });
+
+  it("hands the store the request's own clock and the derived cap", async () => {
+    const asOf = new Date("2026-09-11T20:00:00.000Z");
+    const instance = await barsServer({
+      now: new Date("2026-12-29T12:00:00Z"),
+    });
+
+    await instance.inject({
+      method: "GET",
+      url: `${HISTORY_PATH}?symbol=NVDA&asOf=${asOf.toISOString()}`,
+    });
+
+    expect(askedHistory).toEqual([
+      {
+        symbol: "NVDA",
+        atOrBefore: asOf,
+        sessions: BASELINE_LOOKBACK_SESSIONS,
+      },
+    ]);
+  });
+
+  it("defaults the bound to the route's own clock rather than omitting it", async () => {
+    const now = new Date("2026-12-29T12:00:00.000Z");
+    const instance = await barsServer({ now });
+
+    await instance.inject({
+      method: "GET",
+      url: `${HISTORY_PATH}?symbol=NVDA`,
+    });
+
+    expect(askedHistory[0]?.atOrBefore).toEqual(now);
+  });
+
+  it("carries a scored session's minted figures and its dominant factor", async () => {
+    const instance = await barsServer({
+      history: {
+        sessions: [
+          scoredSession(
+            "2026-09-11T20:00:00.000Z",
+            { price: ranked(99), excess: ranked(10) },
+            { direction: "negative" },
+          ),
+        ],
+        disagreed: 0,
+      },
+    });
+
+    const response = await instance.inject({
+      method: "GET",
+      url: `${HISTORY_PATH}?symbol=NVDA`,
+    });
+
+    const body = response.json<AnomalyHistoryResponse>();
+    expect(isAnomalyHistoryResponse(body)).toBe(true);
+
+    // `round(40 × 99 / 100) = 40` and `round(35 × 10 / 100) = 4` — the price
+    // term is the larger, so the dominant factor is `price` rather than a
+    // literal this test typed.
+    expect(body.sessions).toEqual([
+      {
+        observedAt: "2026-09-11T20:00:00.000Z",
+        score: 44,
+        band: "elevated",
+        max: 75,
+        dominant: "price",
+        direction: "negative",
+      },
+    ]);
+    expect(body.policy).toEqual(POLICY);
+  });
+
+  it("says `tied` rather than naming a factor where two contributions match", async () => {
+    // `round(40 × 50 / 100) = 20` and `round(35 × 57 / 100) = 20`. Naming
+    // either would be a claim the arithmetic does not support.
+    const instance = await barsServer({
+      history: {
+        sessions: [
+          scoredSession("2026-09-11T20:00:00.000Z", {
+            price: ranked(50),
+            excess: ranked(57),
+          }),
+        ],
+        disagreed: 0,
+      },
+    });
+
+    const response = await instance.inject({
+      method: "GET",
+      url: `${HISTORY_PATH}?symbol=NVDA`,
+    });
+
+    expect(response.json<AnomalyHistoryResponse>().sessions[0]?.dominant).toBe(
+      "tied",
+    );
+  });
+
+  it("sends a session the pass ran without scoring as an entry with NO score", async () => {
+    // AC 1's second state, and the one every landmark and every split-refused
+    // security is permanently in. It must be a present, score-less entry: an
+    // absent entry already means *no pass ran at all*.
+    const instance = await barsServer({
+      history: {
+        sessions: [
+          { observedAt: new Date("2026-09-11T20:00:00.000Z"), policy: POLICY },
+        ],
+        disagreed: 0,
+      },
+    });
+
+    const response = await instance.inject({
+      method: "GET",
+      url: `${HISTORY_PATH}?symbol=SPY`,
+    });
+
+    const body = response.json<AnomalyHistoryResponse>();
+    expect(isAnomalyHistoryResponse(body)).toBe(true);
+    expect(body.sessions).toEqual([{ observedAt: "2026-09-11T20:00:00.000Z" }]);
+
+    // **The raw body, because `JSON.parse` is exactly what hides this**: a
+    // `null` under a declared `"number"` reaches the wire as `0`, which is a
+    // plausible composite score. There is no `score` key at all.
+    expect(response.body).not.toContain("score");
+    expect(response.body).not.toContain("null");
+  });
+
+  it("flags a session whose own pass applied different weights or floors", async () => {
+    const instance = await barsServer({
+      history: {
+        sessions: [
+          scoredSession("2026-09-11T20:00:00.000Z", {
+            price: ranked(99),
+            excess: ranked(10),
+          }),
+          {
+            ...scoredSession("2026-09-10T20:00:00.000Z", {
+              price: ranked(99),
+              excess: ranked(10),
+            }),
+            policy: { ...POLICY, elevatedFloor: POLICY.elevatedFloor + 1 },
+          },
+        ],
+        disagreed: 0,
+      },
+    });
+
+    const response = await instance.inject({
+      method: "GET",
+      url: `${HISTORY_PATH}?symbol=NVDA`,
+    });
+
+    const body = response.json<AnomalyHistoryResponse>();
+    // Derived against the NEWEST carried pass, which is the one the envelope's
+    // own `policy` states — so the flag marks the session that disagrees with
+    // what the region prints rather than with a bundle constant.
+    expect(body.sessions[0]?.policyBreak).toBeUndefined();
+    expect(body.sessions[1]?.policyBreak).toBe(true);
+  });
+
+  it("carries the disagreement count to the wire", async () => {
+    const instance = await barsServer({
+      history: { sessions: [], disagreed: 3 },
+    });
+
+    const response = await instance.inject({
+      method: "GET",
+      url: `${HISTORY_PATH}?symbol=NVDA`,
+    });
+
+    expect(response.json<AnomalyHistoryResponse>().disagreed).toBe(3);
+  });
+
+  it("answers 503 when the store is unavailable", async () => {
+    const instance = await barsServer({
+      historyFails: refusedConnection(),
+    });
+
+    const response = await instance.inject({
+      method: "GET",
+      url: `${HISTORY_PATH}?symbol=NVDA`,
+    });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.json<ApiError>().code).toBe("SERVICE_UNAVAILABLE");
+  });
+
+  it("sets no Cache-Control, and therefore carries no ETag", async () => {
+    const instance = await barsServer();
+
+    const response = await instance.inject({
+      method: "GET",
+      url: `${HISTORY_PATH}?symbol=NVDA`,
     });
 
     expect(response.headers["cache-control"]).toBeUndefined();

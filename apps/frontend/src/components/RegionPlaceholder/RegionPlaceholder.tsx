@@ -33,11 +33,19 @@ import styles from "./RegionPlaceholder.module.css";
 // marked complete fills a region it never will.
 //
 // So the label may also name a **condition** — what has to become true for the
-// region to fill — and `Anomaly history` is the first and so far only one that
-// does. A condition cannot go stale by the passage of time, which is the
-// property the epic name was reaching for and did not have. The prohibition is
-// unchanged for the two things it was written against: **never a date, and
-// never a story number.**
+// region to fill — and ~~`Anomaly history` is the first and so far only one
+// that does~~ — **a dated historical claim rather than a live one, as of
+// 2026-12-29 (Task 8.7.2).** It was true when it was written and stopped being
+// true twice over: `Connected securities` took the same shape at Task 6.5.4,
+// and `Anomaly history` itself **no longer has a call site here at all**,
+// because Task 8.7.2 filled that region. What survives as a live claim is the
+// rule rather than the example — a label may name a condition, and
+// `Connected securities` is the one that does today.
+//
+// A condition cannot go stale by the passage of time, which is the property the
+// epic name was reaching for and did not have. The prohibition is unchanged for
+// the two things it was written against: **never a date, and never a story
+// number.**
 //
 // ## The silhouette is `dashed`, and it is the one already in use
 //
