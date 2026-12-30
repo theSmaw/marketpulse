@@ -1,0 +1,463 @@
+/*
+ * `Anomaly history` — the record strip and the four named sessions.
+ *
+ * Built from `VISUAL-LANGUAGE.md`'s *The rail, and the anchored comparison
+ * track* and from the shipped components beside it, **not from the design
+ * canvas**: Story 8.7's Gate 1 measured that canvas unreachable from this tool
+ * (`HTTP 403 permission_denied — "Claude Design now lives in Claude"`), so ADR
+ * 0026's chain has lost its first link here. What is new is geometry and
+ * nothing else — a 40 px strip, 4 px of reserved room below its baseline, a
+ * 60-slot frame, a 3 px column — and it stays component-local rather than
+ * becoming tokens. **Reversal trigger:** the second surface in this product
+ * that draws a per-session record.
+ *
+ * **Every band reserves its own room**, which is what keeps the region one
+ * height in all of its states. It sits at the foot of a column of three, so a
+ * region that grows when an answer arrives moves nothing below it on this
+ * screen — but it moves the source note and the 518-row table, and `Movers`
+ * paid the equivalent at 81 px. There is deliberately **no `min-height` on
+ * `.region`**: that would be one figure standing in for four independent
+ * reservations, and the first band to change would make it a lie.
+ *
+ * **Nothing here reads `--anomaly-*` or `--palette-amber`**, which
+ * `amber-appears-once-in-the-rail` refuses by name and which is Gate 1 decision
+ * 7: the band is a plain word, the strip is achromatic, and the score is
+ * untinted. The only colour in the region is the price palette on the direction
+ * glyph, which `DirectionGlyph` owns and which is the one place a hue means
+ * anything here.
+ */
+
+.region {
+  display: flex;
+  flex-direction: column;
+}
+
+/*
+ * --- Band one: the population and reach sentences — Task 8.7.3's ---
+ *
+ * **Two lines reserved and no content.** AC 2 asks for four clauses — the
+ * depth, the reach, the floor date and the maximum — and the room they need is
+ * two lines at 419 px. Reserved here so that filling it does not step the lower
+ * page a second time; `MARKET-OVERVIEW.md` §1.4's trigger fires once for this
+ * region rather than once per task.
+ */
+.population {
+  min-height: calc(2 * var(--line-height-micro));
+}
+
+/*
+ * --- Band two: the record strip ---
+ *
+ * The gutter and the record side by side. `min-width: 0` on the record so the
+ * 60-track grid inside it cannot push the region past its column — the trap
+ * `SecurityExplorer.module.css` records at length for the grid above it.
+ */
+.plot {
+  /*
+   * **Declared on the common ancestor of the gutter and the strip, not on the
+   * strip.** A custom property inherits down the tree and not sideways, and the
+   * printed scale's three labels have to sit in a box exactly as tall as the
+   * one the columns are measured in — so the two read one declaration rather
+   * than spelling 40 px twice and drifting apart.
+   */
+  --strip-height: 40px;
+  --baseline-room: 4px;
+  --column-width: 3px;
+
+  display: flex;
+  gap: var(--space-8);
+  margin-top: var(--space-12);
+}
+
+/*
+ * The printed scale, `100 / 32 / 0`.
+ *
+ * `3ch` of the data face is the width of `100`, which is the widest of the
+ * three; the floor's own figure is the producer's and is at most two digits.
+ */
+.gutter {
+  flex: 0 0 auto;
+  width: 3ch;
+}
+
+/*
+ * The 40 px band the three labels are positioned inside, so a `bottom`
+ * percentage resolves against the **strip's** height rather than against the
+ * strip plus the room reserved under its baseline. It is the gutter's own
+ * mirror of `.field` below, and the two must stay the same height — which is
+ * why both read `--strip-height` rather than spelling 40 px twice.
+ */
+.gutterField {
+  position: relative;
+  height: var(--strip-height);
+  margin-bottom: var(--baseline-room);
+}
+
+.gutterTick {
+  position: absolute;
+  right: 0;
+  font-family: var(--font-data);
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-micro);
+  letter-spacing: var(--letter-spacing-micro);
+  color: var(--ink-secondary);
+  transform: translateY(50%);
+}
+
+.record {
+  position: relative;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+/*
+ * **The strip: 40 px of scale plus 4 px of room under its baseline.**
+ *
+ * The 4 px is reserved unconditionally rather than appearing with the first
+ * descender — a region whose height depended on whether the pass had skipped
+ * this security would step every time a split guard fired.
+ */
+.strip {
+  position: relative;
+  height: calc(var(--strip-height) + var(--baseline-room));
+}
+
+/*
+ * The band a column's own height is measured against — an empty layer whose
+ * only job is to be the containing block the floor rule and every bar take
+ * their percentages from.
+ */
+.field {
+  position: absolute;
+  inset-inline: 0;
+  bottom: var(--baseline-room);
+  height: var(--strip-height);
+}
+
+/*
+ * **One hairline at the `elevated` floor.** `--rule-soft` is this language's
+ * ink for a repeated divider — the rule is a reference the eye reads columns
+ * against rather than structure, and `--rule-strong` would make it the most
+ * emphatic mark in a region whose subject is the columns.
+ */
+.rule {
+  position: absolute;
+  inset-inline: 0;
+  height: 1px;
+  background: var(--rule-soft);
+}
+
+/*
+ * The 60-slot frame. **The frame is the baseline window every factor in a
+ * composite is ranked against**, and a store with fewer sessions fills the
+ * right-hand end of it — see `anomaly-history.ts`' header for why that is drawn
+ * rather than sized away.
+ */
+.slots {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(60, minmax(0, 1fr));
+}
+
+.slot {
+  position: relative;
+}
+
+/* One slot's own 40 px band, for the same reason `.field` exists. */
+.above {
+  position: absolute;
+  inset-inline: 0;
+  bottom: var(--baseline-room);
+  height: var(--strip-height);
+}
+
+/*
+ * A scored session's column — achromatic, in the secondary ink, 3 px wide and
+ * centred in its slot. `--ink-secondary` rather than `--ink-primary`: sixty of
+ * these is a texture, and at primary weight the strip would be the loudest
+ * thing on a page whose subject is one security's price.
+ */
+.bar {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: var(--column-width);
+  margin-left: calc(var(--column-width) / -2);
+  background: var(--ink-secondary);
+}
+
+/*
+ * **A scored zero is 1 px at the baseline, not nothing** — *unchanged is a
+ * figure and must be drawn*, which is `RelativePerformance`'s `.flat` one
+ * region up. Its height is declared here rather than inline, because `0%` of
+ * anything is 0 px and the mark has to survive its own figure.
+ */
+.zero {
+  height: 1px;
+}
+
+/*
+ * **The pass ran and this security got no score: a 2 px descender BELOW the
+ * baseline.** In the disabled ink and on the other side of the line, so it is
+ * structurally unconfusable with a short bar — which is the distinction a
+ * reader of this strip has to be able to make without reading a legend.
+ */
+.descender {
+  position: absolute;
+  bottom: 1px;
+  left: 50%;
+  width: var(--column-width);
+  margin-left: calc(var(--column-width) / -2);
+  height: 2px;
+  background: var(--ink-disabled);
+}
+
+/*
+ * **The tick that makes the strip and the list one record.**
+ *
+ * 1 px under the baseline beneath each named session's own column, so a reader
+ * can see which four of sixty the rows below are about. Without it the region
+ * is a picture and a list that happen to be adjacent — the score drawn twice —
+ * and with it they are one thing read two ways. It cannot collide with the
+ * descender above: a named session is one that carries a score, and a session
+ * that carries a score draws no descender.
+ */
+.tick {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: var(--column-width);
+  margin-left: calc(var(--column-width) / -2);
+  height: 1px;
+  background: var(--ink-primary);
+}
+
+/*
+ * The ladder — the oldest drawn session's date where the record begins, and
+ * the newest at the right edge. Its room is reserved whether or not either
+ * prints.
+ *
+ * **`overflow: hidden` is the BACKSTOP, and it is the second half of a repair
+ * whose first half is in the data.** `LADDER_LEFT_LABEL_MAX` is what stops the
+ * two labels ever meeting; this is what stops a label that somehow does
+ * overrun from widening the region. Review measured the unbackstopped version
+ * at **`scrollWidth 473` against `clientWidth 451`** in the one-session state —
+ * `Region` declares `overflow: auto`, so an absolutely-positioned `nowrap`
+ * label 38 px past the right edge made this the first horizontally-scrolling
+ * region on `/securities/:symbol`. A clip cannot do that at any width, for any
+ * date format, ever.
+ *
+ * It is the same backstop `.date` carries one band below, added here on the
+ * day the identical defect was found one element up.
+ */
+.ladder {
+  position: relative;
+  overflow: hidden;
+  height: var(--line-height-micro);
+  margin-top: var(--space-4);
+}
+
+.ladderTick {
+  position: absolute;
+  top: 0;
+  font-family: var(--font-data);
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-micro);
+  letter-spacing: var(--letter-spacing-micro);
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+/*
+ * The right-hand end is anchored to the edge rather than positioned by a
+ * percentage: the last column's centre is half a slot in from the right, and a
+ * label centred on it would overhang the region at 390.
+ */
+.ladderEnd {
+  right: 0;
+}
+
+/*
+ * --- Band three: the four named sessions ---
+ *
+ * Five tracks, left to right at 419 px: the glyph, the date, the dominant
+ * factor, the score and the band word. The figure columns are fixed in `ch` of
+ * the data face so the four rows' digits and words align into columns a reader
+ * can scan down; the factor takes what is left, because it is the one cell
+ * whose content is a word of variable length and the one that may be clipped
+ * without a figure being lost.
+ */
+.rows {
+  margin: var(--space-16) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/*
+ * **`6.5ch` for the date, measured rather than argued.** A first draft declared
+ * `4.5ch` — 33 px at 1440 — and `pnpm probe`'s own screenshot showed `Sep 11`
+ * overrunning its track into the factor beside it: `Sep 11xcess`, `Sep 10rice`.
+ * Nothing below a picture could see it, because a `nowrap` cell with no
+ * `overflow` spills rather than clipping and jsdom computes no width at all.
+ * `6.5ch` measures **47 px** in the shipped probe — `grid 16 47 244 22 58` at
+ * 1440 — against the 44 px the longest date (`Sep 11`, six glyphs of the data
+ * face at the dense size) actually takes. The figure is the probe's and not an
+ * arithmetic prediction from it; a first draft of this comment said 48, which
+ * is what `6.5 × 7.33` computes and is not what the browser resolved.
+ */
+.row {
+  display: grid;
+  grid-template-columns: auto 6.5ch minmax(0, 1fr) 3ch 8ch;
+  align-items: baseline;
+  gap: var(--space-8);
+  min-height: var(--line-height-dense);
+}
+
+.row + .row {
+  margin-top: var(--space-4);
+}
+
+/*
+ * **A held row is room and nothing else** — in the list, off the screen, and
+ * `aria-hidden` from the component. `visibility` rather than `display`, which
+ * is the entire point: the pitch is the pitch whether this security has one
+ * scored session or forty.
+ */
+.held {
+  visibility: hidden;
+}
+
+/*
+ * The direction glyph's cell. Its own width is the glyph's; the tint is
+ * `DirectionGlyph`'s and is the only hue in this region.
+ */
+.glyph {
+  font-size: var(--font-size-dense);
+  line-height: var(--line-height-dense);
+}
+
+/*
+ * `Dec 22` — no year, which is what this column has room for.
+ *
+ * **`overflow: hidden` is the backstop rather than the fit**: the track above
+ * is sized to the longest real date, and this is what makes the defect that
+ * sizing just repaired *unrepeatable* — a cell that cannot fit clips inside its
+ * own column instead of printing over the word beside it, which is how it got
+ * past every level below a screenshot the first time.
+ */
+.date {
+  overflow: hidden;
+  font-family: var(--font-data);
+  font-size: var(--font-size-dense);
+  line-height: var(--line-height-dense);
+  color: var(--ink-primary);
+  white-space: nowrap;
+}
+
+/*
+ * The dominant factor, at the micro size in the secondary ink — a word about
+ * the score rather than a figure, which is the distinction every absence in
+ * this product draws between words and digits.
+ *
+ * The two micro properties are **spelled rather than composed**:
+ * `composes: microLabel` followed by `text-transform: none` reads like an
+ * override and is not one, because `composes` concatenates class names and
+ * `type.module.css` lands later. `a-compose-never-carries-an-override` refuses
+ * the shape by name.
+ */
+.factor {
+  overflow: hidden;
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-dense);
+  letter-spacing: var(--letter-spacing-micro);
+  color: var(--ink-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * **The score, right-aligned and UNTINTED.** `AbnormalMove`'s own argument: the
+ * anomaly ramp measures under 2.2:1 as `color:` on both page grounds, and a
+ * figure tinted to match the band word beside it is the risk-meter reading the
+ * band's own rule exists to refuse.
+ */
+.score {
+  font-family: var(--font-data);
+  font-size: var(--font-size-dense);
+  line-height: var(--line-height-dense);
+  color: var(--ink-primary);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * **The band, as a plain lowercase word.** Never a chip, never the ramp —
+ * Gate 1 decision 7 and Story 8.3's precedent. `8ch` is `elevated`, the longest
+ * of the four.
+ */
+.band {
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-dense);
+  letter-spacing: var(--letter-spacing-micro);
+  color: var(--ink-secondary);
+  text-align: right;
+}
+
+/*
+ * --- Band four: the footer — Task 8.7.3's ---
+ *
+ * **Three lines reserved and no content.** Three rather than two because the
+ * reach clause, the floor date and the maximum are three claims and the longest
+ * of them wraps at 390.
+ */
+.footer {
+  margin: var(--space-12) 0 0;
+  min-height: calc(3 * var(--line-height-micro));
+}
+
+/*
+ * --- The region with nothing to draw ---
+ *
+ * The whole geometry, held and invisible, with one sentence in the room it
+ * holds. `RelativePerformance`'s two-box arrangement, and the second box is not
+ * a tidiness preference: a one-box version — `visibility: hidden` with a
+ * `visible` override on the same element — un-hides every reserved row along
+ * with the sentence, because `visibility` is inherited.
+ */
+.room {
+  position: relative;
+}
+
+.reserved {
+  visibility: hidden;
+}
+
+.nothingArrived {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: var(--font-size-dense);
+  line-height: var(--line-height-dense);
+}
+
+/*
+ * --- Below 37rem ---
+ *
+ * At 390 the region is 308 px wide and the probe resolves the strip's sixty
+ * tracks at 5 px each, so the 3 px column keeps its gap. What does not fit is
+ * the band word beside a **6.5ch** date and a 3ch score with `--space-8`
+ * between all five, so the **gap** tightens rather than a column being dropped:
+ * every one of the five carries a fact, and the one a reader came for is the
+ * score. (This comment reasoned about a `4.5ch` date until 2026-12-30; that
+ * width was the overprinting defect, not the design.)
+ */
+@media (width < 37rem) {
+  .row {
+    gap: var(--space-4);
+  }
+}

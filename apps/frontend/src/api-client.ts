@@ -1,7 +1,9 @@
 import {
+  type AnomalyHistoryResponse,
   type ApiError,
   type BarSeriesResponse,
   type HealthResponse,
+  isAnomalyHistoryResponse,
   isApiError,
   isBarSeriesResponse,
   isHealthResponse,
@@ -428,6 +430,50 @@ export function getRelationships(
   return apiRequest(
     "/market-data/relationships",
     isRelationshipsResponse,
+    options,
+  );
+}
+
+/**
+ * `GET /market-data/anomaly-history` — one security's own composite score,
+ * session by session, as the nightly passes stored it (Task 8.7.2).
+ *
+ * The **seventh** request shape, and a seventh call to `apiRequest` for the
+ * reason {@link getSecurities} writes out: the base URL, the five-second
+ * deadline, composing the caller's abort signal with it, reading the
+ * correlation id off a response the browser only lets us see because
+ * `exposedHeaders` names it, and the seven outcomes are each invisible at a
+ * call site.
+ *
+ * The predicate is `isAnomalyHistoryResponse`, imported from
+ * `packages/shared` beside the shape it checks. Read its header before
+ * interpreting an `unreadable-body` from this endpoint, because **two answers
+ * here look like failures and are not**: an empty `sessions` with **no
+ * `policy`** is *no nightly pass has ever run* — CI's and `marketpulse_bare`'s
+ * permanent state — and a present `policy` with score-less sessions is *passes
+ * ran and never scored this security*, which is every landmark's permanent
+ * state. Both are 200s and both are accepted; the region draws a different
+ * sentence for each.
+ *
+ * ## The symbol is a parameter and the route's own `asOf` is deliberately not
+ *
+ * `getRelationships`' own rule, unchanged: a browser knows a timezone and only
+ * the server knows the market date, so *the newest passes there are* is the
+ * only question this screen has. The parameter arrives at a call site when a
+ * replay has a clock to hand it.
+ */
+export function getAnomalyHistory(
+  symbol: string,
+  options?: ApiRequestOptions,
+): Promise<ApiResult<AnomalyHistoryResponse>> {
+  return apiRequest(
+    // `encodeURIComponent` because a ticker reaches this from the address bar
+    // and `/securities/%20` is a route this application serves: a raw
+    // interpolation would put an unencoded value in a query string, and the
+    // route's own `parseSymbol` must get the caller's input rather than a
+    // mangled version of it to refuse.
+    `/market-data/anomaly-history?symbol=${encodeURIComponent(symbol)}`,
+    isAnomalyHistoryResponse,
     options,
   );
 }

@@ -323,6 +323,24 @@ export {
   measuredWindow,
 } from "./measured-set.js";
 export type { MeasuredQualifier, MeasuredSet } from "./measured-set.js";
+// **`Anomaly history`'s read side** (Task 8.7.2) — the record strip's 60-slot
+// frame and its four per-column states, the fixed arity of the named list, and
+// the scale the printed floor rule is measured against. The same split as the
+// regions above: nothing here fetches and nothing here mints a score.
+export {
+  ANOMALY_HISTORY_ROWS,
+  ANOMALY_HISTORY_RULES,
+  ANOMALY_HISTORY_SLOTS,
+  LADDER_LEFT_LABEL_MAX,
+  RESERVED_ANOMALY_HISTORY,
+  anomalyHistory,
+} from "./anomaly-history.js";
+export type {
+  AnomalyHistory,
+  AnomalyHistoryRow,
+  AnomalyHistorySlot,
+  AnomalyHistorySlotKind,
+} from "./anomaly-history.js";
 export { barFraction, ladderClause, ladderTicks } from "./ranked-bar.js";
 export type { BarScaleStep, LadderTick } from "./ranked-bar.js";
 // **`Relative performance`'s read side** (Task 5.1.3) — three moves, two

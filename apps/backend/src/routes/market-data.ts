@@ -49,13 +49,20 @@ import type { FastifyPluginCallback } from "fastify";
 
 import {
   ADJUSTMENTS,
+  ANOMALY_BANDS,
   apiError,
+  BASELINE_LOOKBACK_SESSIONS,
+  COMPOSITE_DOMINANCE,
   MARKET_FEEDS,
+  PRICE_DIRECTIONS,
   PROVIDER_IDS,
   SECURITY_STATUSES,
   TIMEFRAMES,
 } from "@marketpulse/shared";
 import type {
+  AnomalyHistoryPolicyPayload,
+  AnomalyHistoryResponse,
+  AnomalyHistorySessionPayload,
   Bar,
   BarPayload,
   BarSeries,
@@ -71,6 +78,7 @@ import type {
   SeriesCoverage,
   SeriesCoveragePayload,
   SeriesProvenancePayload,
+  Ticker,
   TimeRange,
   TimeWindowPayload,
 } from "@marketpulse/shared";
@@ -85,10 +93,16 @@ import type { MarketData } from "../market-data.js";
 import type { RelationshipsCache } from "../relationships-cache.js";
 import { REPLAY_FEED } from "../replay-stream.js";
 import type { StoredCorrelationGeneration } from "../return-correlation-store.js";
+import { dominanceOf } from "../security-anomaly-history-store.js";
+import type {
+  SecurityAnomalyHistory,
+  SecurityAnomalyHistoryStore,
+  StoredCompositePolicyFigures,
+} from "../security-anomaly-history-store.js";
 import type { SecuritiesRepository } from "../securities.js";
 import { createSeriesCache, seriesCacheControl } from "../series-cache.js";
 import type { SeriesCache } from "../series-cache.js";
-import { parseSeriesRequest } from "../series-request.js";
+import { parseSeriesRequest, parseSymbol } from "../series-request.js";
 import type { SeriesRequestQuery } from "../series-request.js";
 import { serveSeries } from "../serve-series.js";
 
@@ -507,6 +521,190 @@ const relationshipsSchema = {
   },
 };
 
+// ---------------------------------------------------------------------------
+// GET /market-data/anomaly-history — the response schema (Task 8.7.2).
+//
+// The **fourth** route in this namespace, and the first whose subject is one
+// security across many sessions. It is here rather than in a file of its own
+// for the reason the second and third are: `/market-data` is the namespace as
+// well as a resource (`MARKET-DATA-API.md` §1), a schema belongs beside the
+// route that serves it, and splitting would put a fourth registration of one
+// namespace in `index.ts`.
+//
+// ## The `satisfies` guard, applied twice more — and `policy` is the one key
+// ## the required list deliberately omits
+//
+// `/market-data/relationships`' own departure from the derived-`required`
+// idiom, for exactly its reason: `required: Object.keys(...)` would mark
+// `policy` required, and a required property the handler omits is a runtime
+// 500 — which is **every response from a store that has never run a pass**,
+// i.e. every response on CI and on every laptop before the first
+// `pnpm baselines`.
+//
+// `sessions` **is** listed: it is always sent, empty where no pass has ever
+// run, because an absent array would give that state a second spelling.
+//
+// ## Four optional numbers and no nullable ones
+//
+// Every optional figure on a session is expressed by **omitting the
+// property**. `routes/securities.ts` measured a `null` under a declared
+// `"string"` reaching the wire as `""`; the `"number"` case is worse and is why
+// this body has no nullable number anywhere — a `null` score would arrive as
+// **`0`**, which is a plausible composite drawn as a 0-height column with a
+// `normal` word beside it rather than as a visible absence.
+
+const anomalyHistorySessionProperties = {
+  observedAt: { type: "string" },
+  score: { type: "number" },
+  band: { type: "string", enum: ANOMALY_BANDS },
+  max: { type: "number" },
+  dominant: { type: "string", enum: COMPOSITE_DOMINANCE },
+  direction: { type: "string", enum: PRICE_DIRECTIONS },
+  // `true` or absent. Declared `boolean` because JSON schema has no `true`
+  // type; the predicate at the wire's end refuses a `false`.
+  policyBreak: { type: "boolean" },
+} satisfies Record<keyof AnomalyHistorySessionPayload, JsonSchemaProperty>;
+
+const anomalyHistorySessionSchema: JsonSchemaProperty = {
+  type: "object",
+  properties: anomalyHistorySessionProperties,
+  // A literal of the one key that is always present. See the note above: every
+  // other member is absent on a session the pass ran without scoring this
+  // security, which is AC 1's second state and an ordinary answer.
+  required: ["observedAt"],
+};
+
+const anomalyHistoryPolicyProperties = {
+  priceWeight: { type: "number" },
+  excessWeight: { type: "number" },
+  volumeWeight: { type: "number" },
+  elevatedFloor: { type: "number" },
+  highFloor: { type: "number" },
+  extremeFloor: { type: "number" },
+} satisfies Record<keyof AnomalyHistoryPolicyPayload, JsonSchemaProperty>;
+
+const anomalyHistoryProperties = {
+  symbol: { type: "string" },
+  sessions: { type: "array", items: anomalyHistorySessionSchema },
+  policy: {
+    type: "object",
+    properties: anomalyHistoryPolicyProperties,
+    required: Object.keys(anomalyHistoryPolicyProperties),
+  },
+  disagreed: { type: "number" },
+  sessionCap: { type: "number" },
+} satisfies Record<keyof AnomalyHistoryResponse, JsonSchemaProperty>;
+
+const anomalyHistorySchema = {
+  response: {
+    200: {
+      type: "object",
+      properties: anomalyHistoryProperties,
+      // See the note above: a literal, and `policy` is not in it.
+      required: ["symbol", "sessions", "disagreed", "sessionCap"],
+    },
+    400: apiErrorSchema,
+    404: apiErrorSchema,
+    503: apiErrorSchema,
+    500: apiErrorSchema,
+  },
+};
+
+/**
+ * **How deep the record goes, and it is DERIVED rather than chosen.**
+ *
+ * `BASELINE_LOOKBACK_SESSIONS` — the 60 trading sessions every factor in a
+ * composite is ranked against. The strip is a record of how unusual each
+ * session was *against that window*, so the window is the right frame: a cap of
+ * 90 would draw columns whose own baselines no longer overlap, and a cap of 20
+ * would hide a third of the evidence each score was taken over.
+ *
+ * It is on the wire as {@link AnomalyHistoryResponse.sessionCap} so a reader
+ * can tell *this is all there is* from *this is all we asked for*, and the
+ * depth a surface states is the **counted** `sessions.length` rather than this.
+ */
+export const ANOMALY_HISTORY_SESSION_CAP = BASELINE_LOOKBACK_SESSIONS;
+
+/**
+ * One security's history, as the wire carries it.
+ *
+ * **The absence is the shape rather than a field**: a store with no pass sends
+ * `{ symbol, sessions: [], disagreed: 0, sessionCap }` and **no `policy`**, so
+ * *we have never scored anything* and *we scored sessions and never this
+ * security* are two different bodies rather than one body with a zero in it.
+ *
+ * **`policyBreak` is derived here**, against the newest carried pass's own six
+ * figures — Gate 1 decision 1: the policy identity is derived from the pass row
+ * rather than stamped, because a version label would say two rows differ where
+ * the parameters say **how**. Measured: one policy tuple has ever existed, so
+ * the flag is absent on every session this product has ever written.
+ */
+export function toAnomalyHistoryResponse(
+  symbol: Ticker,
+  history: SecurityAnomalyHistory,
+): AnomalyHistoryResponse {
+  const [newest] = history.sessions;
+
+  return {
+    symbol,
+    sessions: history.sessions.map((session) => ({
+      observedAt: session.observedAt.toISOString(),
+      ...(session.outcome?.scored === true
+        ? {
+            // The minted outcome's own figures. Never the stored columns —
+            // `security-anomaly-history-store.ts`' header, and
+            // `a-stored-composite-is-minted-from-its-answers`.
+            score: session.outcome.score,
+            band: session.outcome.band,
+            max: session.outcome.max,
+            dominant: dominanceOf(session.outcome.contributing),
+          }
+        : {}),
+      ...(session.direction === undefined
+        ? {}
+        : { direction: session.direction }),
+      ...(newest !== undefined && !samePolicy(newest.policy, session.policy)
+        ? { policyBreak: true as const }
+        : {}),
+    })),
+    ...(newest === undefined
+      ? {}
+      : {
+          policy: {
+            priceWeight: newest.policy.priceWeight,
+            excessWeight: newest.policy.excessWeight,
+            volumeWeight: newest.policy.volumeWeight,
+            elevatedFloor: newest.policy.elevatedFloor,
+            highFloor: newest.policy.highFloor,
+            extremeFloor: newest.policy.extremeFloor,
+          },
+        }),
+    disagreed: history.disagreed,
+    sessionCap: ANOMALY_HISTORY_SESSION_CAP,
+  };
+}
+
+/**
+ * Do two passes agree about the weights and the band floors?
+ *
+ * All six compared rather than a subset: a weight change moves what a score
+ * *means* and a floor change moves what its *word* means, and a reader
+ * comparing two columns is reading both.
+ */
+function samePolicy(
+  left: StoredCompositePolicyFigures,
+  right: StoredCompositePolicyFigures,
+): boolean {
+  return (
+    left.priceWeight === right.priceWeight &&
+    left.excessWeight === right.excessWeight &&
+    left.volumeWeight === right.volumeWeight &&
+    left.elevatedFloor === right.elevatedFloor &&
+    left.highFloor === right.highFloor &&
+    left.extremeFloor === right.extremeFloor
+  );
+}
+
 /**
  * The instant a request asked about, or the refusal to serve it.
  *
@@ -634,6 +832,20 @@ export interface MarketDataRouteDependencies {
   readonly relationships: Pick<RelationshipsCache, "generationAsOf">;
 
   /**
+   * One security's own stored composite scores, session by session (Task
+   * 8.7.2), which `GET /market-data/anomaly-history` serves.
+   *
+   * **Required rather than optional**, which is `relationships`' own precedent
+   * and the stronger contract by one failure mode: a defaulted reader is a
+   * route that answers *no pass has ever run* on a deployment whose store is
+   * full of them, and that body is indistinguishable on screen from the truth.
+   *
+   * Narrowed to the one method this route calls, so the dependency says what it
+   * uses and a test needs one stub function.
+   */
+  readonly anomalyHistory: Pick<SecurityAnomalyHistoryStore, "readHistory">;
+
+  /**
    * The universe, for the one question this route asks of it.
    *
    * Narrowed to `findSecurity` rather than taking the whole repository, so the
@@ -754,6 +966,7 @@ export function createMarketDataRoutes(
     bars,
     securities,
     relationships,
+    anomalyHistory,
     now = () => new Date(),
     cache = createSeriesCache(),
   } = dependencies;
@@ -1059,6 +1272,130 @@ export function createMarketDataRoutes(
         }
 
         return reply.code(200).send(toRelationshipsResponse(generation));
+      },
+    );
+
+    // `GET /market-data/anomaly-history` — one security's own composite score,
+    // session by session, as the nightly passes stored it (Task 8.7.2).
+    //
+    // ## The status table
+    //
+    // | Situation                                       | Answer |
+    // | ----------------------------------------------- | ------ |
+    // | No symbol, a repeated one, or a malformed one   | 400 `BAD_REQUEST`, `parseSymbol`'s own sentence |
+    // | An `asOf` that is not one readable instant      | 400 `BAD_REQUEST`, `parseAsOf`'s own sentence |
+    // | Symbol is not a security we know                | 404 `NOT_FOUND` |
+    // | No pass at or before the instant                | 200, **no `policy`** and an empty `sessions` |
+    // | Passes ran and never scored this security       | 200, a `policy` and score-less sessions |
+    // | Passes ran and scored it                        | 200, both |
+    // | The database is unavailable                     | 503 `SERVICE_UNAVAILABLE` |
+    // | Anything uncaught                               | 500 `INTERNAL_ERROR`, never the thrown message |
+    //
+    // **The 404 is about the SECURITY and never about the data**, which is
+    // `/market-data/bars`' own rule and the reason the universe is asked first:
+    // a security we track with nothing scored is an honest 200, and a 404 there
+    // would be a claim that the symbol does not exist.
+    //
+    // ## No `querystring` schema, which is this file's own settled decision
+    //
+    // `/market-data/bars`' note carries the measurement and it applies
+    // unchanged: ajv would refuse a repeated key in **Fastify's** error shape
+    // and vocabulary before the handler ran, leaving `parseSymbol`'s own
+    // sentences as dead code for exactly the inputs they were written for.
+    //
+    // ## No `Cache-Control`, and therefore no `ETag`
+    //
+    // `/market-data/relationships`' own reasoning, and the data behind this one
+    // moves on the same schedule: the freshness lifetime it would want is
+    // *until tonight's pass*, which is a calendar question this task has no
+    // measurement for. **The condition for deriving one: the first reader of
+    // this route that is not one request per security page.**
+    app.get<{
+      Querystring: { readonly symbol?: unknown; readonly asOf?: unknown };
+    }>(
+      "/market-data/anomaly-history",
+      { schema: anomalyHistorySchema },
+      async (request, reply) => {
+        // **Read once and passed everywhere**, which is `/market-data/bars`'
+        // rule: two readings is how one request gets answered as of two
+        // different moments.
+        const instant = now();
+
+        const symbol = parseSymbol(request.query.symbol);
+
+        if ("refusal" in symbol) {
+          // At `info` with the machine-readable reason: a refused request is
+          // ordinary traffic and the client's mistake, and Task 1.7.1's
+          // property is that a healthy server is silent at `warn`.
+          request.log.info(
+            { reason: symbol.refusal.reason },
+            "anomaly-history request refused",
+          );
+
+          return reply
+            .code(400)
+            .send(apiError("BAD_REQUEST", symbol.refusal.message, request.id));
+        }
+
+        const asOf = parseAsOf(request.query.asOf, instant);
+
+        if ("refusal" in asOf) {
+          request.log.info(
+            { asOf: request.query.asOf },
+            "anomaly-history request refused",
+          );
+
+          return reply
+            .code(400)
+            .send(apiError("BAD_REQUEST", asOf.refusal, request.id));
+        }
+
+        // The universe first, for `/market-data/bars`' stated reason: a 404
+        // must not depend on whether the store happens to hold anything, and
+        // asking in the other order is how that gets inverted by accident.
+        const security = await throughDatabase("The market-data store", () =>
+          securities.findSecurity(symbol.value),
+        );
+
+        if (security === undefined) {
+          request.log.info(
+            { symbol: symbol.value },
+            "anomaly history requested for unknown security",
+          );
+
+          return reply
+            .code(404)
+            .send(
+              apiError(
+                "NOT_FOUND",
+                unknownSecurityMessage(symbol.value),
+                request.id,
+              ),
+            );
+        }
+
+        const history = await throughDatabase("The composite store", () =>
+          anomalyHistory.readHistory(
+            symbol.value,
+            asOf.atOrBefore,
+            ANOMALY_HISTORY_SESSION_CAP,
+          ),
+        );
+
+        // **The disagreement count is logged as well as sent.** On the wire it
+        // is what a test and a browser can see; here it is the one line an
+        // operator would want, because a non-zero figure is a rollback rather
+        // than a data fault and nothing on screen says which.
+        if (history.disagreed > 0) {
+          request.log.warn(
+            { symbol: symbol.value, disagreed: history.disagreed },
+            "stored composites did not re-mint from their own answers",
+          );
+        }
+
+        return reply
+          .code(200)
+          .send(toAnomalyHistoryResponse(symbol.value, history));
       },
     );
 

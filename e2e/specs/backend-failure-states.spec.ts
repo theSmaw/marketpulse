@@ -10,6 +10,7 @@ import {
 } from "../support/app.js";
 import { expectNoAxeViolations } from "../support/axe.js";
 import {
+  ANOMALY_HISTORY_ROUTE_PATTERN,
   BARS_ROUTE_PATTERN,
   HEALTH_ROUTE_PATTERN,
   SECURITIES_ROUTE_PATTERN,
@@ -188,10 +189,20 @@ test("the whole backend down is one failure in six voices, and no global error s
   //
   // It is deliberately the Security Explorer: five of the six surfaces are
   // only ever on one screen together here.
+  //
+  // **FOUR patterns since Task 8.7.2, and the fourth is why this list is a
+  // list rather than a count.** `Anomaly history` added a fourth request to
+  // this screen, and until the pattern below existed this test aborted three
+  // of four — so the sentence above (*every request this application makes*)
+  // was false, and the one region being answered by a live backend while the
+  // rest of the screen was photographed dead was the newest one. A request
+  // added to this route owes an entry here in the same change; nothing
+  // mechanical can tell you that, which is what the comment is for.
   for (const pattern of [
     HEALTH_ROUTE_PATTERN,
     SECURITIES_ROUTE_PATTERN,
     BARS_ROUTE_PATTERN,
+    ANOMALY_HISTORY_ROUTE_PATTERN,
   ])
     await page.route(pattern, (route) => route.abort("connectionrefused"));
 
@@ -230,6 +241,27 @@ test("the whole backend down is one failure in six voices, and no global error s
     readable(volume, "No volume to draw. The Price region says why."),
   ).toBeVisible();
   await expect(volume.getByRole("button")).toHaveCount(0);
+
+  // **And `Anomaly history` speaks** (Task 8.7.2), which is the only state on
+  // any machine where its `failed` arm is reachable at all: a store with no
+  // pass draws the identical geometry under a different name for a different
+  // reason, so this spec is the one place the request failing is told apart
+  // from the data being absent.
+  //
+  // It offers **no retry**, deliberately and unlike the two above: the rest of
+  // the page is drawn from other requests, so this costs a reader a sentence
+  // rather than a region, and a third `Try again` would break the two-named-
+  // controls assertion ten lines below by adding a third voice to one failure.
+  //
+  // The explicit timeout is `useWaited`'s own 2,000 ms floor rather than
+  // flakiness insurance: the region deliberately holds a titled empty box for
+  // two seconds before saying anything, so an assertion inside that window
+  // would be asserting about the reservation.
+  const anomalyHistory = page.getByRole("region", { name: "Anomaly history" });
+  await expect(
+    readable(anomalyHistory, "No scored sessions to show."),
+  ).toBeVisible({ timeout: 10_000 });
+  await expect(anomalyHistory.getByRole("button")).toHaveCount(0);
 
   // **Two retries, because there are two failures, and they are named apart.**
   // `SEARCH-AND-SELECTION.md` §6's rule is *one retry per failure per screen,

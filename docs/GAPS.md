@@ -10022,3 +10022,120 @@ pair.
 **Owner: the first story that composes a claim from more than two findings** —
 a condition rather than a story number, and the most likely occasion is Epic
 9's filing evidence arriving as a third `kind` the composer can read.
+
+---
+
+## `Anomaly history` is 268 px in every state because a person read a probe, and the one defect that proves it matters was invisible to 2,533 passing tests
+
+Added 2026-12-30 by Task 8.7.2, and written by the orchestrator rather than the
+implementer because the second half is about the implementer's own change.
+
+The region reserves its room band by band — never a `min-height` — and probes
+**268 px at all four widths** (419×268 / 446×268 / 318×268 / 308×268) and
+**268 px again** across its `Scored`, `PassRanAndNeverScored` and `NeverScored`
+stories at 1440 and 390. That is `Relative performance`'s discipline one region
+down, and it matters here for the reason it mattered there: this region sits in
+a rail whose siblings reserve room for each other, so a region that changes
+height with its content steps the whole lower page.
+
+**Nothing mechanical holds any of it.** jsdom computes no layout, so a region
+that silently grew by 40 px would pass every unit and component test in this
+repository.
+
+**The worked example is this task's own first draft, and it is the best
+argument in this entry.** The date cell was sized `4.5ch` ≈ 33 px against a
+`Sep 11` that takes 44 px, and a `nowrap` cell with no `overflow` **spills
+rather than clips** — so the region rendered `Sep 11xcess` and `Sep 10rice`,
+the date overprinting the factor word, **at every width**. At that moment:
+**2,533 frontend tests passed, `pnpm lint` was green, and `pnpm invariants`
+held at 112.** It was found by looking at a screenshot. Repaired to `6.5ch`
+with `overflow: hidden` as a backstop.
+
+**Re-measure:** `pnpm probe /securities/NVDA --within "Anomaly history"` at
+`--widths 1440,1024,768,390`, then at
+`--viewports 1440x900,1440x680,1440x500,390x780`, and **read the screenshots**
+rather than only the box figures — the defect above was in the figures too
+(the cell was the width it was told to be) and only the picture showed the
+overprint.
+
+**Owner: the next change to `AnomalyHistory.module.css` or to the rail's grid
+in `SecurityExplorer.module.css`** — a condition, not a story number, and
+either one can move this figure without any test noticing.
+
+---
+
+## `policyBreak` reaches the browser and is read by nothing — the third instance of a shape this epic keeps producing
+
+Added 2026-12-30 by Task 8.7.2, verified by grep rather than taken from a
+report: `apps/backend/src/routes/market-data.ts:667` derives it, and
+`packages/shared/src/anomaly-history-response.ts` types it (`readonly
+policyBreak?: true`) and validates it — and **no file under
+`apps/frontend/src` mentions it at all.**
+
+So a session scored under weights or band floors that differ from the reading
+bundle's is marked on the wire, correctly, and the region draws nothing
+different for it. **This is not a defect**: it is Task 8.7.2 landing the
+producer and Task 8.7.4 owning the reader, which is the right order — the flag
+is cheap to derive while the pass row is already being read, and inventing a
+treatment for it before the ADR that decides what a break _means_ would be
+deciding it twice.
+
+**It is the third time this epic has produced this exact shape**, which is why
+it is written down rather than assumed: `EvidenceLedger`'s `stale` rendering
+(Story 8.2) and `SynthesisView.stale` (Story 8.6) are both correct code with no
+reachable call site, each found by a later story going to use it. The
+difference here is that this one is **named in advance with its reader's task
+number**, which is the only thing that stops it becoming the fourth.
+
+**And the state is unreachable on every machine that exists**, which is why no
+test covers the drawn half: one policy tuple has ever been written
+(`40/35/25 · 32/63/73`), so `policyBreak` is `false` on all 8,235 local rows and
+on every deployed row. Producing it needs a store seeded with two policies.
+
+**Re-measure:**
+`grep -rn "policyBreak" apps/frontend/src` — zero matches is the current,
+deliberate state. Discharged when that grep returns a line **and** the region
+draws something a reader can act on.
+
+**Owner: Task 8.7.4**, which writes ADR 0052 and owns what a break says.
+
+---
+
+## No gated machine will ever draw a single column of `Anomaly history`, and the deployment has never drawn one either
+
+Added 2026-12-30 by Task 8.7.2. This is `ANOMALY.md` §0's standing shape
+arriving at the last region on the security page, and it is sharper here than
+anywhere before it because **the region's subject IS the depth**.
+
+Measured, per store, rather than inferred:
+
+| Store                   | `session_composite_scores`                            | What this region draws                        |
+| ----------------------- | ----------------------------------------------------- | --------------------------------------------- |
+| CI / `marketpulse_bare` | **0 rows, 0 sessions**                                | the honest-absence state, **permanently**     |
+| this developer's store  | 8,235 rows, **17 sessions** (2026-08-14 … 2026-09-11) | the only machine that has ever drawn a column |
+| the deployment          | unreadable — no route, Entra-only auth                | **nobody has ever looked**                    |
+
+Three consequences worth separating, because they are usually collapsed:
+
+1. **CI's absence is permanent and structural**, not a gap waiting to close:
+   zero bars, no provider, no composite generation. Every browser arm a gate
+   runs proves the _empty_ region and nothing else.
+2. **The deployed figure quoted throughout this story — ~40 sessions — is
+   arithmetic from `0017`'s landing date, not a measurement.** There is no
+   route reporting the table's distinct-session count and the deployed database
+   offers no password authentication, so AC 2's own figures are unchecked on
+   the one store with a real history.
+3. **`LIVE-REHEARSAL.md` carries no row for Story 8.7 at all** (grep confirms
+   the only `8.7` in that file is `Task 3.8.7`, unrelated), and **Epic 8 is not
+   registered in `REHEARSAL_LEDGER_EPICS`**, so the mechanical gate that
+   refuses an epic's close over an unwatched rehearsal row does not know this
+   epic exists. That is Story 8.8's job and it does not make the row less owed.
+
+**Re-measure:** `select count(distinct observed_at) from
+session_composite_scores;` on whichever store you are claiming about, and name
+the store beside the figure. For the deployment, the honest answer today is
+_unknown_, and saying so is the entry.
+
+**Owner: the first sitting that opens `/securities/:symbol` on the deployed
+product**, plus **Story 8.8** for the ledger row and the epic registration — a
+condition and a named job, not a date.

@@ -657,28 +657,29 @@ describe("the Security Explorer shell", () => {
     // **Three since Task 5.2.3**, down from four: `Abnormal-move indicators`
     // draws the 5-minute return and its sentence is deleted rather than
     // amended, which is §71.3's judgement for the fourth time on this screen.
-    expect(screen.getAllByText(/^Filled by /)).toHaveLength(3);
+    // **TWO since Task 8.7.2**, down from three: `Anomaly history` draws its
+    // own record strip and four named sessions, and its sentence is deleted
+    // rather than amended for Gate 1 decision 5's reason — both halves of it
+    // became false in the same change (the region draws every scored session
+    // rather than only the unusual ones, and makes no claim against today).
+    expect(screen.getAllByText(/^Filled by /)).toHaveLength(2);
 
     expect(
       screen.getByText("Filled by Epic 9 — Corporate Filing Evidence"),
     ).toBeTruthy();
 
-    // **`Anomaly history` and `Connected securities` name a CONDITION rather
-    // than an epic — two of the three placeholders now, where until Story
-    // 6.5's own close only `Anomaly history` did** (Task 5.7.4, then Story
-    // 6.5's Open Decision 5). Each named an epic until that epic's own close
-    // found it stale: `Anomaly history` named Epic 5, which closed without
-    // filling it; `Connected securities` named Epic 6, which Story 6.5 — the
-    // fifth of Epic 6's nine — does not fill either. A placeholder promising
-    // a region to an epic goes stale the day the epic ships, and both of
-    // these did. The condition is asserted rather than the epic for the same
-    // reason the product states it: there is no later date at which either
-    // sentence becomes false by itself.
-    expect(
-      screen.getByText(
-        "Filled by the first story that needs a score for this security from more than one past session",
-      ),
-    ).toBeTruthy();
+    // **`Connected securities` names a CONDITION rather than an epic — ONE of
+    // the two placeholders now** (Story 6.5's Open Decision 5). It named Epic 6
+    // until that story's own close found it stale, which is the same staleness
+    // Task 5.7.4 found for `Anomaly history` — a placeholder promising a region
+    // to an epic goes stale the day the epic ships. The condition is asserted
+    // rather than the epic for the same reason the product states it: there is
+    // no later date at which the sentence becomes false by itself.
+    //
+    // **`Anomaly history`'s own condition is no longer asserted because the
+    // region no longer has a placeholder** (Task 8.7.2) — the condition fired
+    // and the region filled, which is the one way out of this list that is not
+    // staleness.
     expect(
       screen.getByText(
         "Filled by the first story that reads one security’s own strongest relationships, rather than the whole night’s retained set",
@@ -713,10 +714,15 @@ describe("the Security Explorer shell", () => {
     // height moves two other regions. The fourth's sentence had a second
     // reason to go — it promised a score out of 100, which is Story 5.6's and
     // is deliberately absent from the figure underneath it.
+    // **And `Anomaly history` left it on 2026-12-29** (Task 8.7.2), which makes
+    // **five**: its sentence was deleted rather than amended for Gate 1
+    // decision 5's reason — *"Every earlier occasion this security behaved
+    // unusually, so today can be read against its own past"* had both halves
+    // go false at once, because the region draws every scored session rather
+    // than only the unusual ones and makes no claim against today at all.
     for (const opening of [
       "Which securities move with this one",
       "Primary-source evidence from SEC EDGAR",
-      "Every earlier occasion this security",
       "The securities MarketPulse follows",
     ]) {
       expect(screen.getAllByText(new RegExp(opening))).toHaveLength(1);
