@@ -341,6 +341,19 @@ export type {
   AnomalyHistorySlot,
   AnomalyHistorySlotKind,
 } from "./anomaly-history.js";
+// **What that region HOLDS, and what it does not** (Task 8.7.3) — AC 2's four
+// denominator clauses and AC 6's three distinct absences. A new module rather
+// than a third reader of `measured-set.ts`: that one's population is securities
+// at one instant and this one's is sessions for one security, and its reach
+// clause adds an observation interval a session's close must never be given.
+export {
+  NOTHING_SCORED_YET,
+  NO_SCORED_SESSIONS,
+  landmarkNotScored,
+  scoredSessions,
+  scoredSessionsBound,
+} from "./scored-sessions.js";
+export type { ScoredSessionsAccount } from "./scored-sessions.js";
 export { barFraction, ladderClause, ladderTicks } from "./ranked-bar.js";
 export type { BarScaleStep, LadderTick } from "./ranked-bar.js";
 // **`Relative performance`'s read side** (Task 5.1.3) — three moves, two

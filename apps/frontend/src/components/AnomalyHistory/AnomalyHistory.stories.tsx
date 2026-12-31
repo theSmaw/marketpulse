@@ -3,6 +3,7 @@ import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
 import {
   ANOMALY_BAND_FLOORS,
   FACTOR_WEIGHTS,
+  toTicker,
   type AnomalyHistoryPolicyPayload,
   type AnomalyHistorySessionPayload,
 } from "@marketpulse/shared";
@@ -202,16 +203,68 @@ export const OneSession: Story = {
 };
 
 /**
- * **A landmark, or a security the split guard refuses in every session**:
- * passes ran and this one was scored in none of them, so the strip is sixty
- * slots of which seventeen carry a descender and the list is four held rows.
+ * **A landmark**: passes ran and this one was scored in none of them, so the
+ * strip is sixty slots of which seventeen carry a descender and the list is
+ * four held rows.
+ *
+ * **Band 4 says WHY, and it is not a refusal** (Task 8.7.3, Gate 1 decision 4).
+ * The fifteen funds are out of population — `0017` §7 scores the 501 equities
+ * alone — so `Not scored · no sector to compare` stands where a security the
+ * split guard refused would have nothing to say. Whether a security is one of
+ * them is `excessMoveReference`'s answer about the `security` prop's own
+ * `kind`, never a ticker list, which is why the row below is a real
+ * `index_etf` rather than a symbol string.
  */
 export const PassRanAndNeverScored: Story = {
   args: {
     symbol: "SPY",
+    security: {
+      symbol: toTicker("SPY"),
+      name: "SPDR S&P 500 ETF Trust",
+      exchange: "ARCA",
+      kind: "index_etf",
+      sector: null,
+      industry: null,
+      status: "active",
+      cik: null,
+    },
     view: {
       state: "scored",
       symbol: "SPY",
+      sessions: SEVENTEEN.map((session) => ({
+        observedAt: session.observedAt,
+      })),
+      policy: POLICY,
+      disagreed: 0,
+      sessionCap: 60,
+    },
+  },
+};
+
+/**
+ * **An equity the split guard refuses in every session** — the same drawing as
+ * the landmark above and a **different** band 4: the count says `none` and
+ * there is no reason to give, because *the factors had nothing to work with*
+ * and *the question does not arise* are different facts.
+ *
+ * Real for the eleven securities below ADR 0047's 2,500-sample floor.
+ */
+export const ScoredNeverThisEquity: Story = {
+  args: {
+    symbol: SYMBOL,
+    security: {
+      symbol: toTicker(SYMBOL),
+      name: "NVIDIA Corporation",
+      exchange: "NASDAQ",
+      kind: "equity",
+      sector: "technology",
+      industry: "Semiconductors",
+      status: "active",
+      cik: null,
+    },
+    view: {
+      state: "scored",
+      symbol: SYMBOL,
       sessions: SEVENTEEN.map((session) => ({
         observedAt: session.observedAt,
       })),
