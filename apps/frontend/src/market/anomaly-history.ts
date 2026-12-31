@@ -254,7 +254,23 @@ function emptySlots(): readonly AnomalyHistorySlot[] {
  * agreeing.
  *
  * `elevatedFloor` is this bundle's own only here, because there is no pass row
- * to read one off — and nothing is drawn against it, since no column is.
+ * to read one off. ~~And nothing is drawn against it, since no column is.~~ —
+ * **false since 2026-12-30, and swept here by Task 8.7.3 rather than left for
+ * somebody to find.** That half was true while the empty state hid its whole
+ * geometry behind `visibility: hidden`; the Product Owner's call that the
+ * empty state must draw the **instrument** made the floor rule and its printed
+ * figure visible, so this constant is now **on screen** in the one state every
+ * gated machine is permanently in.
+ *
+ * It stays this bundle's own, which is the right answer and is now a decision
+ * rather than a technicality: there is no pass row, so there is no producer's
+ * figure to prefer, and `ANOMALY_BAND_FLOORS.elevated` is the floor this
+ * bundle **would** apply. It is a claim about our policy rather than about
+ * data, which is why ADR 0029's defer rule does not bite — and if the shipped
+ * floors and a future pass's ever diverge, the drawn state has no pass to
+ * disagree with. **Condition for revisiting: the first absence state that can
+ * reach a pass row at all**, which would be a body carrying a `policy` and no
+ * sessions, a shape the wire contract does not currently allow.
  */
 export const RESERVED_ANOMALY_HISTORY: AnomalyHistory = {
   slots: emptySlots(),

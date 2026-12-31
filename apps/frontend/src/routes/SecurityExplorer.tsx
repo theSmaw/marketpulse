@@ -4,7 +4,10 @@ import { useNavigate } from "react-router";
 import type { LiveFeedView } from "../market/index.js";
 
 import { AbnormalMove } from "../components/AbnormalMove/AbnormalMove.js";
-import { AnomalyHistory } from "../components/AnomalyHistory/AnomalyHistory.js";
+import {
+  AnomalyHistory,
+  AnomalyHistoryMeta,
+} from "../components/AnomalyHistory/AnomalyHistory.js";
 import { BarSeriesPanel } from "../components/BarSeriesPanel/BarSeriesPanel.js";
 import { Button } from "../components/Button/Button.js";
 import { InvestigationChecklist } from "../components/InvestigationChecklist/InvestigationChecklist.js";
@@ -933,8 +936,27 @@ export function SecurityExplorer({
            * `Connected securities` and `Relevant filings` — which is AC 5's own
            * count and the comparison Task 4.7.11's routed finding asks for.
            */}
-          <Region name="Anomaly history">
-            <AnomalyHistory symbol={symbol} view={anomalyHistoryView} />
+          <Region
+            name="Anomaly history"
+            meta={
+              <AnomalyHistoryMeta symbol={symbol} view={anomalyHistoryView} />
+            }
+          >
+            {/*
+             * **`security` is for the landmark sentence alone** (Task 8.7.3),
+             * and it is the third reader of this one resolved row — the second
+             * being `Relative performance` above, whose own comment records the
+             * repair the next one should take. The fifteen funds have no
+             * stored composite at all and never will (`0017` §7), so they get
+             * their own sentence rather than reading as forty refusals, and
+             * whether this is one of them is `excessMoveReference`'s answer
+             * about `Security.kind` rather than a ticker list.
+             */}
+            <AnomalyHistory
+              symbol={symbol}
+              security={found}
+              view={anomalyHistoryView}
+            />
           </Region>
 
           {/*

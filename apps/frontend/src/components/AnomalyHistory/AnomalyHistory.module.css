@@ -33,16 +33,60 @@
 }
 
 /*
- * --- Band one: the population and reach sentences — Task 8.7.3's ---
+ * --- Band one: the depth, this security's own count, and the reach ---
  *
- * **Two lines reserved and no content.** AC 2 asks for four clauses — the
- * depth, the reach, the floor date and the maximum — and the room they need is
- * two lines at 419 px. Reserved here so that filling it does not step the lower
- * page a second time; `MARKET-OVERVIEW.md` §1.4's trigger fires once for this
- * region rather than once per task.
+ * **Two lines reserved by Task 8.7.2 and filled by 8.7.3**, which is why
+ * `min-height` survives the fill rather than being replaced by the content's
+ * own height: the sentence is one line at 1440 and two at 390, and a band sized
+ * to its content would make the region two heights. `MARKET-OVERVIEW.md`
+ * §1.4's trigger fired once for this region rather than once per task.
+ *
+ * The micro properties are **spelled rather than composed**, which is `.factor`
+ * below's own recorded reason: `composes: microLabel` followed by an override
+ * reads like one and is not, because `composes` concatenates class names and
+ * `type.module.css` lands later. `a-compose-never-carries-an-override` refuses
+ * the shape by name.
  */
 .population {
+  margin: 0;
   min-height: calc(2 * var(--line-height-micro));
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-micro);
+  letter-spacing: var(--letter-spacing-micro);
+  color: var(--ink-secondary);
+}
+
+/*
+ * --- The head slot: what the named list is a selection of ---
+ *
+ * `Unusual.module.css`' own `.slot`/`.bound` pair, which is the mechanism
+ * `Top 10` and `Top 5 each way` already draw through — the Product Owner asked
+ * for this to match the sibling rather than resemble it. It renders into
+ * `Panel`'s `meta`, beside the region's title, so it costs the **head** row
+ * rather than any of the four bands and the 268 px content box is untouched.
+ *
+ * No `min-width` here, which is the one place it diverges and is measured
+ * rather than copied: the sibling reserves 101 px because its slot swaps
+ * between a bound and an `ORDER HELD` badge, and this region has no order to
+ * hold — it is newest-first and nothing re-orders it under a feed.
+ *
+ * **`.headSlot` rather than the sibling's `.slot`**, which is not a style
+ * preference: this module already has a `.slot`, and it is one of the strip's
+ * sixty columns. Two different things under one name in one stylesheet is a
+ * trap for the next reader and was one for `pnpm probe`, which printed the
+ * head's box in a list of sixty identically-named columns.
+ */
+.headSlot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: var(--line-height-subheading);
+}
+
+.bound {
+  composes: microLabel from "../../styles/type.module.css";
+  color: var(--ink-secondary);
+  white-space: nowrap;
 }
 
 /*
@@ -56,7 +100,7 @@
   /*
    * **Declared on the common ancestor of the gutter and the strip, not on the
    * strip.** A custom property inherits down the tree and not sideways, and the
-   * printed scale's three labels have to sit in a box exactly as tall as the
+   * printed scale's labels have to sit in a box exactly as tall as the
    * one the columns are measured in — so the two read one declaration rather
    * than spelling 40 px twice and drifting apart.
    */
@@ -70,10 +114,19 @@
 }
 
 /*
- * The printed scale, `100 / 32 / 0`.
+ * The printed scale — **`100` and the floor, two labels rather than three**
+ * (2026-12-30; the component's own note carries the measurement and the
+ * argument). `3ch` of the data face is the width of `100`, which is the wider
+ * of the two; the floor's own figure is the producer's and is at most two
+ * digits.
  *
- * `3ch` of the data face is the width of `100`, which is the widest of the
- * three; the floor's own figure is the producer's and is at most two digits.
+ * **`.gutterField`'s `⚠ scrolls 40/48 (+8)` went with it**, which was not
+ * predicted and is worth the line: a first draft of this comment said the
+ * warning would survive on `100`'s account and the probe said otherwise.
+ * `scrollHeight` counts overflow **below** the box and not above it — the
+ * `+8` was `0`'s own line box hanging under the baseline, while `100`'s half
+ * box above the ceiling has never contributed to it. `100` still draws there,
+ * in the 12 px `.plot` reserves above itself, clear of band 1's last line.
  */
 .gutter {
   flex: 0 0 auto;
@@ -288,8 +341,21 @@
  * whose content is a word of variable length and the one that may be clipped
  * without a figure being lost.
  */
+/*
+ * **The named rows' own box, and the empty state's sentence stands in it.**
+ *
+ * The margin lives here rather than on the `<ul>` so that this element's
+ * padding box is exactly the four rows' room — which is what the sentence is
+ * positioned against. Nothing else about it is visual: it is a block of the
+ * list's own height, so moving the margin up one level changed no figure.
+ */
+.list {
+  position: relative;
+  margin-top: var(--space-16);
+}
+
 .rows {
-  margin: var(--space-16) 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -405,34 +471,50 @@
 }
 
 /*
- * --- Band four: the footer — Task 8.7.3's ---
+ * --- Band four: what the record does not hold ---
  *
- * **Three lines reserved and no content.** Three rather than two because the
- * reach clause, the floor date and the maximum are three claims and the longest
- * of them wraps at 390.
+ * **Three lines reserved by Task 8.7.2 and filled by 8.7.3.** Three rather than
+ * two because the landmark's reason, the floor date and the maximum are three
+ * claims and the longest of them wraps at 390 — and because the `min-height`
+ * has to hold the widest producible state, which is a landmark's: a reason, a
+ * floor date and no maximum at all.
+ *
+ * It keeps its `min-height` after the fill for `.population`'s reason, and the
+ * fill is what makes that figure checkable: a band whose content exceeds its
+ * reservation grows the region, and `pnpm probe` is the only thing that can
+ * see it.
  */
 .footer {
   margin: var(--space-12) 0 0;
   min-height: calc(3 * var(--line-height-micro));
+  font-size: var(--font-size-micro);
+  line-height: var(--line-height-micro);
+  letter-spacing: var(--letter-spacing-micro);
+  color: var(--ink-secondary);
 }
 
 /*
  * --- The region with nothing to draw ---
  *
- * The whole geometry, held and invisible, with one sentence in the room it
- * holds. `RelativePerformance`'s two-box arrangement, and the second box is not
- * a tidiness preference: a one-box version — `visibility: hidden` with a
- * `visible` override on the same element — un-hides every reserved row along
- * with the sentence, because `visibility` is inherited.
+ * **The instrument draws and the record does not** (the Product Owner's call,
+ * 2026-12-30). The printed `100` and floor labels, the floor rule and the
+ * strip's own frame all render for real; every slot is `absent` and draws
+ * nothing, both
+ * ladder ends are blank, and every row carries `.held`. A correctly labelled,
+ * empty scale reads exactly one way — *the instrument is here and the record
+ * is empty* — where the hidden-geometry version it replaces read as a region
+ * nobody had finished, which is a finding this route already carries.
+ *
+ * `RelativePerformance`'s two-box arrangement is gone with it, and so is the
+ * trap that produced it: there is no hidden ancestor here for a `visible`
+ * override to un-hide, because the held rows carry their own `.held`, which is
+ * where the rule belongs. Nothing moved — `visibility` never affected layout,
+ * so the region is the same 268 px it was while hidden.
+ *
+ * The sentence is positioned against `.list` — the four rows' own room —
+ * rather than against the region, because a sentence centred over the whole
+ * box would now print across the scale beside it.
  */
-.room {
-  position: relative;
-}
-
-.reserved {
-  visibility: hidden;
-}
-
 .nothingArrived {
   position: absolute;
   inset: 0;

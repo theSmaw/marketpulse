@@ -15,11 +15,12 @@ import {
   ANOMALY_BAND_FLOORS,
   FACTOR_WEIGHTS,
   isAnomalyHistoryResponse,
+  toTicker,
   type AnomalyHistoryPolicyPayload,
   type AnomalyHistorySessionPayload,
 } from "@marketpulse/shared";
 
-import { AnomalyHistory } from "./AnomalyHistory.js";
+import { AnomalyHistory, AnomalyHistoryMeta } from "./AnomalyHistory.js";
 import type { AnomalyHistoryView } from "../../use-anomaly-history.js";
 
 const POLICY: AnomalyHistoryPolicyPayload = {
@@ -182,6 +183,40 @@ describe("AnomalyHistory", () => {
     }
   });
 
+  // **The empty state draws the INSTRUMENT, not a blank box** (the Product
+  // Owner's call, 2026-12-30). The printed scale renders for real and the
+  // record does not — which is what makes it read as *the instrument is here
+  // and there is nothing in it* rather than as a region nobody finished.
+  //
+  // jsdom computes no layout, so what this level can see is the **structure**:
+  // the scale's own labels are in the tree, and the hidden-geometry wrapper
+  // that used to cover them is gone. That it is visible is the probe's.
+  it("draws the printed scale in every absence, behind no hidden wrapper", () => {
+    for (const view of [
+      { state: "loading" },
+      { state: "never-scored" },
+      { state: "untracked" },
+      { state: "failed" },
+    ] satisfies AnomalyHistoryView[]) {
+      const { container, unmount } = render(
+        <AnomalyHistory symbol="NVDA" view={view} />,
+      );
+
+      // **Two labels, not three.** The `0` was dropped on 2026-12-30: three
+      // 16 px line boxes cannot sit on a 40 px band at their own values
+      // without two of them meeting, and `0` was the one labelling no ink —
+      // this region draws no baseline rule. The component's own note carries
+      // the measured boxes.
+      const ticks = [...container.querySelectorAll('[class*="gutterTick"]')];
+      expect(ticks.map((tick) => tick.textContent)).toEqual(["100", "32"]);
+
+      // The two-box arrangement is gone, and with it the `visibility`
+      // inheritance trap that made it necessary.
+      expect(container.querySelector('[class*="reserved"]')).toBeNull();
+      unmount();
+    }
+  });
+
   // Gate 1's binding mitigation on keeping the region's name: `history` already
   // carries three reader-facing senses on this same screen.
   //
@@ -193,9 +228,18 @@ describe("AnomalyHistory", () => {
   // `useWaited`'s 2,000 ms floor is why the clock is faked: the sentence does
   // not render until it has elapsed, and asserting before it is asserting about
   // an empty box.
-  it.each(["loading", "never-scored", "untracked", "failed"] as const)(
+  it.each([
+    ["loading", "No scored sessions to show."],
+    // **Task 8.7.3: `never-scored` has its own sentence**, which is the first
+    // of AC 6's three distinct absences and every gated machine's permanent
+    // state. The other three are facts about the request rather than about the
+    // record and keep Task 8.7.2's one sentence between them.
+    ["never-scored", "Our nightly pass has never run."],
+    ["untracked", "No scored sessions to show."],
+    ["failed", "No scored sessions to show."],
+  ] as const)(
     "draws no sentence containing the word `history` in the %s state",
-    (state) => {
+    (state, sentence) => {
       vi.useFakeTimers();
 
       try {
@@ -208,11 +252,152 @@ describe("AnomalyHistory", () => {
         });
 
         // The sentence is on screen — otherwise this asserts nothing.
-        expect(container.textContent).toContain("No scored sessions to show.");
+        expect(container.textContent).toContain(sentence);
         expect(container.textContent.toLowerCase()).not.toContain("history");
       } finally {
         vi.useRealTimers();
       }
     },
   );
+
+  // ------------------------------------------------- Task 8.7.3's two bands
+
+  // AC 2's four clauses, drawn. The figures are checked as values in
+  // `scored-sessions.test.ts`; what this level adds is that both reserved
+  // bands are actually filled rather than one of them staying `aria-hidden`
+  // room nobody noticed was empty.
+  it("states the depth, this security's own count, the floor date and the maximum", () => {
+    const { container } = render(
+      <AnomalyHistory symbol="NVDA" view={scoredView()} />,
+    );
+
+    const text = container.textContent;
+
+    expect(text).toContain(
+      "Our nightly pass covers 2 sessions, the newest 2026-09-11.",
+    );
+    expect(text).toContain("NVDA has a score in 2 of them.");
+    expect(text).toContain("Our nightly pass has not run before 2026-09-10.");
+    expect(text).toContain(
+      "Scored out of 75, not 100 — one of the three factors had no data.",
+    );
+  });
+
+  // **The denominator is announced** — the strip is `aria-hidden` and the rows
+  // name four sessions of up to sixty, so without this band a listener is
+  // handed four rows and no idea what they are four of.
+  it("leaves the denominator in the accessibility tree", () => {
+    const { container } = render(
+      <AnomalyHistory symbol="NVDA" view={scoredView()} />,
+    );
+
+    const population = container.querySelector('[class*="population"]');
+    expect(population).not.toBeNull();
+    expect(population?.getAttribute("aria-hidden")).toBeNull();
+  });
+
+  // **The cut is named where the rows are** (the Product Owner's call,
+  // 2026-12-31): a reader was told `17 sessions` and shown four rows with
+  // nothing saying which four. It draws through `Region`'s `meta`, which is
+  // the same slot `Top 10` and `Top 5 each way` already use — so it is a
+  // separate export the route renders, not something the region draws.
+  it("names the cut in the head slot, and falls silent with no rows", () => {
+    const { container, unmount } = render(
+      <AnomalyHistoryMeta symbol="NVDA" view={scoredView()} />,
+    );
+
+    expect(container.textContent).toBe("Newest 4");
+    unmount();
+
+    // `UnusualMeta`'s own rule: a bound over an empty list is a claim about a
+    // selection that selected nothing.
+    for (const view of [
+      { state: "never-scored" },
+      { state: "loading" },
+    ] satisfies AnomalyHistoryView[]) {
+      const empty = render(<AnomalyHistoryMeta symbol="NVDA" view={view} />);
+      expect(empty.container.textContent).toBe("");
+      empty.unmount();
+    }
+
+    // And a record about another security names no cut either.
+    const stale = render(
+      <AnomalyHistoryMeta symbol="AMD" view={scoredView("NVDA")} />,
+    );
+    expect(stale.container.textContent).toBe("");
+  });
+
+  // Gate 1 decision 4, and the state `/securities/SPY` is permanently in: the
+  // fifteen funds are **out of population** rather than refused, and the
+  // sentence is `INAPPLICABLE_REASONS`' own word verbatim.
+  it("draws a landmark's own sentence and never a refusal", () => {
+    const { container } = render(
+      <AnomalyHistory
+        symbol="SPY"
+        security={{
+          symbol: toTicker("SPY"),
+          name: "SPDR S&P 500 ETF Trust",
+          exchange: "ARCA",
+          kind: "index_etf",
+          sector: null,
+          industry: null,
+          status: "active",
+          cik: null,
+        }}
+        view={{
+          state: "scored",
+          symbol: "SPY",
+          sessions: SESSIONS.map((session) => ({
+            observedAt: session.observedAt,
+          })),
+          policy: POLICY,
+          disagreed: 0,
+          sessionCap: 60,
+        }}
+      />,
+    );
+
+    const text = container.textContent;
+
+    expect(text).toContain("Not scored · no sector to compare");
+    expect(text).toContain("SPY has a score in none of them.");
+    expect(text.toLowerCase()).not.toContain("refus");
+    expect(text.toLowerCase()).not.toContain("history");
+  });
+
+  // An equity gets no landmark sentence even when the pass never scored it —
+  // *the factors had nothing to work with* and *the question does not arise*
+  // are different facts, and only the second has a reason to give.
+  it("gives an equity with no scores no landmark sentence", () => {
+    const { container } = render(
+      <AnomalyHistory
+        symbol="NVDA"
+        security={{
+          symbol: toTicker("NVDA"),
+          name: "NVIDIA Corporation",
+          exchange: "NASDAQ",
+          kind: "equity",
+          sector: "technology",
+          industry: "Semiconductors",
+          status: "active",
+          cik: null,
+        }}
+        view={{
+          state: "scored",
+          symbol: "NVDA",
+          sessions: SESSIONS.map((session) => ({
+            observedAt: session.observedAt,
+          })),
+          policy: POLICY,
+          disagreed: 0,
+          sessionCap: 60,
+        }}
+      />,
+    );
+
+    expect(container.textContent).toContain(
+      "NVDA has a score in none of them.",
+    );
+    expect(container.textContent).not.toContain("Not scored");
+  });
 });

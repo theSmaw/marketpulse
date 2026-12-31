@@ -8095,4 +8095,135 @@ export const BREAKS = [
     command: ["node", "scripts/check-invariants.mjs"],
     expect: "the-synthesiser-is-not-a-tool",
   },
+  {
+    name: "a-sentence-in-the-anomaly-record-that-says-history",
+    proves:
+      "`the-anomaly-record-never-says-history`' FIRST clause goes red on the " +
+      "sentence the next author writes in good faith.\n\n" +
+      "**The plant is the road not taken rather than a hypothetical.** " +
+      "`No scoring history here yet.` is shorter than the shipped " +
+      "`No session has been scored here yet.`, it reads naturally under a " +
+      "heading that says `Anomaly history`, and it is what anybody filling " +
+      "this band from the region's own name would type. The Product Owner " +
+      "kept that name knowing `history` already carries three reader-facing " +
+      "senses on this same screen — the stored bars the chart draws, how deep " +
+      "our IEX listening goes (`too little IEX history`, ~100 px up), and the " +
+      "60-session baseline sample — and made the mitigation binding, which is " +
+      "why this is a check rather than a note.\n\n" +
+      "**Nothing else sees it.** `tsc -b` is happy, `eslint` is happy, the " +
+      "region renders, and the component test's own " +
+      '`not.toContain("history")` covers only the four states it drives — ' +
+      "which was itself the defect Task 8.7.2 shipped and 8.7.3 corrected: " +
+      "that assertion was green against a state drawing **no prose at all**.\n\n" +
+      "**The plant APPENDS beside the found line and keeps it** " +
+      "(2026-10-16's rule), so the registry's own `find` survives its own " +
+      "break.",
+    file: "apps/frontend/src/market/scored-sessions.ts",
+    find: 'export const NOTHING_SCORED_YET = "Our nightly pass has never run.";',
+    replace:
+      'export const NOTHING_SCORED_YET = "Our nightly pass has never run.";\n' +
+      "// pnpm break: reverted automatically\n" +
+      'export const NOTHING_SCORED_SHORT = "No scoring history here yet.";',
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "the-anomaly-record-never-says-history",
+  },
+  {
+    name: "a-sentence-typed-into-the-anomaly-records-markup",
+    proves:
+      "`the-anomaly-record-never-says-history`' SECOND clause — the positive " +
+      "half — goes red on a sentence typed straight into the region's JSX.\n\n" +
+      "**This break exists because the first clause cannot see that route " +
+      "at all in the general case.** A sentence in markup is not a string " +
+      "literal, is imported from nowhere, and would be invisible to a grep " +
+      "over the modules the moment somebody adds a fourth file. The clause " +
+      "that closes it is *the component draws no literal text of its own*, " +
+      "which is what makes *every sentence here is built in " +
+      "`scored-sessions.ts`* a fact rather than a convention.\n\n" +
+      "**The plant deliberately does NOT contain the word `history`** — " +
+      "`No scored sessions yet.` — because the component is in the first " +
+      "clause's own corpus, so a plant carrying the word would go red from " +
+      "that clause and establish nothing about this one. Red for the wrong " +
+      "reason reads exactly like proof; check **which** clause the failure " +
+      "names.\n\n" +
+      "**The plant APPENDS beside the found line and keeps it** " +
+      "(2026-10-16's rule).",
+    file: "apps/frontend/src/components/AnomalyHistory/AnomalyHistory.tsx",
+    find: "    <div className={cx(styles.region)}>",
+    replace:
+      "    <div className={cx(styles.region)}>\n" +
+      "      {/* pnpm break: reverted automatically */}\n" +
+      "      <p>No scored sessions yet.</p>",
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "the-anomaly-record-never-says-history",
+  },
+  {
+    name: "a-refusal-vocabulary-imported-into-the-anomaly-record",
+    proves:
+      "`the-anomaly-record-never-says-history`' THIRD clause goes red when " +
+      "this region reaches for the one neighbouring vocabulary that says the " +
+      "forbidden word.\n\n" +
+      "**This break exists because the guard's own widening condition had " +
+      "already fired inside the change that wrote it** (found by review, " +
+      "2026-12-31). The first two clauses read three files and said the " +
+      "condition for widening them was *the first sentence this region draws " +
+      "that is built outside `scored-sessions.ts`* — which the landmark " +
+      "sentence already was: `notScoredBecause` and `INAPPLICABLE_REASONS` " +
+      "both live in `anomaly-score.ts`, a FOURTH module, which carries " +
+      "`too little IEX history`, `no IEX volume history` and `no history to " +
+      "rank it` in the record next door.\n\n" +
+      "**The plant is the obvious next feature on this surface rather than a " +
+      "hypothetical.** Saying *why* a non-landmark security has no score — " +
+      "through the same composition the landmark sentence already uses — " +
+      "needs exactly this import, and would have printed " +
+      "`Not scored · too little IEX history.` in this region with both " +
+      "earlier clauses green and `pnpm invariants` reporting 113.\n\n" +
+      "**It goes red at the IMPORT, before any sentence exists**, which is " +
+      "the point of pinning names rather than adding the module to the " +
+      "corpus: that module's `REFUSAL_REASONS` is correct code belonging to " +
+      "a different region ~400 px up this same screen, so a word-grep over " +
+      "it would go red on work that is right.\n\n" +
+      "**The plant APPENDS beside the found line and keeps it** " +
+      "(2026-10-16's rule), so the registry's own `find` survives its own " +
+      "break.",
+    file: "apps/frontend/src/market/scored-sessions.ts",
+    find: 'import { INAPPLICABLE_REASONS, notScoredBecause } from "./anomaly-score.js";',
+    replace:
+      "import {\n" +
+      "  INAPPLICABLE_REASONS,\n" +
+      "  // pnpm break: reverted automatically\n" +
+      "  REFUSAL_REASONS,\n" +
+      "  notScoredBecause,\n" +
+      '} from "./anomaly-score.js";',
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "the-anomaly-record-never-says-history",
+  },
+  {
+    name: "a-landmark-reason-that-says-history",
+    proves:
+      "`the-anomaly-record-never-says-history`' third clause goes red on the " +
+      "OTHER half of the same hole: the words themselves changing, in the " +
+      "one record this region draws verbatim.\n\n" +
+      "**A different author from the break above.** That one is somebody " +
+      "widening this region's reach into a neighbouring vocabulary; this one " +
+      "is somebody editing that vocabulary without knowing a second region " +
+      "spends it. `INAPPLICABLE_REASONS` belongs to the factor ledger on " +
+      "`/securities/:symbol`, where `no sector history to compare` would read " +
+      "perfectly well — and `Anomaly history` draws those same words " +
+      "verbatim for the fifteen landmarks, where it would be the fourth " +
+      "sense of `history` on one screen.\n\n" +
+      "**Nothing else sees it.** The word-grep above reads three files and " +
+      "this is correctly not one of them; `tsc -b`, `eslint` and every test " +
+      "that asserts the landmark sentence by its current spelling would move " +
+      "with the change.\n\n" +
+      "**The plant replaces the value and keeps the key**, so the registry's " +
+      "own `find` survives its own break.",
+    file: "apps/frontend/src/market/anomaly-score.ts",
+    find: '  "no-sector": "no sector to compare",',
+    replace:
+      '  "no-sector": "no sector to compare",\n' +
+      "  // pnpm break: reverted automatically — the line above is the real one\n" +
+      '  "no-sector-history": "no sector history to compare",',
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "the-anomaly-record-never-says-history",
+  },
 ];

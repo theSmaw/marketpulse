@@ -14897,6 +14897,252 @@ const INVARIANTS = [
       }
     },
   },
+
+  {
+    id: "the-anomaly-record-never-says-history",
+    claim:
+      "No sentence `Anomaly history` draws contains the word `history`: the " +
+      "region's three files never say it, the component draws no literal " +
+      "text of its own, and the one vocabulary it composes a sentence from " +
+      "outside those files is pinned by name and read for the word (Task " +
+      "8.7.3, Story 8.7's Gate 1; third clause added 2026-12-31).",
+    check() {
+      // **The Product Owner kept the region's name and made the mitigation
+      // binding**, which is the whole reason this is a check rather than a
+      // sentence in a task file. `history` already carries **three**
+      // reader-facing senses on `/securities/:symbol`: the stored bars the
+      // chart draws, how deep our IEX listening goes (`too little IEX
+      // history`, ~100 px above this region), and the 60-session baseline
+      // sample a percentile is taken against. A fourth sense in this region's
+      // own absence sentences puts two of them 500 px apart, in a product
+      // whose entire claim is that it says precisely what it measured.
+      //
+      // ## The defect the next author writes in good faith
+      //
+      // `No scoring history yet.` It is shorter than
+      // `No session has been scored here yet.`, it reads naturally under a
+      // heading that says `Anomaly history`, and **nothing else in this
+      // repository objects**: it typechecks, it lints, it renders, and the
+      // component test's own `not.toContain("history")` only covers the
+      // states it happens to drive.
+      //
+      // ## The two clauses catch two different authors
+      //
+      // **The first** is the word, in the region's own three source files
+      // with comments stripped — every one of which is free of it today and
+      // all of which say so in prose that the stripper removes.
+      //
+      // **The second is the positive half**: the component renders no
+      // literal text at all. Without it, the first clause is avoidable by
+      // typing the sentence straight into the JSX of a file the first clause
+      // does not read — which is the one route a grep over three modules
+      // cannot close, because a sentence in markup is not a string literal
+      // and does not have to be imported from anywhere.
+      //
+      // **The third closes the one route the first two left open, and its
+      // condition had ALREADY FIRED inside the change that wrote it** (found
+      // by review, 2026-12-31). The first two clauses read three files, and
+      // the stated condition for widening them was *the first sentence this
+      // region draws that is built outside `scored-sessions.ts`* — which the
+      // landmark sentence already was: `notScoredBecause` and
+      // `INAPPLICABLE_REASONS` both live in `anomaly-score.ts`, a **fourth**
+      // module, and that module carries three reader-facing strings with the
+      // forbidden word in them (`too little IEX history`, `no IEX volume
+      // history`, `no history to rank it`). So the obvious next move on this
+      // surface — saying *why* a non-landmark security has no score, through
+      // the same composition — would have printed
+      // `Not scored · too little IEX history.` in this region with both
+      // clauses green.
+      //
+      // **It guards the composition rather than the module**, which is the
+      // narrower cut: adding `anomaly-score.ts` to the corpus above would go
+      // red on `REFUSAL_REASONS`, which is correct code belonging to a
+      // different region ~400 px up this same screen. Instead the check
+      // pins **which** names this region may compose a sentence from, and
+      // asserts that the one vocabulary it does import is free of the word.
+      // Reaching for `REFUSAL_REASONS` is then red at the import, before any
+      // sentence exists.
+      //
+      // ## What this does NOT prove
+      //
+      // That the word cannot reach the screen at all. A sentence built from a
+      // **fifth** module, imported under a name this check does not know,
+      // would still escape — but it can no longer be built from the one
+      // module this region actually reaches into. **Condition for widening it
+      // again: the first sentence this region draws that is composed from a
+      // module other than `scored-sessions.ts` and `anomaly-score.ts`.** Note
+      // the region also draws `symbol`, which comes off the wire and which no
+      // check here can constrain; a security called `HISTORY` would print it
+      // and would be correct.
+      const REGION = [
+        "apps/frontend/src/market/scored-sessions.ts",
+        "apps/frontend/src/market/anomaly-history.ts",
+        "apps/frontend/src/components/AnomalyHistory/AnomalyHistory.tsx",
+      ];
+
+      for (const path of REGION) {
+        const text = withoutComments(
+          readAnchored(resolve(REPO_ROOT, path)),
+        ).replaceAll(/"[^"\n]*\.(?:js|css)"/gu, '""');
+
+        // **`\b` on both sides, which is what makes the identifiers
+        // invisible.** `AnomalyHistory`, `ANOMALY_HISTORY_SLOTS` and
+        // `anomalyHistory` each put a word character either side of the
+        // capital `H`, so none of them matches — while `anomaly-history`,
+        // `scoring history` and `No history yet` all do. That is the right
+        // line: this region's own type and function names must keep saying
+        // what they are about, and only the *prose* is forbidden the word.
+        const saying = text
+          .split("\n")
+          .filter((line) => /\bhistory\b/iu.test(line))
+          .map((line) => line.trim());
+
+        if (saying.length > 0) {
+          throw new InvariantFailure(
+            `${path} says the word \`history\` outside a comment:\n` +
+              saying.map((line) => `      ${line}`).join("\n") +
+              "\n    Gate 1 kept this region's name on the condition that its " +
+              "own sentences never use the word, because `history` already " +
+              "names three other things on this same screen. Say what is " +
+              "actually meant — `scored sessions`, `IEX minutes`, `the " +
+              "baseline sample` — or, if the mitigation is genuinely being " +
+              "withdrawn, withdraw it in Story 8.7's `STORY.md` first.",
+          );
+        }
+      }
+
+      // The positive half. A JSX text node is text between a `>` and a `<`
+      // with no brace in it; two consecutive letters is what tells a sentence
+      // from the printed scale's own `100` and `0`, which are the only
+      // literal children this component has and are figures rather than
+      // prose.
+      const COMPONENT =
+        "apps/frontend/src/components/AnomalyHistory/AnomalyHistory.tsx";
+
+      const markup = withoutComments(
+        readAnchored(resolve(REPO_ROOT, COMPONENT)),
+      );
+      // **`(?<![=!])` and the `();` exclusions are a false positive this
+      // check produced on 2026-12-31**, and they are why the clause is
+      // narrower than it looks. The first draft matched any `>` — including
+      // the one in `=>` — so an arrow function followed later by JSX with no
+      // brace between them read as a text node, and
+      // `(session) => session.score !== undefined).length,` was reported as
+      // drawn prose. Real JSX text in this region carries neither `;` nor a
+      // paren, so excluding both keeps every defect this is written for and
+      // drops the code.
+      const literals = [
+        ...markup.matchAll(/(?<![=!])>([^<>{}();]*[A-Za-z]{2}[^<>{}();]*)</gu),
+      ]
+        .map((match) => match[1].trim())
+        .filter((text) => text !== "");
+
+      if (literals.length > 0) {
+        throw new InvariantFailure(
+          `${COMPONENT} draws literal text of its own:\n` +
+            literals.map((text) => `      ${text}`).join("\n") +
+            "\n    Every sentence this region draws is built in " +
+            "`scored-sessions.ts`, which is what makes the clause above " +
+            "complete: a sentence typed into markup is not a string literal, " +
+            "is imported from nowhere, and is invisible to a grep over the " +
+            "modules. Put the words in that module and draw the value.",
+        );
+      }
+
+      // The third clause. See the reasoning above: this region composes one
+      // sentence out of a module the first clause does not read, and that
+      // module carries the forbidden word in a neighbouring record.
+      const SENTENCES = "apps/frontend/src/market/scored-sessions.ts";
+      const VOCABULARY = "apps/frontend/src/market/anomaly-score.ts";
+
+      // **The names, not the module.** `REFUSAL_REASONS` is one token away
+      // from here and three of its values say `history`.
+      const ADMITTED = ["INAPPLICABLE_REASONS", "notScoredBecause"];
+
+      const sentences = withoutComments(
+        readAnchored(resolve(REPO_ROOT, SENTENCES)),
+      );
+
+      const imported =
+        /import\s*\{([^}]*)\}\s*from\s*"\.\/anomaly-score\.js"/u.exec(
+          sentences,
+        );
+
+      if (imported === null) {
+        throw new InvariantFailure(
+          `${SENTENCES} no longer imports from \`./anomaly-score.js\`, which ` +
+            "is where this check knows the region's landmark sentence comes " +
+            "from. If the vocabulary moved, move this clause with it — an " +
+            "anchor that matches nothing passes vacuously, which is the one " +
+            "failure mode a grep-shaped check has.",
+        );
+      }
+
+      const names = (imported[1] ?? "")
+        .split(",")
+        .map((name) => name.trim())
+        .filter((name) => name !== "")
+        .sort();
+
+      if (names.join(" ") !== [...ADMITTED].sort().join(" ")) {
+        throw new InvariantFailure(
+          `${SENTENCES} imports \`${names.join(", ")}\` from ` +
+            "`anomaly-score.ts`, where this check admits only " +
+            `\`${ADMITTED.join(", ")}\`.\n` +
+            "    That module is this region's one door into a vocabulary the " +
+            "word-grep above does not read, and `REFUSAL_REASONS` — one " +
+            "token away — says `too little IEX history`, `no IEX volume " +
+            "history` and `no history to rank it`. Composing a sentence from " +
+            "it would print `history` in a region whose name already means " +
+            "three other things. If a wider import is genuinely wanted, say " +
+            "what was admitted and why here and in the module together.",
+        );
+      }
+
+      const vocabulary = withoutComments(
+        readAnchored(resolve(REPO_ROOT, VOCABULARY)),
+      );
+
+      const record = /INAPPLICABLE_REASONS[^=]*=\s*\{([^}]*)\}/u.exec(
+        vocabulary,
+      );
+
+      if (record === null) {
+        throw new InvariantFailure(
+          `${VOCABULARY} no longer declares \`INAPPLICABLE_REASONS\` as an ` +
+            "object literal this check can read. It is the one vocabulary " +
+            "the region above composes a sentence from, so it is read here " +
+            "rather than trusted.",
+        );
+      }
+
+      const reasons = [...(record[1] ?? "").matchAll(/:\s*"([^"]*)"/gu)].map(
+        (match) => match[1] ?? "",
+      );
+
+      if (reasons.length === 0) {
+        throw new InvariantFailure(
+          `${VOCABULARY}'s \`INAPPLICABLE_REASONS\` reads as empty, which it ` +
+            "is not — the extraction has gone stale and is passing " +
+            "vacuously. Fix the match rather than the claim.",
+        );
+      }
+
+      const saying = reasons.filter((reason) => /\bhistory\b/iu.test(reason));
+
+      if (saying.length > 0) {
+        throw new InvariantFailure(
+          `${VOCABULARY}'s \`INAPPLICABLE_REASONS\` says the word ` +
+            `\`history\`:\n${saying.map((r) => `      ${r}`).join("\n")}\n` +
+            "    `Anomaly history` draws these words verbatim for the " +
+            "fifteen landmarks, so a `history` here reaches that region's " +
+            "own sentences — which Gate 1 forbids — while the word-grep " +
+            "above stays green, because this module is correctly outside its " +
+            "corpus.",
+        );
+      }
+    },
+  },
 ];
 
 const failures = [];

@@ -182,8 +182,17 @@ const REFUSAL_REASONS: Readonly<Record<FactorRefusal, string>> = {
  * **Why the question does not arise**, which is not a refusal and must not
  * read like one: no waiting, backfilling or repairing will ever produce this
  * figure.
+ *
+ * **Exported since Task 8.7.3, for its second reader** — `scored-sessions.ts`,
+ * which spells `Anomaly history`'s own landmark sentence. The fifteen funds
+ * have no stored composite at all (`0017` §7 scores the 501 equities alone), so
+ * that region needs the same two words this ledger's own row already draws, and
+ * a second wording for one fact is what ADR 0029 forbids by name. It reaches
+ * them through {@link notScoredBecause} rather than re-composing the `·`.
  */
-const INAPPLICABLE_REASONS: Readonly<Record<FactorInapplicability, string>> = {
+export const INAPPLICABLE_REASONS: Readonly<
+  Record<FactorInapplicability, string>
+> = {
   "no-sector": "no sector to compare",
   "is-benchmark": "it is the benchmark",
 };
@@ -312,6 +321,19 @@ export const RESERVED_SCORE: AnomalyScoreBand = {
  * second wording for one fact.
  */
 const NOT_SCORED = "Not scored";
+
+/**
+ * **The landmark sentence's one composition** — `Not scored · it is the
+ * benchmark`, as the header draws it and as `Anomaly history` draws it since
+ * Task 8.7.3.
+ *
+ * It is a function rather than two constants a caller joins because the `·` is
+ * the part that would get written twice: {@link BAND_WORD_ABSENCES} reserves
+ * the room for these strings and the region spells one of them, and a separator
+ * spelled at two call sites is two sentences one space apart.
+ */
+export const notScoredBecause = (reason: string): string =>
+  `${NOT_SCORED} · ${reason}`;
 
 /** Why one factor has no figure, in at most 24 characters. */
 const reasonFor = (clause: WireAbsentClause): string => {
@@ -548,8 +570,8 @@ export const RESERVED_BAND_WORD: AnomalyBandWord = {
  */
 export const BAND_WORD_ABSENCES: readonly string[] = [
   NO_SCORE,
-  ...Object.values(INAPPLICABLE_REASONS).map(
-    (reason) => `${NOT_SCORED} · ${reason}`,
+  ...Object.values(INAPPLICABLE_REASONS).map((reason) =>
+    notScoredBecause(reason),
   ),
 ];
 
@@ -620,6 +642,6 @@ export function anomalyBandWord(
   const landmark = landmarkReason(score.absent);
   return {
     band: undefined,
-    absent: landmark === undefined ? NO_SCORE : `${NOT_SCORED} · ${landmark}`,
+    absent: landmark === undefined ? NO_SCORE : notScoredBecause(landmark),
   };
 }
