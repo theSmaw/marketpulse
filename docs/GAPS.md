@@ -10064,7 +10064,28 @@ either one can move this figure without any test noticing.
 
 ---
 
-## `policyBreak` reaches the browser and is read by nothing — the third instance of a shape this epic keeps producing
+## ~~`policyBreak` reaches the browser and is read by nothing~~ — DISCHARGED 2026-12-31 by Task 8.7.4, and the shape is worth keeping
+
+**`grep -rn "policyBreak" apps/frontend/src` now returns a line**, which is
+this entry's own re-measure: `apps/frontend/src/market/scored-sessions.ts`'
+`spanClause` counts the flag over every carried session and the region's band 4
+states `Weights and band floors unchanged.` or `Weights or band floors
+changed.` — two grammars, both measured to fit the three-line reservation at
+every width. ADR 0052 is the decision; `a-broken-session-is-counted-never-
+dropped` is the mechanism that keeps the reader from going away again, and its
+own anchor fails with exactly the message this entry's title used to be.
+
+**The named-in-advance half worked**, which is the part to copy: this was the
+third instance of correct-code-with-no-reader in one epic and the only one of
+the three discharged by the task its own entry named. The two before it
+(`EvidenceLedger`'s `stale`, `SynthesisView.stale`) are still open and are
+still owned by conditions rather than by anybody.
+
+**What replaces it is narrower and is below**: the clause says _that_ the
+figures changed, never _where_, and nothing on any route has ever drawn it.
+
+The original entry, left standing because the ordering argument in it is the
+reason the gap was acceptable while it was open:
 
 Added 2026-12-30 by Task 8.7.2, verified by grep rather than taken from a
 report: `apps/backend/src/routes/market-data.ts:667` derives it, and
@@ -10098,6 +10119,50 @@ deliberate state. Discharged when that grep returns a line **and** the region
 draws something a reader can act on.
 
 **Owner: Task 8.7.4**, which writes ADR 0052 and owns what a break says.
+
+---
+
+## A policy break says THAT the yardstick moved and never WHERE, and no route has ever drawn it
+
+Added 2026-12-31 by Task 8.7.4, as the narrower residue of the entry above.
+
+**The clause a reader meets in the break state is
+`Weights or band floors changed.`** It does not name the session the six
+figures changed at, so a reader cannot tell which of the sixty columns are
+comparable with which — only that some pair of them is not. The actionable
+version — _comparable back to 2026-08-20 only_ — was written, measured and
+dropped.
+
+**Dropped on a measurement rather than on a judgement.** Band 4 reserves three
+lines and its two existing clauses already take **all three** at 768 px and
+390 px against the widest producible footer, measured in line boxes on the real
+rendered element. That leaves ~39 characters, and word-wrap rather than the
+count decides: `Earlier weights or band floors differ.` (38) fits where
+`Comparable back to 2026-08-20 only.` (35) does not, and every wording carrying
+a date ran to a fourth line and **64 px**. A break state one line taller than
+the ordinary state would make the region two heights and step the lower page
+**the one time it matters**, which is the reservation rule this region is built
+on inverted.
+
+**And nothing on any route has ever drawn either arm.** One policy tuple has
+ever been written — measured 2026-12-31 on this developer's store: 8,235 score
+rows over 17 passes, **exactly one** `(40, 35, 25, 32, 63, 73)` group — and
+`writePass` reads the weights and the floors out of the bundle and takes no
+policy argument, so **no shipped writer can produce a second tuple**. The break
+arm is proved by a seeded pass row in `pnpm test:database` and by one Storybook
+story; the agreement arm draws on any store with a scored session, which is this
+developer's and the deployment.
+
+**Re-measure:** with the region on screen, set the footer's `textContent` to
+the widest producible head plus a dated break clause and count line boxes —
+`getClientRects()` over a `Range` on the element, distinct `top` values — at
+390 × 780 and 768 × 800. A fourth line is the refusal. The budget moves the day
+the maximum clause's own wording changes.
+
+**Owner: the first session whose recorded weights or band floors differ from
+the reading bundle's** — ADR 0052's own first reversal trigger, which is when
+_where did it change_ stops being hypothetical and starts being a question
+somebody is actually asking of a drawn strip.
 
 ---
 

@@ -341,14 +341,19 @@ export type {
   AnomalyHistorySlot,
   AnomalyHistorySlotKind,
 } from "./anomaly-history.js";
-// **What that region HOLDS, and what it does not** (Task 8.7.3) — AC 2's four
-// denominator clauses and AC 6's three distinct absences. A new module rather
+// **What that region HOLDS, and what it does not** (Task 8.7.3; the span clause
+// 8.7.4) — AC 2's four denominator clauses, AC 6's three distinct absences and
+// AC 3's policy bound: whether the weights and band floors held still across
+// the drawn record, which is the only thing in this product that reads
+// `policyBreak`. A new module rather
 // than a third reader of `measured-set.ts`: that one's population is securities
 // at one instant and this one's is sessions for one security, and its reach
 // clause adds an observation interval a session's close must never be given.
 export {
   NOTHING_SCORED_YET,
   NO_SCORED_SESSIONS,
+  ONE_SET_OF_FIGURES,
+  THE_FIGURES_CHANGED,
   landmarkNotScored,
   scoredSessions,
   scoredSessionsBound,

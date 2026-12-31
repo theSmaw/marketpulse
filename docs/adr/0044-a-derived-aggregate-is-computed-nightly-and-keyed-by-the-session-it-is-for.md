@@ -541,3 +541,21 @@ per-session cost at scale. **Reversal trigger, a condition:** _the first reader
 that must score a RANGE of sessions rather than one named session_ — at which
 point the cost above is the thing to re-measure first, because 34 s × 251 is
 2.4 hours against `backfill.yml`'s 90-minute job budget.
+
+## Amended 2026-12-31 by Task 8.7.4 — the pass row is now READ for its policy, and a reader of the score rows owes that read
+
+The 2026-10-16 amendment's two-table convention gave each derived aggregate a
+pass row so that _the populations a surface states are counted by the pass
+rather than re-derived from the rows it wrote_. `0017`'s pass row carries a
+second kind of fact beside those counts — **the weights and the band floors the
+pass applied**, which §5 of that migration calls the policy — and until Story
+8.7 nothing read them for that purpose.
+
+They are read now, per session rather than once, because a surface drawing more
+than one session's scores cannot say whether they are comparable without them.
+The obligation is mechanical rather than conventional: `a-history-of-scores-
+reads-the-policy-that-minted-them` puts every shipped file that reads
+`session_composite_scores` under it, keyed on the join.
+[ADR 0052](0052-a-stored-scores-policy-is-read-from-the-pass-that-wrote-it.md)
+is the decision, and it instantiates this one on a **longitudinal** axis rather
+than extending it: nothing about nightly computation or the session key changes.

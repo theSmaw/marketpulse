@@ -65,6 +65,34 @@ function scoredView(symbol = "NVDA"): AnomalyHistoryView {
   };
 }
 
+/**
+ * **The same two sessions with the older one's pass disagreeing** — the state
+ * no store has ever been in (Task 8.7.4, ADR 0052).
+ *
+ * A function rather than a spread over {@link scoredView}: that one's return is
+ * the whole five-member union, so `{ ...scoredView(), sessions }` is an object
+ * literal with a `sessions` key against four arms that have none, which
+ * `exactOptionalPropertyTypes` reports as an excess property rather than as a
+ * narrowing. Built whole instead, from the same `SESSIONS` the agreement arm
+ * draws, so the two differ in exactly one field.
+ */
+function brokenView(): AnomalyHistoryView {
+  return {
+    state: "scored",
+    symbol: "NVDA",
+    sessions: SESSIONS.map((session, index) =>
+      // The older of the two, so a reader of the failure sees that the newest
+      // pass is the one every other session is compared against.
+      index === SESSIONS.length - 1
+        ? { ...session, policyBreak: true as const }
+        : session,
+    ),
+    policy: POLICY,
+    disagreed: 0,
+    sessionCap: 60,
+  };
+}
+
 describe("AnomalyHistory", () => {
   // **The fixture is a body the product can actually produce**, asserted rather
   // than assumed. This file carried `score: 90` against `max: 75` for a day —
@@ -281,6 +309,50 @@ describe("AnomalyHistory", () => {
     expect(text).toContain(
       "Scored out of 75, not 100 — one of the three factors had no data.",
     );
+  });
+
+  // **The policy bound reaches the screen** (Task 8.7.4, ADR 0052). The wire
+  // has carried `policyBreak` since 8.7.2 and nothing in this application read
+  // it; this is the level at which *the flag reached a drawn sentence* is
+  // checkable, and the state below is one no store has ever been in.
+  //
+  // **Both arms in one test**, because what matters is that they are different
+  // sentences over the same rows: the drawn record is identical — every session
+  // is drawn whether or not its pass agreed — and only the footer moves.
+  it("says whether the weights and band floors held still across the record", () => {
+    const agreed = render(<AnomalyHistory symbol="NVDA" view={scoredView()} />);
+
+    expect(agreed.container.textContent).toContain(
+      "Weights and band floors unchanged.",
+    );
+    const rowsWhileAgreed =
+      agreed.container.querySelectorAll('[class*="row"]').length;
+    agreed.unmount();
+
+    const broken = render(<AnomalyHistory symbol="NVDA" view={brokenView()} />);
+
+    expect(broken.container.textContent).toContain(
+      "Weights or band floors changed.",
+    );
+    expect(broken.container.textContent).not.toContain(
+      "Weights and band floors unchanged.",
+    );
+
+    // **The record is drawn whole, which is the half a shortened list would
+    // hide.** A break is stated, never acted on by dropping a session —
+    // `a-broken-session-is-counted-never-dropped`.
+    expect(broken.container.querySelectorAll('[class*="row"]')).toHaveLength(
+      rowsWhileAgreed,
+    );
+  });
+
+  // Gate 1's binding wording, at the level a reader meets it.
+  it("never says `policy` anywhere on screen", () => {
+    const { container } = render(
+      <AnomalyHistory symbol="NVDA" view={brokenView()} />,
+    );
+
+    expect(container.textContent.toLowerCase()).not.toContain("policy");
   });
 
   // **The denominator is announced** — the strip is `aria-hidden` and the rows

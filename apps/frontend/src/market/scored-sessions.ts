@@ -9,10 +9,11 @@ import { ANOMALY_HISTORY_ROWS } from "./anomaly-history.js";
 import { INAPPLICABLE_REASONS, notScoredBecause } from "./anomaly-score.js";
 import { countInWords } from "./measured-set.js";
 
-// **What `Anomaly history` holds, and what it does not** (Task 8.7.3) — AC 2's
-// four denominator clauses and AC 6's three distinct absences, in one place
-// because they are one vocabulary: every sentence here is about **us** rather
-// than about the security or the market.
+// **What `Anomaly history` holds, and what it does not** (Task 8.7.3; the span
+// clause 8.7.4) — AC 2's four denominator clauses, AC 6's three distinct
+// absences and AC 3's policy bound, in one place because they are one
+// vocabulary: every sentence here is about **us** rather than about the
+// security or the market.
 //
 // ## Why this is a new module rather than a third reader of `measured-set.ts`
 //
@@ -161,16 +162,24 @@ export interface ScoredSessionsAccount {
    */
   readonly holds: string;
   /**
-   * **Band 4 — what the record does not reach**, in order: the reason a
-   * landmark has no scores at all, the floor date, and the maximum its scores
-   * were computed to.
+   * **Band 4 — what qualifies the figures above**, in order: the reason a
+   * landmark has no scores at all, the floor date, the maximum its scores were
+   * computed to, and whether the weights and band floors held still across the
+   * drawn record ({@link spanClause}, Task 8.7.4).
    *
-   * **Each of the three is conditional and the band may be empty**, which is
+   * **Each of the four is conditional and the band may be empty**, which is
    * the reservation earning its place: a one-session record withholds the floor
    * date (the depth clause already names that date) and a record with no scores
-   * withholds the maximum, so the band draws two sentences, one, or none — at
-   * one height, because the room is held by the stylesheet rather than by the
-   * content.
+   * withholds both the maximum and the span, so the band draws three sentences,
+   * two, one, or none — at one height, because the room is held by the
+   * stylesheet rather than by the content.
+   *
+   * **The name is `withheld` and the band holds qualifications rather than
+   * absences**, which was already true of the maximum before this task added a
+   * fourth clause to it. Renaming it was declined deliberately: it would touch
+   * the component, its stories and its tests to move a reader-invisible word,
+   * and the band's own name in the stylesheet (*what the record does not hold*)
+   * would then disagree with it. Read it as *the qualifications*.
    */
   readonly withheld: readonly string[];
 }
@@ -361,9 +370,109 @@ export function scoredSessions(
         ? []
         : [floorClause(oldest, depth, sessionCap)]),
       ...maximumClause(sessions, policy),
+      ...spanClause(sessions, scored),
     ],
   };
 }
+
+/**
+ * **Whether the yardstick held still, which is the one thing a column of scores
+ * from different nights cannot say for itself** (Task 8.7.4, ADR 0052).
+ *
+ * A stored score is a **cache of a policy**, not a record of an observation
+ * (`0017` §1). Two scores minted under different weights are two different
+ * quantities with the same name, and two minted under different band floors
+ * carry two different words for the same figure — so a strip of sixty columns
+ * read against one printed scale is a comparison that is only sound while the
+ * six figures on the pass row stayed the same. The wire says which sessions
+ * disagree with the newest pass
+ * ({@link AnomalyHistorySessionPayload.policyBreak}); this is the only reader of
+ * that flag anywhere, and before this task it had one.
+ *
+ * ## It says "weights and band floors" and never "policy"
+ *
+ * Gate 1's binding wording, and it is the most important sentence in this
+ * module. **A factor's own derivation is recorded nowhere**, and that is the
+ * change that actually fired in this product's history: Epic 5's excess-span
+ * defect ranked a session-to-date move against a five-minute distribution, 485
+ * rows wrong — and **moved no column on any pass row**, because `price_rank =
+ * 97` under the old definition and the new one is the same byte. So this clause
+ * can vouch for exactly the six figures that are written down and must not
+ * imply it vouches for the derivation behind them. Saying *policy* would. ADR
+ * 0052 carries the three dimensions and which two are detectable.
+ *
+ * ## Two grammars, both measured to fit the band rather than argued into it
+ *
+ * `Unusual activity`'s `all extreme` / `led by extreme` shape. Band 4 reserves
+ * three lines and the two clauses already in it take **all three** at 768 and
+ * 390 — measured, against this region's own rendered footer, not counted in
+ * characters — so the budget for a third clause is about **39 characters** and
+ * word-wrap decides the rest: `Earlier weights or band floors differ.` (38)
+ * fits where `Comparable back to 2026-08-20 only.` (35) does not. Both arms
+ * below hold at 48 px against the **widest producible** head at all four
+ * widths and at 1440×680 and 1440×500.
+ *
+ * **What that budget cost is the date.** Every wording that named the session
+ * the parameters changed at — the one thing a reader could act on — ran to four
+ * lines and 64 px, which would make the region two heights and step the lower
+ * page the one time it matters. A reader therefore learns *that* the yardstick
+ * moved inside this record and not *where*, which is recorded in `docs/GAPS.md`
+ * and in ADR 0052 rather than smoothed over.
+ *
+ * ## It counts over EVERY carried session, deliberately conservatively
+ *
+ * Not only the scored ones. A pass this security got no score in still draws a
+ * column — a descender — and still contributes to the record this band is
+ * about, so a disagreement there breaks the claim even where no drawn *score*
+ * is affected. That is the safe direction: the clause can understate
+ * comparability and must never overstate it.
+ *
+ * ## Silent where nothing is scored
+ *
+ * A comparability claim over no scores is a fully-formed sentence about
+ * nothing, which is ADR 0029's false impression — `maximumClause`'s own rule,
+ * and the state every gated machine and every landmark is permanently in.
+ */
+function spanClause(
+  sessions: readonly AnomalyHistorySessionPayload[],
+  scored: number,
+): readonly string[] {
+  if (scored === 0) return [];
+
+  // **A count rather than a predicate**, which is `a-broken-session-is-counted-
+  // never-dropped`'s own positive half: the shape that must never appear is one
+  // that *removes* a disagreeing session from the drawn record, and the way to
+  // make that unwritable here is for the flag to reach a number and nothing
+  // else. A `filter` on it is red in `pnpm invariants` by name.
+  let broken = 0;
+  for (const session of sessions) if (session.policyBreak === true) broken += 1;
+
+  return [broken === 0 ? ONE_SET_OF_FIGURES : THE_FIGURES_CHANGED];
+}
+
+/**
+ * **Every drawn session's pass applied the same six figures**, so the columns
+ * are comparable with each other and with the printed scale beside them.
+ *
+ * This is the state of every store that exists: one policy tuple has ever been
+ * written (`40 · 35 · 25` and `32 · 63 · 73`), so this is the string a reader
+ * meets, and the one below has never been drawn anywhere.
+ */
+export const ONE_SET_OF_FIGURES = "Weights and band floors unchanged.";
+
+/**
+ * **At least one drawn session was scored under different weights or band
+ * floors**, which makes some pair of columns in the strip two different
+ * quantities.
+ *
+ * `or` rather than `and`: the flag fires when **any** of the six figures
+ * differs, and a weight change and a floor change are different failures — a
+ * weight moves what a score *is*, a floor moves what its *word* is.
+ *
+ * It is deliberately the shorter of the two, so the band that fits the
+ * agreement arm cannot fail to fit this one.
+ */
+export const THE_FIGURES_CHANGED = "Weights or band floors changed.";
 
 /**
  * **When the record begins — the most consequential string in this story.**
