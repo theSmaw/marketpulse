@@ -1,5 +1,5 @@
 // `security-anomaly-history-store.ts` against a real PostgreSQL server
-// (Task 8.7.2).
+// (Task 8.7.2; the two-policy seeding 8.7.4).
 //
 // ## What this file is the only level that can see
 //
@@ -29,6 +29,14 @@
 // `update` against a real table, which is `session-composite-scores.database.test.ts`'
 // own arrangement.
 //
+// **Two differing policy tuples** (Task 8.7.4). `writePass` reads the weights
+// and the floors out of the bundle and takes no policy argument, so the state
+// the region's break clause is about cannot be produced by any shipped writer
+// and has never existed on any machine — one tuple has ever been written. An
+// `update` against a real pass row is the only route to it, and the assertion
+// runs the whole path: each pass's own six figures off the read, and the
+// route's own derivation turning the difference into the flag.
+//
 // It has its own database, which is that file's precedent. There is no
 // `skipIf` — with no database it fails loudly in `beforeAll` naming `pnpm db`,
 // because a skipped test reports green.
@@ -36,11 +44,17 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { scoreAnomaly, toTicker } from "@marketpulse/shared";
+import {
+  ANOMALY_BAND_FLOORS,
+  FACTOR_WEIGHTS,
+  scoreAnomaly,
+  toTicker,
+} from "@marketpulse/shared";
 import type { CompositeFactor, FactorAnswer } from "@marketpulse/shared";
 
 import { loadConfig, loadEnvFile } from "./config.js";
 import { runMigrations } from "./migrate.js";
+import { toAnomalyHistoryResponse } from "./routes/market-data.js";
 import type { BaselineSubject } from "./return-baseline-store.js";
 import { createSecurityAnomalyHistoryStore } from "./security-anomaly-history-store.js";
 import type { SecurityAnomalyHistoryStore } from "./security-anomaly-history-store.js";
@@ -442,6 +456,82 @@ describe("readHistory", () => {
             set score = score - 1
           where security_id = $1 and observed_at = $2`,
         [subject().id, SESSIONS[0]],
+      );
+    }
+  });
+
+  // **The state no real store has ever been in** (Task 8.7.4, ADR 0052).
+  //
+  // One policy tuple has ever been written — `40 · 35 · 25` and `32 · 63 · 73`,
+  // set 2026-10-22 — so `policyBreak` is absent on all 8,235 rows of this
+  // developer's store and on every deployed row. `writePass` reads
+  // `FACTOR_WEIGHTS` and `ANOMALY_BAND_FLOORS` out of the bundle and takes no
+  // policy argument, which is correct and is why **no shipped writer can
+  // produce a second tuple**: the real cause is a rollback that leaves a pass
+  // row written by one bundle and read by another. An `update` is the only
+  // route to one, which is the drop test's own arrangement directly above.
+  //
+  // It asserts the whole data path over the seeded store rather than the store
+  // alone: the read carries **each pass's own** six figures, and the route's
+  // own derivation turns the difference into the flag the region reads.
+  it("carries two differing policy tuples and flags the older sessions", async () => {
+    await db().query(
+      `update session_composite_score_passes
+          set price_weight = 50, excess_weight = 30, volume_weight = 20,
+              elevated_floor = 30, high_floor = 60, extreme_floor = 70
+        where observed_at = $1`,
+      [SESSIONS[0]],
+    );
+
+    try {
+      const answer = await reader().readHistory(
+        subject().symbol,
+        SESSIONS[2],
+        CAP,
+      );
+
+      // Newest first, so the mutated pass is last.
+      expect(answer.sessions[2]?.policy).toEqual({
+        priceWeight: 50,
+        excessWeight: 30,
+        volumeWeight: 20,
+        elevatedFloor: 30,
+        highFloor: 60,
+        extremeFloor: 70,
+      });
+      expect(answer.sessions[0]?.policy.priceWeight).toBe(FACTOR_WEIGHTS.price);
+
+      const body = toAnomalyHistoryResponse(subject().symbol, answer);
+
+      expect(body.sessions.map((session) => session.policyBreak)).toEqual([
+        undefined,
+        undefined,
+        true,
+      ]);
+      // The envelope states the **newest** pass's figures, which is what the
+      // region's maximum clause reads and what the break is measured against.
+      expect(body.policy?.priceWeight).toBe(FACTOR_WEIGHTS.price);
+      // **The record is whole.** A break is stated, never acted on by dropping
+      // a session — `a-broken-session-is-counted-never-dropped`.
+      expect(body.sessions).toHaveLength(3);
+    } finally {
+      // **Restored from the bundle's own constants**, never from six literals:
+      // a hand-typed restore is a second copy of the policy and it is the copy
+      // that disagrees first, which is this table's whole subject.
+      await db().query(
+        `update session_composite_score_passes
+            set price_weight = $2, excess_weight = $3, volume_weight = $4,
+                elevated_floor = $5, high_floor = $6, extreme_floor = $7
+          where observed_at = $1`,
+        [
+          SESSIONS[0],
+          FACTOR_WEIGHTS.price,
+          FACTOR_WEIGHTS.excess,
+          FACTOR_WEIGHTS.volume,
+          ANOMALY_BAND_FLOORS.elevated,
+          ANOMALY_BAND_FLOORS.high,
+          ANOMALY_BAND_FLOORS.extreme,
+        ],
       );
     }
   });

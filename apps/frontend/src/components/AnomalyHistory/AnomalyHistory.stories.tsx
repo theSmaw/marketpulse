@@ -276,6 +276,50 @@ export const ScoredNeverThisEquity: Story = {
 };
 
 /**
+ * **A break in the weights or the band floors** (Task 8.7.4, ADR 0052) — the
+ * one state in this file that **no store has ever been in**, and the reason it
+ * is a story rather than a screenshot of a route.
+ *
+ * One policy tuple has ever been written: `40 · 35 · 25` and `32 · 63 · 73`, set
+ * 2026-10-22, with `0017` landing six days later — so `policyBreak` is absent on
+ * every one of the 8,235 rows this developer's store holds and on every deployed
+ * row. Producing it needs a pass row written by a different bundle, which is a
+ * rollback rather than a fault.
+ *
+ * **What to review is band 4 and nothing else.** No ink changes: the strip, the
+ * ladder and the four rows are `Scored`'s exactly, because the region draws
+ * every session whether or not its pass agreed — a shortened strip would be a
+ * record that looks complete and is not. The footer's third clause reads
+ * `Weights or band floors changed.` where `Scored`'s reads
+ * `Weights and band floors unchanged.`, and the two must leave the region the
+ * same height: the break arm is deliberately the **shorter** string.
+ *
+ * It says *weights and band floors* and never *policy*, because a factor's own
+ * derivation is recorded nowhere — see `scored-sessions.ts`' own note and ADR
+ * 0052's three dimensions.
+ */
+export const WeightsOrFloorsChanged: Story = {
+  args: {
+    symbol: SYMBOL,
+    view: {
+      state: "scored",
+      symbol: SYMBOL,
+      // The oldest four sessions were scored by a pass whose own six figures
+      // differ from the newest one's. The flag is `true` or absent — never
+      // `false` — because agreement IS the absence.
+      sessions: SEVENTEEN.map((session, index) =>
+        index >= SEVENTEEN.length - 4
+          ? { ...session, policyBreak: true as const }
+          : session,
+      ),
+      policy: POLICY,
+      disagreed: 0,
+      sessionCap: 60,
+    },
+  },
+};
+
+/**
  * **No pass has ever run** — CI's and `marketpulse_bare`'s permanent state, 516
  * securities and zero bars, for ever.
  */

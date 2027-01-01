@@ -160,3 +160,26 @@ Each is refused in part 1 by name. The one worth recording separately is
 **renormalising over present factors**, which is the only alternative with an
 honest case — it is what AC 3's own stated reason fails to cover for a uniform
 absence — and it is refused on the band floors instead.
+
+## Amended 2026-12-31 by Task 8.7.4 — decision 2's cohort rule is CROSS-SECTIONAL, and the longitudinal axis is ADR 0052's
+
+Nothing above is withdrawn. What this records is a **bound on decision 2's
+reach**, found by the first surface that compares one security's scores across
+sessions rather than many securities at one instant.
+
+_Two scores are comparable iff computed over the same factor set_ was written
+about, and is enforced over, a **ranked** surface — securities at one instant,
+where the combination policy is trivially constant because **one pass applies
+one set of weights and floors to every row it writes**. `a-ranked-score-list-is-
+one-cohort`'s corpus is therefore files that **rank**, and `Anomaly history`
+reaches none of it: it orders by time and ranks by nothing.
+
+On the longitudinal axis the factor set is only **one of three** dimensions
+along which two stored scores can be incomparable, and the cohort rule is a
+**necessary but insufficient** proxy for the others — sound in the direction it
+is used, blind by construction to a factor's own **derivation**, which is
+recorded nowhere and which is the dimension that has actually changed in this
+product's history (Epic 5's excess-span defect moved no column, no weight and no
+`max`). [ADR 0052](0052-a-stored-scores-policy-is-read-from-the-pass-that-wrote-it.md)
+carries all three, says which two are detectable, and holds the combination
+dimension with a guard of its own.

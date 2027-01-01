@@ -16,6 +16,8 @@ import { BAND_WORD_ABSENCES } from "./anomaly-score.js";
 import {
   NOTHING_SCORED_YET,
   NO_SCORED_SESSIONS,
+  ONE_SET_OF_FIGURES,
+  THE_FIGURES_CHANGED,
   landmarkNotScored,
   scoredSessions,
 } from "./scored-sessions.js";
@@ -391,6 +393,91 @@ describe("scoredSessions", () => {
     );
     expect(account.withheld).toEqual([]);
   });
+
+  // --- The policy bound (Task 8.7.4, ADR 0052) -----------------------------
+  //
+  // The agreement arm is the state of every store that exists; the break arm
+  // has never been drawn on any machine, which is why it is asserted here
+  // rather than observed.
+
+  it("states that the weights and band floors held still across the record", () => {
+    const account = sentencesFor(
+      "NVDA",
+      [scored(0, 61), scored(1, 74), unscored(2)],
+      60,
+      undefined,
+    );
+
+    expect(account.withheld).toContain(ONE_SET_OF_FIGURES);
+    expect(account.withheld).not.toContain(THE_FIGURES_CHANGED);
+  });
+
+  it("states a break where any drawn session's pass disagreed with the newest", () => {
+    const account = sentencesFor(
+      "NVDA",
+      [
+        scored(0, 61),
+        scored(1, 74),
+        { ...scored(2, 44), policyBreak: true as const },
+      ],
+      60,
+      undefined,
+    );
+
+    expect(account.withheld).toContain(THE_FIGURES_CHANGED);
+    expect(account.withheld).not.toContain(ONE_SET_OF_FIGURES);
+  });
+
+  // **Conservative on purpose**: a pass this security got no score in still
+  // draws a column, and the clause may understate comparability but must never
+  // overstate it.
+  it("counts a break on a session with no score of its own", () => {
+    const account = sentencesFor(
+      "NVDA",
+      [scored(0, 61), { ...unscored(1), policyBreak: true as const }],
+      60,
+      undefined,
+    );
+
+    expect(account.withheld).toContain(THE_FIGURES_CHANGED);
+  });
+
+  // A comparability claim over no scores is a fully-formed sentence about
+  // nothing — `maximumClause`'s own rule, and the state every gated machine and
+  // every landmark is permanently in.
+  it("says nothing about weights or floors where nothing is scored", () => {
+    const account = sentencesFor(
+      "SPY",
+      [unscored(0), { ...unscored(1), policyBreak: true as const }],
+      60,
+      landmarkNotScored(indexFund()),
+    );
+
+    expect(account.withheld.join(" ")).not.toContain("band floors");
+  });
+
+  // **Gate 1's binding wording, asserted rather than trusted to review.** A
+  // factor's own derivation is recorded nowhere, so a clause saying *policy*
+  // would vouch for more than the six figures it can see — which is exactly the
+  // change that fired in this product's history and moved no column.
+  it("says `weights and band floors` and never `policy`", () => {
+    for (const clause of [ONE_SET_OF_FIGURES, THE_FIGURES_CHANGED]) {
+      expect(clause.toLowerCase()).not.toContain("policy");
+      expect(clause).toContain("band floors");
+      expect(clause.toLowerCase()).toContain("weights");
+    }
+  });
+
+  // The break arm must not be the longer of the two: band 4 reserves three
+  // lines, the two clauses already in it take all three at 390, and a break
+  // state a line taller than the agreement state would make the region two
+  // heights. The real figure is the probe's; this is the cheap guard that keeps
+  // an edit from inverting it.
+  it("keeps the break arm no longer than the agreement arm", () => {
+    expect(THE_FIGURES_CHANGED.length).toBeLessThanOrEqual(
+      ONE_SET_OF_FIGURES.length,
+    );
+  });
 });
 
 describe("landmarkNotScored", () => {
@@ -492,7 +579,13 @@ describe("the absences this region draws", () => {
     // is the defect Task 8.7.2's own version of this test shipped: it was
     // driven through a state that draws no prose at all, so it would have
     // stayed green with the sentence rewritten to anything.
-    expect(sentences.filter((sentence) => sentence !== "")).toHaveLength(7);
+    //
+    // **Eight since Task 8.7.4**, the eighth being the span clause's agreement
+    // arm. Its break arm is not reachable from one account — the two are
+    // exclusive — and is covered beside it.
+    expect(sentences.filter((sentence) => sentence !== "")).toHaveLength(8);
+    expect(sentences).toContain(ONE_SET_OF_FIGURES);
+    expect(THE_FIGURES_CHANGED.toLowerCase()).not.toContain("history");
 
     for (const sentence of sentences) {
       expect(sentence.toLowerCase()).not.toContain("history");

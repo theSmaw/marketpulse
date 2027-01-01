@@ -9105,7 +9105,9 @@ const INVARIANTS = [
     claim:
       "Every shipped file that ranks composite scores also partitions them " +
       "by cohort first — AC 3: two scores are comparable only if they were " +
-      "computed over the same factor set.",
+      "computed over the same factor set. The corpus is RANKING and therefore " +
+      "cross-sectional; the longitudinal half is the sibling this check names " +
+      "and asserts the existence of (widened 2026-12-31, Task 8.7.4).",
     check() {
       // **Task 5.6.7, and the defect it refuses is a RANKING that is
       // well-formed, correctly ordered and systematically wrong.**
@@ -9155,6 +9157,41 @@ const INVARIANTS = [
       // on the honest shapes and green on a `cohort.members.concat(others)`.
       // What it holds is that a ranked surface has **asked the question**,
       // which is the thing a re-implementer skips.
+      //
+      // ## This corpus is CROSS-SECTIONAL, and that is a bound rather than an
+      // ## oversight (recorded 2026-12-31, Task 8.7.4)
+      //
+      // `ORDERS` is *ranking*, so the corpus is securities compared **at one
+      // instant** — and on that axis the policy is trivially constant, because
+      // one pass applies one set of weights and floors to every row it writes.
+      // `Anomaly history` turned the axis: it compares **one security across
+      // sessions**, ordered by time and ranked by nothing, so not one of its
+      // files reaches `selectByScore` or `compareByScore` and this check's
+      // corpus clause cannot see them. The claim above is right; its reach is
+      // the thing that needed saying.
+      //
+      // The comparability hazard is identical with the axis turned, and two
+      // mechanisms carry the longitudinal half rather than this one: the
+      // **factor-set** axis (ADR 0046's own cohort rule) reaches the reader as
+      // the region's maximum clause, and the **combination** axis — the six
+      // figures on the pass row — as its span clause, held by the sibling
+      // asserted below. Widening `ORDERS` to admit a time order was rejected:
+      // every surface in this product that draws a series orders by time, so
+      // the corpus would become *every chart* and the required partition would
+      // be meaningless on most of it.
+      const SIBLING = "a-history-of-scores-reads-the-policy-that-minted-them";
+
+      if (!INVARIANTS.some((invariant) => invariant.id === SIBLING)) {
+        throw new InvariantFailure(
+          `\`${SIBLING}\` is gone, and the paragraph above this clause claims ` +
+            "it carries the LONGITUDINAL half of the rule this check holds " +
+            "cross-sectionally. A claim about a mechanism reads identically " +
+            "whether the mechanism is there or not — so the two are asserted " +
+            "together rather than cross-referenced in prose. If the sibling " +
+            "was renamed, rename it here; if the longitudinal surface is gone, " +
+            "say so in both places.",
+        );
+      }
       const HOME = "packages/shared/src/score-ranking.ts";
       const COHORT = "packages/shared/src/composite-cohort.ts";
 
@@ -15139,6 +15176,239 @@ const INVARIANTS = [
             "own sentences — which Gate 1 forbids — while the word-grep " +
             "above stays green, because this module is correctly outside its " +
             "corpus.",
+        );
+      }
+    },
+  },
+
+  {
+    id: "a-history-of-scores-reads-the-policy-that-minted-them",
+    claim:
+      "Every shipped file that reads `session_composite_scores` also reads the " +
+      "pass row and its six policy columns, so a stored score is never drawn " +
+      "without the weights and band floors it was minted under (Task 8.7.4, " +
+      "ADR 0052).",
+    check() {
+      // **A stored score is a cache of a POLICY, not a record of an
+      // observation** — `0017` §1 says so in as many words, and §5 says the
+      // weights and the band floors live on the **pass** row rather than on the
+      // score row precisely so a later bundle cannot silently restate them.
+      //
+      // ## The defect
+      //
+      // A second reader of this table — a security's own record, an export, a
+      // tool for Epic 10's agent — that selects the score rows and draws them.
+      // Every figure it draws is correct; what it cannot do is **say over what
+      // span its figures are comparable**, because two scores minted under
+      // different weights are two different quantities with the same name and
+      // two minted under different floors carry two different words for the
+      // same figure. The surface then invites exactly the comparison the
+      // region's own span clause exists to bound.
+      //
+      // ## The clause is keyed on THE JOIN, never on a type name
+      //
+      // A re-implementer cannot read these rows without naming the table in a
+      // `selectFrom`, and cannot answer the policy question without naming the
+      // pass table and its columns. A clause keyed on `StoredCompositePolicy-
+      // Figures` or on `AnomalyHistoryResponse` would be avoidable by anyone
+      // who declared their own shape — which is what the next reader of a
+      // 25-column table does.
+      //
+      // Note it does **not** require a SQL `join`: both shipped readers use two
+      // statements rather than one, deliberately (`readNewestSession`'s own
+      // arrangement — the pass read is the authoritative session list and the
+      // score read is bounded on it). What is required is that one file answers
+      // both questions, which is what makes the comparison derivable at all.
+      //
+      // ## What it does NOT prove
+      //
+      // That the policy reaches a reader. A file can read all six figures and
+      // throw them away — which is precisely what this product did between
+      // Tasks 8.7.2 and 8.7.4, with `policyBreak` on the wire and no file under
+      // `apps/frontend/src` mentioning it. That half is
+      // `a-broken-session-is-counted-never-dropped`'s anchor.
+      const SCORES = "session_composite_scores";
+      const PASSES = "session_composite_score_passes";
+
+      // The six §5 names. All six rather than a representative one: a weight
+      // change moves what a score **is** and a floor change moves what its
+      // **word** is, and a reader that compared three of them would answer *the
+      // policy held* on a floor-only change.
+      const POLICY_COLUMNS = [
+        "price_weight",
+        "excess_weight",
+        "volume_weight",
+        "elevated_floor",
+        "high_floor",
+        "extreme_floor",
+      ];
+
+      const READS_SCORES = new RegExp(
+        String.raw`selectFrom\(\s*"${SCORES}"`,
+        "u",
+      );
+
+      const readers = [];
+      const offenders = [];
+
+      for (const { path, text } of shippedSourceFiles()) {
+        const file = relative(REPO_ROOT, path);
+
+        // A **read**, not a declaration: `schema.ts` names every table in this
+        // database and queries none of them.
+        if (!READS_SCORES.test(text)) continue;
+
+        readers.push(file);
+
+        const missing = [PASSES, ...POLICY_COLUMNS].filter(
+          (name) => !text.includes(name),
+        );
+
+        if (missing.length > 0) {
+          offenders.push(`${file}: never names ${missing.join(", ")}`);
+        }
+      }
+
+      // The anchor. A check that is vacuous when the reader is deleted reports
+      // a pass on the one state it cannot tolerate.
+      if (readers.length === 0) {
+        throw new InvariantFailure(
+          `No shipped file issues \`selectFrom("${SCORES}")\` at all, so this ` +
+            "check has nothing to say. Either both readers lost their query — " +
+            "which means `/`'s `Unusual activity` and `Anomaly history` draw " +
+            "nothing — or the call moved behind a name this pattern cannot " +
+            "see. Repoint it in the same change.",
+        );
+      }
+
+      if (offenders.length > 0) {
+        throw new InvariantFailure(
+          `${String(offenders.length)} shipped file(s) read stored composite ` +
+            "scores without the pass row that says what minted them:\n      " +
+            offenders.join("\n      ") +
+            `\n    \`${PASSES}\` is where the POLICY lives (\`0017\` §5) — ` +
+            "three weights and three band floors, per session, check-" +
+            "constrained. A stored score is a **cache of a policy** rather " +
+            "than a record of an observation (`0017` §1), so a surface drawing " +
+            "more than one session's scores cannot say whether they are " +
+            "comparable unless the file that read them also read those six " +
+            "figures. Read the pass rows as the session list and bound the " +
+            "score read on them, the way " +
+            "`security-anomaly-history-store.ts` does.\n    And note what the " +
+            "six figures do NOT cover: a factor's own **derivation** is " +
+            "recorded nowhere, which is the change that actually fired in this " +
+            "product's history — Epic 5's excess-span defect moved no column. " +
+            "ADR 0052 carries the three dimensions and which two are " +
+            "detectable.",
+        );
+      }
+    },
+  },
+
+  {
+    id: "a-broken-session-is-counted-never-dropped",
+    claim:
+      "No shipped file removes a session from a drawn record because its pass " +
+      "disagreed, or because its stored figures did not re-mint: the flag is " +
+      "counted and the record is drawn whole (Task 8.7.4, ADR 0052).",
+    check() {
+      // **The defect the next author writes in good faith is one line**:
+      //
+      //     const drawn = sessions.filter((s) => s.policyBreak !== true);
+      //
+      // It is a reasonable-looking repair — *don't draw figures we cannot
+      // compare* — and what it produces is a **shortened record that looks
+      // complete**: sixty slots with a hole in them, a depth sentence counted
+      // off the survivors, and nothing anywhere saying a session was removed.
+      // The same shape with `disagreed` drops the rows whose stored figures did
+      // not reproduce, which is `0017` §5's detectability argument thrown away
+      // at the surface that was supposed to show it.
+      //
+      // **Nothing else sees it.** It typechecks, it lints, the region renders,
+      // and every assertion about *the page agrees with the frame* stays green
+      // — `CLAUDE.md`'s own pass-through rule, because the frame still carries
+      // every session and only the drawing is short.
+      //
+      // ## The sanctioned shape is a COUNT, which is why a filter is the line
+      //
+      // `spanClause` reaches the flag with a loop and a `+= 1`, and states a
+      // break in one sentence beside the whole record. A `filter` is red here
+      // even when it is only counting (`.filter(…).length`) — a narrower clause
+      // that tried to tell counting from dropping would be reading the shape of
+      // an expression, and a loop is one line.
+      const FLAGS = ["policyBreak", "disagreed"];
+
+      // The reader this task added, which is the thing whose absence makes
+      // everything above vacuous: the wire carried `policyBreak` from Task
+      // 8.7.2 and **no file under `apps/frontend/src` mentioned it** for nine
+      // days.
+      const READER = "apps/frontend/src/market/scored-sessions.ts";
+
+      const offenders = [];
+
+      for (const { path, text } of shippedSourceFiles()) {
+        const file = relative(REPO_ROOT, path);
+
+        // A bounded window after each `.filter(`, stopped at the statement's
+        // own end, so a flag read two statements later is not reported. The
+        // window is generous because Prettier wraps a long predicate.
+        for (const match of text.matchAll(/\.filter\(/gu)) {
+          const window = text
+            .slice(match.index, match.index + 300)
+            .split(";")[0];
+
+          for (const flag of FLAGS) {
+            if (window.includes(flag)) {
+              offenders.push(`${file}: .filter(… ${flag} …)`);
+            }
+          }
+        }
+      }
+
+      if (offenders.length > 0) {
+        throw new InvariantFailure(
+          `${String(offenders.length)} shipped filter(s) select sessions on a ` +
+            "break or a disagreement:\n      " +
+            offenders.join("\n      ") +
+            "\n    A session whose pass applied different weights or band " +
+            "floors is **stated**, never removed: the strip draws a column for " +
+            "every carried pass and the footer says the figures changed, " +
+            "because a shortened record is one that looks complete and is not. " +
+            "Count the flag with a loop and say so in one sentence — " +
+            "`spanClause` in " +
+            `${READER} is the shape. A \`.filter(…).length\` is red here too, ` +
+            "deliberately: telling counting from dropping means reading the " +
+            "shape of an expression, and a loop costs one line.",
+        );
+      }
+
+      const reader = shippedSourceFiles().find(
+        ({ path }) => relative(REPO_ROOT, path) === READER,
+      );
+
+      if (reader === undefined || !reader.text.includes("policyBreak")) {
+        throw new InvariantFailure(
+          `${READER} no longer reads \`policyBreak\`, and nothing else in ` +
+            "`apps/frontend/src` does either — which is the exact state this " +
+            "product was in for nine days: the backend derived the flag, the " +
+            "wire carried it, the predicate validated it, and no browser read " +
+            "it. If the span clause moved, move this anchor with it; if it " +
+            "was deliberately withdrawn, withdraw ADR 0052's decision 2 in the " +
+            "same change.",
+        );
+      }
+
+      // **Agreement IS the absence**, which is the wire's own rule: the flag is
+      // `true` or omitted and a `false` never reaches a browser. A branch on
+      // `=== false` is therefore dead code that reads as live, and the reader
+      // that writes one has misunderstood which state is the default.
+      if (/policyBreak\s*[=!]==?\s*false/u.test(reader.text)) {
+        throw new InvariantFailure(
+          `${READER} compares \`policyBreak\` to \`false\`, which no body this ` +
+            "product serves ever carries: `isAnomalyHistorySession` refuses a " +
+            "`false` outright, because a producer spelling *they agree* " +
+            "explicitly would give agreement two spellings. Compare to `true` " +
+            "or test for absence.",
         );
       }
     },

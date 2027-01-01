@@ -8226,4 +8226,163 @@ export const BREAKS = [
     command: ["node", "scripts/check-invariants.mjs"],
     expect: "the-anomaly-record-never-says-history",
   },
+  {
+    name: "a-history-reader-that-skips-the-pass-policy",
+    proves:
+      "`a-history-of-scores-reads-the-policy-that-minted-them` goes red on the " +
+      "THIRD reader of `session_composite_scores` — the one that selects the " +
+      "score rows and never asks what minted them.\n\n" +
+      "**The plant is the next real reader rather than a hypothetical.** Both " +
+      "shipped readers happen to read the pass row, so the defect cannot be " +
+      "planted in either of them — a file that already names the pass table is " +
+      "green however much you add to it. It is planted in a **different store " +
+      "in the same directory**, which is exactly the shape the next one takes: " +
+      "a tool for Epic 10's agent, an export, a second surface drawing a " +
+      "security's own record, written by someone reading a 25-column table and " +
+      "selecting what they need from it.\n\n" +
+      "**It MINTS, and that line is the whole reason the break is worth " +
+      "running** (found by running it, 2026-12-31). A first draft planted the " +
+      "query alone and went red **twice** — from this check and from " +
+      "`a-stored-composite-is-minted-from-its-answers`, which already puts " +
+      "every file querying that table in its corpus and requires a " +
+      "`scoreAnomaly(` call in it. Two reds establish nothing about which " +
+      "guard was needed, and it would have been fair to conclude the new one " +
+      "was redundant. The plant therefore calls the mint: it is the author who " +
+      "read `0017` §5's minting rule and not its policy rule, which is the " +
+      "**only** uncovered defect of this shape and is now the one this break " +
+      "proves — a single red, naming this check alone.\n\n" +
+      "**Nothing else sees it.** Every figure such a reader draws is correct; " +
+      "what it cannot do is say over what span its figures are comparable, " +
+      "because the weights and the band floors live on the pass row " +
+      "(`0017` §5) and a stored score is a **cache of a policy** rather than a " +
+      "record of an observation (§1). `tsc -b` is happy, every test is green, " +
+      "and the surface looks finished.\n\n" +
+      "**The plant APPENDS beside the found block and keeps it** " +
+      "(2026-10-16's rule), so the registry's own `find` survives its own " +
+      "break. It does not typecheck — neither statement has arguments or an " +
+      "`.execute()` — and does not need to: the command this break runs is " +
+      "`check-invariants.mjs` alone.",
+    file: "apps/backend/src/session-percentile-store.ts",
+    find:
+      "  const db = new Kysely<Database>({\n" +
+      "    dialect: new PostgresDialect({ pool }),\n" +
+      "  });",
+    replace:
+      "  const db = new Kysely<Database>({\n" +
+      "    dialect: new PostgresDialect({ pool }),\n" +
+      "  });\n" +
+      "  // pnpm break: reverted automatically\n" +
+      '  void db.selectFrom("session_composite_scores");\n' +
+      "  void scoreAnomaly();",
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "a-history-of-scores-reads-the-policy-that-minted-them",
+  },
+  {
+    name: "a-broken-session-filtered-out-of-the-record",
+    proves:
+      "`a-broken-session-is-counted-never-dropped`' FIRST clause goes red on " +
+      "the one-line repair the next author makes in good faith.\n\n" +
+      "**The plant is the obvious reading of the feature.** *Don't draw " +
+      "figures we cannot compare* sounds like care, and " +
+      "`sessions.filter((session) => session.policyBreak !== true)` is how it " +
+      "gets written. What it produces is a **shortened record that looks " +
+      "complete**: sixty slots with a hole in them, a depth sentence counted " +
+      "off the survivors, and nothing anywhere saying a session was removed. " +
+      "The shipped behaviour is the opposite — every carried session is drawn " +
+      "and the footer states that the figures changed.\n\n" +
+      "**Nothing else sees it.** It typechecks, it lints, the region renders, " +
+      "and every *the page agrees with the frame* assertion stays green, " +
+      "because the frame still carries every session and only the drawing is " +
+      "short — `CLAUDE.md`'s own pass-through rule.\n\n" +
+      "**It must NOT trip the second clause**, which is about comparing the " +
+      "flag to `false`: the plant compares to `true` and would otherwise go " +
+      "red from the wrong clause, which reads exactly like proof. Check which " +
+      "clause the failure names.\n\n" +
+      "**The plant APPENDS beside the found line and keeps it** " +
+      "(2026-10-16's rule).",
+    file: "apps/frontend/src/market/scored-sessions.ts",
+    find: "  let broken = 0;",
+    replace:
+      "  let broken = 0;\n" +
+      "  // pnpm break: reverted automatically\n" +
+      "  const drawn = sessions.filter(\n" +
+      "    (session) => session.policyBreak !== true,\n" +
+      "  );",
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "a-broken-session-is-counted-never-dropped",
+  },
+  {
+    name: "a-policy-break-compared-to-false",
+    proves:
+      "`a-broken-session-is-counted-never-dropped`' SECOND clause goes red on " +
+      "a reader that treats agreement as a value rather than as an absence.\n\n" +
+      "**A different author from the break above.** That one is somebody " +
+      "acting on the flag; this one is somebody who has not noticed which " +
+      "state is the default. `policyBreak` is `true` **or absent** — " +
+      "`isAnomalyHistorySession` refuses a `false` outright, because a " +
+      "producer spelling *they agree* explicitly would give agreement two " +
+      "spellings — so `=== false` is a branch that can never be taken, reading " +
+      "as live code beside one that can.\n\n" +
+      "**Nothing else sees it.** A dead branch typechecks, lints and renders; " +
+      "no test drives a state that cannot exist, and the sentence it would " +
+      "build is never built, so the component test's own assertions are all " +
+      "green.\n\n" +
+      "**It must NOT trip the first clause**: the plant is a loop and a " +
+      "counter, with no `filter` anywhere, for the reason the break above " +
+      "states in reverse. Check which clause the failure names.\n\n" +
+      "**The plant APPENDS beside the found line and keeps it** " +
+      "(2026-10-16's rule).",
+    file: "apps/frontend/src/market/scored-sessions.ts",
+    find: "  for (const session of sessions) if (session.policyBreak === true) broken += 1;",
+    replace:
+      "  for (const session of sessions) if (session.policyBreak === true) broken += 1;\n" +
+      "  // pnpm break: reverted automatically\n" +
+      "  let agreed = 0;\n" +
+      "  for (const session of sessions)\n" +
+      "    if (session.policyBreak === false) agreed += 1;",
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "a-broken-session-is-counted-never-dropped",
+  },
+  {
+    name: "a-ranked-cohort-check-with-no-longitudinal-sibling",
+    proves:
+      "`a-ranked-score-list-is-one-cohort`' third clause goes red when the " +
+      "sibling it claims carries the longitudinal half of its own rule is " +
+      "renamed out from under it.\n\n" +
+      "**This is the first break in this registry whose target is " +
+      "`check-invariants.mjs` itself**, and it exists because the clause it " +
+      "proves is a claim about a mechanism — *the cross-sectional half is " +
+      "here, the longitudinal half is there* — which reads identically whether " +
+      "the mechanism is there or not. `CLAUDE.md`'s own rule: when you write " +
+      "that something is guarded, write the check in the same change.\n\n" +
+      "**The plant is a rename rather than a deletion**, because that is the " +
+      "edit somebody actually makes: an id is a string nothing else in this " +
+      "repository depends on, and tidying one is a one-line change that leaves " +
+      "the renamed check running and green while the cohort check's own " +
+      "reference goes stale. A deletion is caught the same way.\n\n" +
+      "**Read which check fails.** The renamed invariant still runs and still " +
+      "passes; the single failure is `a-ranked-score-list-is-one-cohort`, " +
+      "which is the whole point — a guard going red about a guard that is " +
+      "fine.\n\n" +
+      "**This plant REPLACES rather than appends, and it puts the found text " +
+      "back INSIDE A COMMENT** — which is 2026-10-16's rule honoured by a " +
+      "route that rule did not anticipate. The defect IS the absence of the " +
+      "id, so an append cannot express it; but `every-break-can-still-land` " +
+      "counts occurrences of the `find` in the raw file, and while this break " +
+      "is applied that file is the broken one. Without the comment the run " +
+      "goes red **twice** — once correctly and once because the break is " +
+      "self-targeting — which is *red for the wrong reason reads exactly like " +
+      "proof* arriving from the one direction a self-referential break has. " +
+      "The commented copy restores the count to one and is inert to the " +
+      "clause itself, which reads `INVARIANTS` at runtime rather than the " +
+      "file's text. Measured both ways before it was written this way.",
+    file: "scripts/check-invariants.mjs",
+    find: '    id: "a-history-of-scores-reads-the-policy-that-minted-them",',
+    replace:
+      '    id: "a-history-of-scores-reads-the-policy-that-minted-them-renamed",\n' +
+      "    // pnpm break: reverted automatically — the real line is\n" +
+      '    //     id: "a-history-of-scores-reads-the-policy-that-minted-them",',
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "a-ranked-score-list-is-one-cohort",
+  },
 ];
