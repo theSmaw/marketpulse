@@ -8385,4 +8385,38 @@ export const BREAKS = [
     command: ["node", "scripts/check-invariants.mjs"],
     expect: "a-ranked-score-list-is-one-cohort",
   },
+  {
+    name: "a-database-suite-pointed-at-a-store-somebody-reads",
+    proves:
+      "`a-database-test-creates-its-own-database` goes red on a suite that " +
+      "creates, migrates, writes to and drops a store a person is looking " +
+      "at.\n\n" +
+      "**The plant is not a typo and does not look wrong.** Sixteen suites " +
+      "under `apps/backend/src` each stand up their own database; the next " +
+      "author copies one, and the line that decides which store gets written " +
+      "is a template literal in the middle of a `beforeAll` nobody reads " +
+      "twice. `loadConfig` has already resolved `DATABASE_NAME`, so pointing " +
+      "at it reads as *use the configured database*, which is exactly the " +
+      "thing that must never happen.\n\n" +
+      "**The damage is silent and permanent.** " +
+      "`session_composite_scores` has no `synthetic` column and no " +
+      "provenance flag, and `recorded_at` does not tell a seeded row from a " +
+      "generated one — so a seeded score is indistinguishable from a real one " +
+      "in every column this schema has, `/`'s `Unusual activity` ranks it, " +
+      "and `Anomaly history` draws it. There is no `afterAll` that can undo " +
+      "it either: the drop runs against whatever name the suite chose.\n\n" +
+      "**Nothing else sees it.** It typechecks, it lints, and the suite " +
+      "**passes** — it is a correct test against the wrong database, which is " +
+      "the one outcome a green run cannot distinguish from the right one.\n\n" +
+      "**The plant APPENDS beside the found line and keeps it** " +
+      "(2026-10-16's rule), so the `find` survives its own break.",
+    file: "apps/backend/src/security-anomaly-history.database.test.ts",
+    find: "  await adminPool.query(`create database ${TEST_DATABASE_NAME}`);",
+    replace:
+      "  await adminPool.query(`create database ${TEST_DATABASE_NAME}`);\n" +
+      "  // pnpm break: reverted automatically\n" +
+      "  await adminPool.query(`create database marketpulse`);",
+    command: ["node", "scripts/check-invariants.mjs"],
+    expect: "a-database-test-creates-its-own-database",
+  },
 ];

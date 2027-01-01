@@ -10062,6 +10062,75 @@ overprint.
 in `SecurityExplorer.module.css`** — a condition, not a story number, and
 either one can move this figure without any test noticing.
 
+**Amended 2027-01-01 by Task 8.7.5 — the owner condition FIRED, twice, and the
+figure held; the entry is dated rather than swept, and half of it is now
+mechanical.**
+
+The condition is _the next change to `AnomalyHistory.module.css`_, and
+`git log b4efc209..HEAD -- AnomalyHistory.module.css` names **two** commits
+after the one that wrote this entry (`4d9a8c95`, Task 8.7.3's four sentence
+bands and the dropped `0`; and this task's own re-reading). Re-taken on
+2027-01-01 against the running pair:
+
+| Viewport   | `content` | `population` | `footer` | `document scrollHeight` |
+| ---------- | --------- | ------------ | -------- | ----------------------- |
+| 1440 × 900 | 419 × 268 | 419 × 32     | 419 × 48 | 20,719                  |
+| 1024 × 900 | 446 × 268 | 446 × 32     | 446 × 48 | 24,058                  |
+| 768 × 800  | 318 × 268 | 318 × 32     | 318 × 48 | 30,898                  |
+| 390 × 780  | 308 × 268 | 308 × 32     | 308 × 48 | 32,370                  |
+| 1440 × 680 | 419 × 268 | 419 × 32     | 419 × 48 | 20,719                  |
+| 1440 × 500 | 419 × 268 | 419 × 32     | 419 × 48 | 20,719                  |
+
+**Every figure reproduces, to the byte.** So does the state coverage, and it is
+wider than the entry claims: **268 px in all TEN Storybook states** —
+`Scored`, `OneSession`, `PassRanAndNeverScored`, `ScoredNeverThisEquity`,
+`WeightsOrFloorsChanged`, `NeverScored`, `Loading`, `Failed`, `Untracked`,
+`StaleRecord` — at all six pairs, and on the real route for `/securities/NVDA`
+(a drawn record), `/securities/SPY` (a landmark) and `/securities/ZZZZ` (an
+untracked symbol, the failed request).
+
+**And the claim is no longer held by a person alone**, which is the part that
+changes this entry's status rather than its figures.
+`e2e/specs/security-anomaly-history.spec.ts` asserts the three route-reachable
+states are **the same height as each other** at all six pairs, on every run of
+`pnpm e2e`. What is still nobody's but a person's is the **absolute** — a
+suite that asserts three equal heights is green when all three are 300 px —
+and the **picture**, which is the half that found the `Sep 11xcess` overprint
+and which no assertion of any kind would have.
+
+**One literal claim in the record does NOT reproduce**, and it is Task 8.7.3's
+rather than this entry's: that task's close says _"there is now no
+`⚠ scrolls` line on any element of this region in any state at any width."_
+`pnpm probe --all` prints **four** of them per state at every width —
+`visuallyHidden.visuallyHidden 1×1 ⚠ scrolls 1/18 (+17)`, one per named row,
+which is the shipped 1 px clip idiom every visually-hidden string in this
+product uses and is not a defect. What was true is the sentence that preceded
+it: no element of the region's own **drawing** scrolls. The figures that
+conclusion rests on are unaffected.
+
+**Amended again 2027-01-02, because the mechanical half now measures a
+RESIZE rather than a load, and that is a weaker instrument unless it is
+checked.** PR #794's CI run timed the height test out on a `page.goto` — 18
+documents at two workers against Playwright's 30 s — so it navigates three
+times and resizes through the six pairs instead. The risk that buys is
+specific to this route: `AppHeader` and `AppFooter` each **measure
+themselves** and publish `--sticky-chrome-height` / `--sticky-footer-height`,
+so a value captured on mount could go stale across a resize and give a height
+a fresh load never produces. Measured before the change shipped, both shapes
+in one process over all three routes: **0 of 6 keys disagree**, on the region's
+box and on both published sticky heights, which move correctly under resize
+(`chrome` 57 → 94, `footer` 33 → 53 → 73). **If that ever stops being true the
+test is measuring something the product does not do**, and the re-measure below
+is how to find out.
+
+**Re-measure, amended:** the probe above, plus
+`pnpm e2e security-anomaly-history` for the relative half — and on any change
+to the sticky chrome, re-take the navigate-versus-resize comparison rather
+than trusting the resized figures — plus
+`pnpm probe --story market-anomalyhistory--<state>` for the seven states that
+have no route. **Owner is unchanged** — the same condition, which has now
+fired twice without moving the figure and should be expected to fire again.
+
 ---
 
 ## ~~`policyBreak` reaches the browser and is read by nothing~~ — DISCHARGED 2026-12-31 by Task 8.7.4, and the shape is worth keeping
@@ -10204,3 +10273,149 @@ _unknown_, and saying so is the entry.
 **Owner: the first sitting that opens `/securities/:symbol` on the deployed
 product**, plus **Story 8.8** for the ledger row and the epic registration — a
 condition and a named job, not a date.
+
+---
+
+## No row of `Anomaly history` has ever been checked against anything outside this product, and none ever can be
+
+Added 2027-01-01 by Task 8.7.5, which is the task that went looking for a
+grounding and found there is not one.
+
+**This is not the usual version of this entry.** The usual one says _nobody
+has compared our figure to a public source yet_, and its re-measure is _go and
+compare it_. This one says the comparison is **unavailable in principle**, and
+the difference is what the entry is for.
+
+A drawn row is a **composite score**: `round(w × u / 100)` summed over the
+factors that could be ranked, where each `u` is a **percentile of that
+security's own last 60 sessions** of five-minute returns. So checking one row
+against an outside source would mean reproducing, from outside this product:
+the 60-session window this product chose, the five-minute span ADR 0043
+defines, the eligibility pass `0017` ran that night, the weights and floors
+that pass recorded, and the same bars off the same tape. **No public market
+screen publishes any of that**, because none of it is a market fact — it is
+this product's own policy applied to this product's own stored bars. The
+inputs are 60 sessions of a table **no browser reads**.
+
+**What IS checkable, and what it proves.** Task 8.7.5 added an independent
+recompute at the only place one can stand: raw SQL against the same tables,
+outside Kysely, outside the store module and outside the wire
+(`security-anomaly-history.database.test.ts` → _"agrees with a raw-SQL
+recompute of its own depth, reach and floor"_). Run against this developer's
+real store on 2027-01-01, the frame and the SQL agree exactly:
+
+```
+raw SQL   depth 17  reach 2026-09-11  floor 2026-08-14  NVDA scored 17  SPY scored 0
+the route depth 17  reach 2026-09-11  floor 2026-08-14  NVDA scored 17  disagreed 0
+```
+
+That catches **the wrong security's rows, the wrong session and a silently
+truncated range** — the three defects that produce a short or misattributed
+record on which every individual figure is well-formed. It certifies
+**nothing whatever** about whether a score is right: both sides read the same
+stored rows, so a nightly pass that computed a figure the wrong way
+reproduces identically on both. That has happened once already, to 485 rows,
+and was found only because a later story went looking (Epic 5's excess-span
+defect) — and ADR 0052's own third policy dimension, **a factor's
+derivation**, is recorded nowhere and detectable by nothing, so the same class
+of defect would move no column and no assertion today.
+
+**The nearest available outside check, and it is a different claim.** A person
+with a public five-minute chart can confirm that `NVDA` moved sharply on
+2026-09-11 and barely on 2026-09-10 — the **direction and the rough
+magnitude** of the underlying move, which the row's glyph and its band loosely
+track. That is worth taking and is not a check of the figure; it would catch a
+record drawn from the wrong security or a sign inverted, and nothing else.
+
+**Re-measure:** the database case above, on whichever store you are claiming
+about. For the stronger claim there is no command, which is the entry.
+
+**Owner: a person, under the condition _the first time a drawn score is
+disputed by somebody who did not build it_** — not a command and not a story
+number, because the work is only worth doing when there is a disagreement to
+settle, and because deriving a second implementation of the policy to check
+the first is two homes for one fact.
+
+---
+
+## A NINETEENTH entry for the standing screen-reader item — a listener gets the counts and not the shape, and a landmark gets an empty list
+
+Added 2027-01-01 by Task 8.7.5. The count was **eighteen** before it, taken
+rather than cited —
+`grep -oE "## An? [A-Z]+ entry for the standing screen-reader item" docs/GAPS.md`,
+whose highest was `EIGHTEENTH`. **Note what that command does NOT count and
+what the obvious one gets wrong**: `grep -c "for the standing screen-reader
+item"` reads **14**, because the first eight entries are amendments living
+inside other entries' bodies and have no heading of their own, while several
+headings are cross-referenced from elsewhere. Drafted here with the wrong
+command and corrected by running it, which is this file's own rule landing on
+its own content.
+
+**`CLAUDE.md`'s own count line is NOT swept by this change** and is owed —
+routed to the orchestrator in this task's report, the same division Task
+8.6.4 recorded. That line has now been stale five times.
+
+`Anomaly history` is deliberately split down the middle for a listener: the
+record **strip** is `aria-hidden` (sixty columns is noise, and every quantity
+in it is printed in the rows or stated by the two sentences), and the four
+named rows and both sentences are not. What that produces, read verbatim off
+the rendered region on 2027-01-01:
+
+```
+region "Anomaly history"
+  heading "Anomaly history"
+  text: Newest 4
+  paragraph: Our nightly pass covers 17 sessions, the newest 2026-09-11.
+             NVDA has a score in 17 of them.
+  list:
+    listitem: down Sep 11 price 61 elevated
+    listitem: down Sep 10 excess 14 normal
+    listitem: down Sep 9 excess 26 normal
+    listitem: up Sep 8 price 69 high
+  paragraph: Our nightly pass has not run before 2026-08-14. Scored out of
+             75, not 100 — one of the three factors had no data. Weights and
+             band floors unchanged.
+```
+
+**Four things only a person with a reader can answer**, and all four were
+reasoned rather than heard:
+
+- **A row is five bare tokens with no field labels.** `down Sep 11 price 61
+elevated` — a direction, a date, a word, a number and a word, with nothing
+  saying which is which. Visually the five sit in five named columns and a
+  reader's eye resolves them by position; aurally the position is gone. `61`
+  in particular is a bare number **between a date and a band word**, and the
+  region's own maximum clause (_out of 75, not 100_) is in the paragraph
+  **after** the list, so a listener is handed four scores and then told what
+  they were scored out of — the `Market proxies` ordering problem this list
+  already carries once, on a different screen.
+- **`price` is the dominant factor and nothing anywhere says so.** Task
+  8.7.3's close raised this as a visible question and left it; aurally it is
+  strictly worse, because the visible version at least has a row shape.
+- **`Newest 4` is loose text with no relation to the list.** It is in
+  `Region`'s `meta` slot, which is in the header and not in the list's own
+  accessible name, so a listener is told _Newest 4_ several elements before
+  meeting a list and is never told the list is what it bounds.
+- **A landmark is handed an EMPTY LIST**, and this is the sharpest of the
+  four. On `/securities/SPY` the four held rows are `aria-hidden`, correctly —
+  they are reserved room and not content — so the snapshot reads
+  `list` with no items at all. A `<ul>` with zero children is typically spoken
+  as _list, 0 items_ or skipped entirely, and either is a structure promising
+  content beside a paragraph that has just explained there is none. Whether a
+  listener hears a contradiction, a redundancy or nothing is unanswerable from
+  a DOM.
+
+**What is already proved mechanically**, so that a listening pass does not
+re-do it: the strip's and the held rows' `aria-hidden`, the four sentences'
+presence and distinctness, the absence of the word `history` from every
+sentence (`the-anomaly-record-never-says-history`, two clauses and four
+breaks), and that this region has **no live region at all** — nothing is
+pressed and nothing changes, so there is deliberately nothing to announce.
+
+**Re-measure:** with a real screen reader running, open
+`/securities/NVDA` on a store that holds scored sessions, enter the
+`Anomaly history` region, and listen to a row and then to both paragraphs;
+then open `/securities/SPY` and listen to what the empty list does.
+
+**Owner: the same person with the same screen reader**, before Epic 11 hands
+this surface to an agent.

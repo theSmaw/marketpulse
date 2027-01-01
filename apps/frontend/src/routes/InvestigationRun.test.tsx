@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { createRef } from "react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -491,7 +491,26 @@ describe("InvestigationRun", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(
       INVESTIGATION_STEP_COUNT,
     );
-    expect(screen.getByText(CONNECTION_LOST_SENTENCE)).toBeDefined();
+    // **Scoped to the list, and that is the whole point of this line.**
+    // `CONNECTION_LOST_SENTENCE` has **two** homes in this state by design: the
+    // dropped row's own `description`, which is what this test is about, and
+    // the panel's `role="status"` live region, which speaks it once. An
+    // unscoped `getByText` matches **one** element before `COVER_AFTER_MS`
+    // (160 ms) and **two** after it, so it is a strict-mode violation waiting
+    // on a race rather than an assertion — green on a quiet machine and red
+    // under `pnpm test`'s own parallelism.
+    //
+    // Found 2027-01-01 by Task 8.7.5's gate, on a change touching **no file
+    // under `apps/frontend/src`**, and repaired rather than re-run: the spec
+    // passed 53/53 alone at load 22.79, which is **higher** than the load it
+    // failed at. `docs/GAPS.md` records the identical ambiguity in this
+    // sentence's e2e sibling being filed as contention for **three consecutive
+    // tasks** before CI read its own message — *"concurrency changed the
+    // timing; the ambiguity was always there"* — and that sibling was repaired
+    // by scoping, exactly as this is.
+    expect(
+      within(screen.getByRole("list")).getByText(CONNECTION_LOST_SENTENCE),
+    ).toBeDefined();
     // And the panel keeps its own title in this state — only the `failed` state
     // loses it (Task 8.1.1's own probe finding).
     expect(screen.getByText("Findings")).toBeDefined();
