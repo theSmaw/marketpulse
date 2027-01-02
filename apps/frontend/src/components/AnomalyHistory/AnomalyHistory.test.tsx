@@ -142,6 +142,81 @@ describe("AnomalyHistory", () => {
     expect(container.querySelector("ol")).toBeNull();
   });
 
+  // **Task 8.7.6: the list does not announce when it holds nothing a listener
+  // can reach.** Four held rows are `aria-hidden` and the `<ul>` announced
+  // anyway, so a landmark was handed `list, 0 items` between two sentences
+  // saying there is nothing — a structure promising content, immediately after
+  // being told there is none.
+  //
+  // **Asserted through the role query rather than through the attribute**,
+  // which is the nearest thing below `pnpm e2e` to what a screen reader is
+  // offered: Testing Library's `*ByRole` honours `aria-hidden` on the element
+  // and on its ancestors, so `queryAllByRole("list")` answers *is a list in the
+  // accessibility tree* rather than *is there a `<ul>` in the markup*. The
+  // markup is asserted separately, in the same test, because the held rows'
+  // room is the thing that must not go with it.
+  it("offers no list at all where every row is held", () => {
+    // The landmark — sessions exist, none of them scored. `/securities/SPY`
+    // and the other fourteen, permanently.
+    const landmark = render(
+      <AnomalyHistory
+        symbol="SPY"
+        view={{
+          state: "scored",
+          symbol: "SPY",
+          sessions: SESSIONS.map((session) => ({
+            observedAt: session.observedAt,
+          })),
+          policy: POLICY,
+          disagreed: 0,
+          sessionCap: 60,
+        }}
+      />,
+    );
+
+    expect(screen.queryAllByRole("list")).toHaveLength(0);
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    // **And the room is still held** — four `<li>` in the markup, which is
+    // what keeps the region one height. The whole defect would be repaired
+    // just as well by not rendering the list, and that repair would step the
+    // lower page.
+    expect(landmark.container.querySelectorAll("li")).toHaveLength(4);
+    landmark.unmount();
+
+    // The four absence states, including `never-scored` — the one every gated
+    // machine is permanently in and therefore the one this guard protects for
+    // longest.
+    for (const view of [
+      { state: "loading" },
+      { state: "never-scored" },
+      { state: "untracked" },
+      { state: "failed" },
+    ] satisfies AnomalyHistoryView[]) {
+      const { container, unmount } = render(
+        <AnomalyHistory symbol="NVDA" view={view} />,
+      );
+
+      // Keyed on the state, so a failure names which of the four it was.
+      expect({
+        state: view.state,
+        lists: screen.queryAllByRole("list").length,
+        items: screen.queryAllByRole("listitem").length,
+        markup: container.querySelectorAll("li").length,
+      }).toEqual({ state: view.state, lists: 0, items: 0, markup: 4 });
+      unmount();
+    }
+  });
+
+  // The other half of the same rule, and the one that keeps the repair from
+  // being *the list never announces*: a mixed list — two scored sessions and
+  // two held rows — is still offered, with only the held rows out of the tree.
+  it("still offers the list where one row is reachable", () => {
+    render(<AnomalyHistory symbol="NVDA" view={scoredView()} />);
+
+    expect(screen.queryAllByRole("list")).toHaveLength(1);
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+  });
+
   it("spells the factor word, with `both` for a tie", () => {
     render(<AnomalyHistory symbol="NVDA" view={scoredView()} />);
 
