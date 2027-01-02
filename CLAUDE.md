@@ -1391,6 +1391,88 @@ own sign. That floor **refuses an inference and never a figure**: no drawn
 count or denominator moved, which is what keeps AC 2's own strike intact
 rather than reversing it.
 
+**Story 8.7 (Anomaly History) closed 2027-01-02, in SIX tasks rather than the
+five it was decomposed into — and it is the only story in this epic that
+shares no data path with the rest of it.** `/securities/:symbol`'s **last**
+placeholder region draws: a **60-slot record strip** with one column per
+scored session, oldest left, achromatic, with a single hairline at the derived
+`elevated` floor; **four named rows** beneath it carrying a date, the dominant
+factor, the score and the band **word**; and **four sentences** saying what the
+record holds and what it does not. `RegionPlaceholder`'s count on that route
+goes **3 → 2**. `pnpm invariants` holds **116**, and
+[ADR 0052](docs/adr/0052-a-stored-scores-policy-is-read-from-the-pass-that-wrote-it.md)
+is the decision.
+
+**Six of this story's own premises were false at Gate 1, and two were found
+before any agent reported.** _"Its shape is already drawn — §07"_ is wrong:
+§07 is **"Reserved for 5.2 and 5.6 — stated, not detailed"**, both long
+shipped, and nothing on that canvas draws a per-session record at all. **The
+design canvas is unreachable from Claude Code entirely** — `get_project` and
+`list_files` both answer `HTTP 403 … "Claude Design now lives in Claude"`,
+which is **not** the `list_projects` trap this file warns about, and ADR 0026's
+chain has lost its first link from this tool. _"`0017` records no policy
+identity"_ is wrong — the pass row stores the policy **itself**, six
+check-constrained integers, which inverted the whole Gate 1 decision from
+_build a version stamp_ to _derive it from what is already there_. And **AC 4
+would have built an index nothing needs**: the absent index is
+`(observed_at)`-leading and serves a different read, while this one is a prefix
+of the existing unique btree, measured at **1.08 ms on 6 buffer hits** over a
+**184 kB** table.
+
+**The text was rewritten THREE times, and every round came from looking at a
+screenshot rather than from a failing test.** `All scored to a maximum of 75`
+told a reader nothing about what 75 was, beside a chart printing `100` on its
+own scale; the word `here` meant three different things in three sentences;
+and `scored` meant three things in four adjacent sentences, so
+`We have scored 17 sessions … SPY has a score in none of them` read as a
+contradiction. The sentences now name the **pass**. `measure` was rejected as
+the replacement because `Abnormal-move indicators` on the same screen already
+draws `A measure of how unusual` — a measure **is** a score there.
+
+**Two of the three figures in this region are derived rather than written
+down.** The `100` is the sum of the pass row's own weights, and the count of
+missing factors is found by asking **which subset of those weights accounts
+for the shortfall** — withheld where more than one subset fits. An exhaustive
+pass over all **33,957** weight triples the migration permits found **zero
+miscounts** and one real defect: the same `0` meant both _we cannot tell_ and
+_none were missing_, which would have printed `out of 100, not 100 — a factor
+with no data is left out`.
+
+**The figures this story owes are measurements, and one of them is a third of
+what the design budget implied.** The region is **268 px** in every state —
+sixty Storybook readings at six viewport pairs, plus the route at six — and the
+**displacement is +102 px**, taken by difference against the placeholder it
+replaced, which already held 263 px. The tab count is **562 on both
+checkouts**, measured rather than assumed. And **`pnpm baselines` gained a
+`--session` arm** (Task 8.7.1), firing `compute-baselines.ts`' own stated
+reversal trigger: before it, no command in this repository could score a past
+session, which also made `0017` §1's stated _delete and re-run_ procedure
+**unexecutable at history scale**.
+
+**Four defects were found by looking and none by a test.** A `nowrap` cell with
+no width budget printed `Sep 11xcess` at every width, with 2,533 tests green —
+and the **identical defect sat in the element directly above it**, unlooked
+for, where the ladder's two date labels overprinted and, at one scored session,
+pushed the region into being the first horizontal scroller on this route. Two
+sentences ran together as one on every landmark. And a screen reader was handed
+**`list, 0 items`** immediately after a sentence telling it there is no record —
+the four held rows are `aria-hidden` while the `<ul>` itself still announced.
+That last one is the **sixth task**: Task 8.7.6 keyed `aria-hidden` on the
+`<ul>` to whether any row in it is reachable, which changes no pixel and was
+proved red by removing the attribute.
+
+**What no gated machine will ever draw**: CI and `marketpulse_bare` hold
+**zero** scored sessions, permanently, so they draw the empty instrument for
+ever. This developer's store holds **17**, and only because 8.7.1 built the
+`--session` arm and somebody ran it seventeen times by hand. **How many the
+deployment holds has not been counted** — its nightly pass has been writing
+since Epic 5, so it is the one machine whose rows are worth reading, and
+**nobody has ever opened the page there** —
+`LIVE-REHEARSAL.md` row 8.7, which unlike 8.6's needs no clock. And
+`Weights or band floors changed.` is drawn on **no machine anywhere** and
+cannot be until a second scoring policy exists, so the one sentence warning a
+reader their yardstick moved is unverifiable by looking.
+
 ### What a user can see today
 
 Five routes, a **one-row masthead** carrying the navigation and the market
@@ -1733,7 +1815,11 @@ Story 5.2 filled `Abnormal-move indicators`. Counted from
 `Volume` and `Relative performance` hold something; `Connected securities`,
 `Relevant filings` and `Anomaly history` are placeholders — and since today
 **only two of those three name an epic**, because `Anomaly history` names a
-condition instead.
+condition instead. ~~FIVE do~~ — **SIX since 2027-01-02, and the count of
+placeholders is TWO**: Story 8.7 filled `Anomaly history`, whose own condition
+(_the first story that needs a score for this security from more than one past
+session_) fired exactly as worded. `Connected securities` (Epic 6) and
+`Relevant filings` (Epic 9) are the two that remain.
 
 **And since 2026-10-28 that region leads with a SCORE, which is the sentence this
 epic exists for and the first 0–100 figure this product has ever drawn.**
@@ -2151,7 +2237,9 @@ anything**: Task 5.6.7's `session` arm reads a nightly table on roughly 80% of
 the week, which is a score older than the process read by a shipped surface. And
 **that region's placeholder now states the condition rather than naming an
 epic**, which is the first one on any screen that does — it said `Epic 5 —
-Anomaly Detection` while Epic 5 closed without filling it.
+Anomaly Detection` while Epic 5 closed without filling it. **The condition fired
+on 2027-01-02 and Story 8.7 filled it**, so _the other three regions_ above is
+now **two** — `Connected securities` and `Relevant filings`.
 
 Both plots draw real minute or daily bars on **one shared time axis**, answer
 **one reading** from one crosshair, and can be driven by pointer or keyboard from
@@ -2473,7 +2561,7 @@ in one line here and argued in full where the table below points:
 
 ### What is open, with a named owner rather than a story number
 
-- **A listening pass with a real screen reader — ONE item.** ~~SIX entries since 2026-09-24~~ — **stale, corrected 2026-11-06 by Task 6.4.4: ELEVEN entries since 2026-09-24, found while shaping that task rather than carried forward.** ~~ELEVEN entries~~ — **stale again, corrected 2026-12-14 at Story 8.1's own close: FIFTEEN entries** ~~FIFTEEN entries~~ — **stale again, corrected 2026-12-15 at Story 8.2's own close: SIXTEEN entries** ~~SIXTEEN entries~~ — ~~**SEVENTEEN since 2026-12-22, at Story 8.5's own close: the comparison chart's two-series sentence, which is worse than the sixteen before it in one specific way — it names a drawn series, so it has never rendered at all on a real route.**~~ ~~**EIGHTEEN since 2026-12-27, at Task 8.6.4: the synthesis block's deliberate silence.**~~ — **NINETEEN since 2027-01-01, at Task 8.7.5: everything `Anomaly history` says.** Four listener-only questions, and one of them is a defect a DOM shows plainly once somebody looks: on a landmark security the region hands a listener **`list, 0 items`**, because its four held rows are `aria-hidden` while the `<ul>` still announces — a structure promising content, immediately after a sentence saying there is none. The others are unanswerable from a DOM: a row reads aurally as **five unlabelled tokens** (`down Sep 11 price 61 elevated`) where visually it is five named columns; the clause that explains the ceiling arrives in the paragraph **after** the list; and the dominant-factor word has no label anywhere, which Task 8.7.3 raised visually and which is strictly worse aurally. **The count was stale for the SIXTH time, and this is now the argument rather than the anecdote**: six corrections to one number, each made by the task that happened to notice, is a line that cannot be kept true by discipline. The repair is mechanical — a check counting the standing entries in `docs/GAPS.md` against the numeral written here — and it is owed by the first task willing to write it. The older text below is It is the first entry here whose subject is a region **chosen** to stay silent rather than one whose announcement nobody has heard — Story 8.4 narrowed this page to one live-region writer and a second is the defect that story protected against, so a listener meets this claim only by **walking into the panel**, where it is first in the body. Whether being handed the headline claim before the list, with no announcement, is right is unanswerable from a DOM. **Its source controls are also the first in this product whose accessible name is another element's own text** — each is the step row's own `description`, verbatim, which is what makes the two unable to drift and what nobody has heard read aloud twice in one sentence. **The count was stale for the FIFTH time** and was swept by the task that added the entry rather than by the one that should have: the implementer recorded the eighteenth in `docs/GAPS.md` and could not edit this file, which is _recording a correction and propagating it are two obligations_ arriving on the one line in this file that already says so. Three landed between the two earlier corrections without this line being swept (the twelfth, Story 7.3's transcript-to-summary change; the thirteenth, Story 7.4's false Gate-1 premise about peer names; the fourteenth, Story 7.5's new run-level sentences), Story 8.1 itself added the fifteenth — a focus-recovery sentence and a replay's own live region, neither heard by a real listener — and Story 8.2 added the sixteenth, in the same change that carried this correction: the evidence disclosure's toggle label, per-item caption and `<dl>` structure, proved structurally and by axe but never by a person listening to the sequence. The substance below this line predates all four and is otherwise unchanged; only the count was wrong, again, in the exact shape this file's own rule about measuring rather than citing exists to catch. `docs/GAPS.md` gained a ninth (Task 4.6.7, 2026-10-09, a client-side route change with no announced title) and a tenth (Task 5.2.4, 2026-10-14, `Abnormal-move indicators`' unprompted figure) after this line was last true, and Task 6.4.4 itself added the eleventh in the same change that carried this correction: the market topology's selection announcement — the **first region in this product that speaks on purpose** rather than one deliberately silent, and the first whose cadence is set by **how long an arrow key is held** rather than by a feed, which is entry one's queues-or-replaces question at its extreme (83 cluster members at a platform auto-repeat rate). The substance below is unchanged; only the count was wrong. The sixth is the first that is not the chart's: the market-feed cell announces a **degradation** and nothing else (Task 3.10.6), and since Task 3.10.5 that cell is the only surface on a security page that says the feed stopped — so whether a `role="status"` region empty on mount and later filled is spoken **at all** is a listener's whole notice, and it is unanswerable from a DOM. The fifth is the first that does not need a key pressed at all: since the chart extends on its own (Task 3.9.2), a **revision of the bar under the crosshair** rewrites the reading's polite region unprompted — measured, and rare at **0.1%** of bars, and arguably the one case where speaking is right because the number under the reader's cursor has just changed. What nobody can say is whether an unprompted polite update **queues behind a sentence in progress or replaces it**, which is the same unanswerable as the entry below arriving by a new route (Task 3.9.6). The spoken bar sentence is 25
+- **A listening pass with a real screen reader — ONE item.** ~~SIX entries since 2026-09-24~~ — **stale, corrected 2026-11-06 by Task 6.4.4: ELEVEN entries since 2026-09-24, found while shaping that task rather than carried forward.** ~~ELEVEN entries~~ — **stale again, corrected 2026-12-14 at Story 8.1's own close: FIFTEEN entries** ~~FIFTEEN entries~~ — **stale again, corrected 2026-12-15 at Story 8.2's own close: SIXTEEN entries** ~~SIXTEEN entries~~ — ~~**SEVENTEEN since 2026-12-22, at Story 8.5's own close: the comparison chart's two-series sentence, which is worse than the sixteen before it in one specific way — it names a drawn series, so it has never rendered at all on a real route.**~~ ~~**EIGHTEEN since 2026-12-27, at Task 8.6.4: the synthesis block's deliberate silence.**~~ — **NINETEEN since 2027-01-01, at Task 8.7.5: everything `Anomaly history` says.** Four listener-only questions, and one of them is a defect a DOM shows plainly once somebody looks: on a landmark security the region hands a listener **`list, 0 items`**, because its four held rows are `aria-hidden` while the `<ul>` still announces — a structure promising content, immediately after a sentence saying there is none. The others are unanswerable from a DOM: a row reads aurally as **five unlabelled tokens** (`down Sep 11 price 61 elevated`) where visually it is five named columns; the clause that explains the ceiling arrives in the paragraph **after** the list; and the dominant-factor word has no label anywhere, which Task 8.7.3 raised visually and which is strictly worse aurally. **The count was stale for the SIXTH time, and this is now the argument rather than the anecdote**: six corrections to one number, each made by the task that happened to notice, is a line that cannot be kept true by discipline. The repair is mechanical — a check counting the standing entries in `docs/GAPS.md` against the numeral written here — and it is owed by the first task willing to write it. **One of the four was repaired the next day** — Task 8.7.6 gave the `<ul>` an `aria-hidden` keyed on whether any row in it is reachable, so a listener is no longer offered an empty list; the other three stand. The older text below is unchanged and describes the eighteenth entry. It is the first entry here whose subject is a region **chosen** to stay silent rather than one whose announcement nobody has heard — Story 8.4 narrowed this page to one live-region writer and a second is the defect that story protected against, so a listener meets this claim only by **walking into the panel**, where it is first in the body. Whether being handed the headline claim before the list, with no announcement, is right is unanswerable from a DOM. **Its source controls are also the first in this product whose accessible name is another element's own text** — each is the step row's own `description`, verbatim, which is what makes the two unable to drift and what nobody has heard read aloud twice in one sentence. **The count was stale for the FIFTH time** and was swept by the task that added the entry rather than by the one that should have: the implementer recorded the eighteenth in `docs/GAPS.md` and could not edit this file, which is _recording a correction and propagating it are two obligations_ arriving on the one line in this file that already says so. Three landed between the two earlier corrections without this line being swept (the twelfth, Story 7.3's transcript-to-summary change; the thirteenth, Story 7.4's false Gate-1 premise about peer names; the fourteenth, Story 7.5's new run-level sentences), Story 8.1 itself added the fifteenth — a focus-recovery sentence and a replay's own live region, neither heard by a real listener — and Story 8.2 added the sixteenth, in the same change that carried this correction: the evidence disclosure's toggle label, per-item caption and `<dl>` structure, proved structurally and by axe but never by a person listening to the sequence. The substance below this line predates all four and is otherwise unchanged; only the count was wrong, again, in the exact shape this file's own rule about measuring rather than citing exists to catch. `docs/GAPS.md` gained a ninth (Task 4.6.7, 2026-10-09, a client-side route change with no announced title) and a tenth (Task 5.2.4, 2026-10-14, `Abnormal-move indicators`' unprompted figure) after this line was last true, and Task 6.4.4 itself added the eleventh in the same change that carried this correction: the market topology's selection announcement — the **first region in this product that speaks on purpose** rather than one deliberately silent, and the first whose cadence is set by **how long an arrow key is held** rather than by a feed, which is entry one's queues-or-replaces question at its extreme (83 cluster members at a platform auto-repeat rate). The substance below is unchanged; only the count was wrong. The sixth is the first that is not the chart's: the market-feed cell announces a **degradation** and nothing else (Task 3.10.6), and since Task 3.10.5 that cell is the only surface on a security page that says the feed stopped — so whether a `role="status"` region empty on mount and later filled is spoken **at all** is a listener's whole notice, and it is unanswerable from a DOM. The fifth is the first that does not need a key pressed at all: since the chart extends on its own (Task 3.9.2), a **revision of the bar under the crosshair** rewrites the reading's polite region unprompted — measured, and rare at **0.1%** of bars, and arguably the one case where speaking is right because the number under the reader's cursor has just changed. What nobody can say is whether an unprompted polite update **queues behind a sentence in progress or replaces it**, which is the same unanswerable as the entry below arriving by a new route (Task 3.9.6). The spoken bar sentence is 25
   words against a 1,500 ms pacing floor, and whether a region changing every
   477 ms queues or replaces is readable from neither the DOM nor a timing nor by
   an agent. The repair is designed and unshipped. Owner: a person with a screen

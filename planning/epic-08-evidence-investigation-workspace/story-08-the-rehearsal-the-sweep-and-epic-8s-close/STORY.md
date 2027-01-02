@@ -37,6 +37,47 @@ decision. Either answer is acceptable; what closes the loop is that
 `pnpm invariants`' rehearsal-ledger gate ends this story honestly green or
 honestly red, never silently green.
 
+## What Story 8.7 hands this story, in words it can act on — 2027-01-02
+
+Four items, written here rather than linked, because a pointer is what a
+reader follows when they already know to look.
+
+1. **Epic 8 is not registered in `REHEARSAL_LEDGER_EPICS`.** The mechanical
+   gate that refuses an epic's close over an unwatched rehearsal row does not
+   know this epic exists, so AC 4's "honestly green or honestly red, never
+   silently green" is **currently silently green**. Epic 6 hit exactly this at
+   its own close and fixed it by registering itself. `LIVE-REHEARSAL.md` now
+   carries rows for Stories 7.4, 7.5, 7.6 and 8.7, all unwatched.
+2. **Row 8.7 is the first row in that ledger whose subject exists on the
+   deployment and nowhere else in a form worth looking at.** The developer
+   store draws the region but holds one-factor scores only, so every row it
+   draws is `normal`; CI's pass has never run. A sitting on `/securities/NVDA`
+   against the deployment is the only way to see a real band in this region,
+   and it needs no particular hour. One thing a sitting **cannot** return is
+   `Weights or band floors changed.` — exactly one policy tuple has ever been
+   written, so that sentence is correct and unreachable.
+3. **Two routed screen-reader findings from Story 8.7, neither fixed.** A
+   history row reads aurally as five unlabelled tokens (`down Sep 11 price 61
+elevated`), and the dominant-factor word has no label anywhere — raised
+   visually by Task 8.7.3 and strictly worse aurally. `docs/GAPS.md`'s
+   nineteenth standing screen-reader entry carries both. They are a listener's
+   to answer, not this story's to build.
+4. **`CLAUDE.md`'s screen-reader count has now been stale six times**, each
+   correction made by whichever task happened to notice. That is a line which
+   cannot be kept true by discipline; the repair is a check comparing the
+   numeral in `CLAUDE.md` to the entry count in `docs/GAPS.md`, owed by the
+   first task willing to write it. This story is a plausible home for it, and
+   is not obliged to take it.
+5. **Story 8.7's Gate 1 decision 6 rests on an adjacency that does not exist at
+   two of the four widths.** Its argument for drawing no "against today"
+   comparison inside the region was that `Abnormal-move indicators` is a few
+   hundred pixels above it. Measured at this story's acceptance pass: at 1440
+   the three regions sit contiguously in one column, and at **1024 and 768**
+   `Anomaly history` drops into column 1 with two unrelated regions between it
+   and its siblings. The underlying rail defect is already a named, unasserted
+   gap; what is new is that a shipped decision now depends on it. Worth a line
+   in the epic's own close, as accepted or as owed.
+
 ## What the user can see when this story lands
 
 Nothing new — the verification and the close.

@@ -185,7 +185,19 @@ implausible.
 ## Reversal triggers, as conditions
 
 1. **The first session whose recorded weights or band floors differ from the
-   reading bundle's.** At that point one policy tuple stops being the whole
+   reading bundle's.** **Corrected 2027-01-02 at Story 8.7's own acceptance
+   pass: this names a comparison the shipped flag does not make.** Decision 1
+   and the code compare each carried session against the **newest carried
+   pass**, never against the bundle the reading process holds — which is the
+   right comparison for a claim about comparability _within the drawn record_,
+   and is what §1 records. The two come apart on a **bundle rollback**: every
+   stored row then disagrees with the bundle while agreeing with each other, so
+   `policyBreak` draws nothing and the rows are instead dropped one at a time by
+   the store's own re-mint check into `disagreed`. Read the trigger as **the
+   first session whose recorded weights or band floors differ from the newest
+   carried pass's**, and note that the rollback case is a second, different
+   condition with no drawn surface at all. At that point one policy tuple stops
+   being the whole
    history, the break arm is drawn for the first time, and the question this ADR
    deferred — _where did it change_ — becomes a real reader's question with a
    measured answer owed rather than a hypothetical one.

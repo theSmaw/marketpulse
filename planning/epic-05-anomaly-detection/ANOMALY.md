@@ -118,6 +118,67 @@ refused on a measurement: 201.28 px against the 171.7 the slot has.
 **The footer states three populations, a cut, and the cohort** — `… and 485 have
 a score on 2 of 3 factors, to a maximum of 75`.
 
+### 1.3 `/securities/:symbol` — `Anomaly history`, four rows and a ladder
+
+Story 8.7, 2027-01-02. This is Epic 5's region, filled by Epic 8 — the security
+page's **last** placeholder, and the first surface anywhere in this product that
+reads a **past** score rather than the current one.
+
+**What it draws.** Up to four rows, the newest four sessions in the last 60 that
+carry a score for this security: the session date, a direction glyph, the score,
+the band word, and the factor that contributed most. Beside them a **60-slot
+ladder** — one slot per session in the lookback — with the drawn columns sitting
+where those sessions fall, so a reader sees both the figures and how far back
+our record reaches. The rows are **newest-first, not ranked**; the head slot
+says `Newest 4` rather than `Top 4` for that reason, and falls silent where
+nothing is drawn.
+
+**Two prose bands say what the record is, and every sentence in them is about
+US rather than about the security or the market.** The first states the depth
+our pass covers and how many of those sessions this security has a score in —
+`Our nightly pass covers 17 sessions, the newest 2026-09-11. NVDA has a score in
+none of them.` Three rounds of rewriting got there, each prompted by looking at
+a screenshot: `here` was ambiguous between this screen, this security and this
+product; then **`scored` itself** was doing three jobs — _we ran a pass over a
+session_, _this security has a figure_, and _the ceiling those figures were
+measured against_ — which made `We have scored 17 sessions … SPY has a score in
+none of them.` read as a contradiction. `measure` was the obvious replacement
+and is wrong on this screen specifically, because `Abnormal-move indicators`
+400 px above draws `not a risk measure`, where a measure **is** a score. The
+sentence names the **pass**, which is the concept a reader was missing rather
+than a synonym for one they had.
+
+**Three absences are three different sentences** — `Our nightly pass has never
+run.` (the permanent state of every gated machine), a landmark security's own
+`Not scored · no sector to compare.`, and `No scored sessions to show.` for a
+tracked security the pass reached and did not score. A fourth state — a request
+that is loading, untracked or failed — shares the last, deliberately.
+
+**The word `history` appears in no sentence this region builds**, held by
+`the-anomaly-record-never-says-history` with a break. That word already carries
+three reader-facing senses on this same screen — stored bars, how deep our IEX
+listening goes, and the 60-session baseline sample — so a fourth would have put
+two of them 500 px apart.
+
+**The policy bound is [ADR 0052](../../docs/adr/0052-a-stored-scores-policy-is-read-from-the-pass-that-wrote-it.md).**
+A row's score is only comparable with the row above it if both passes used the
+same weights and the same band floors, so the region reads the policy off the
+pass that wrote each row and says which — `Weights and band floors unchanged.`
+or `Weights or band floors changed.` §2.2's cohort rule is **cross-sectional**
+and does not cover this: comparability down a column is a different claim from
+comparability across one. **Exactly one policy tuple has ever been written**, so
+the second sentence has no route on any machine and is Storybook-only.
+
+**Measured rather than estimated.** The region is **268 px** in every state, at
+all four widths and at `1440x680` and `1440x500` — sixty readings across the
+route and ten Storybook states. Filling it displaced the page below by
+**+102 px**, not the ~308 the design budget implied, because the placeholder it
+replaced already held 263 — which is why Gate 1 required a measurement. The tab
+count on the route is **562, unchanged**: the section is a tab stop and contains
+no focusable element and no anchor.
+
+---
+
 ---
 
 ## 2. The score
@@ -337,6 +398,17 @@ the bandwidth regime rather than the 120-provisioned-IOPS one.
 - **Any figure in this epic against a real feed, by a person.**
   `LIVE-REHEARSAL.md` carries rows **5.1–5.6 unwatched**, plus Epic 4's **waived**
   390 row whose `Owner:` is this epic.
+- **A drawn row of `Anomaly history` with a band above `normal`** (Story 8.7).
+  The developer store that can draw this region holds one-factor scores only, so
+  every row it draws is `normal`; CI's pass has never run, so its permanent
+  state is `Our nightly pass has never run.` The **deployment** is the one
+  machine whose rows are worth looking at, and nobody has opened it.
+- **A second policy tuple, so `Weights or band floors changed.` anywhere but
+  Storybook.** Exactly one tuple has ever been written, which makes that
+  sentence correct and unreachable at once.
+- **Any row of this record checked against anything outside this product — and
+  none ever can be.** A row is this product's own policy over this product's
+  stored bars; no public source publishes any input to it.
 
 **One thing HAS been seen, and the claim that it had not was false for a day.** A
 composite **draws on an ordinary laptop** — `score 35 · band elevated · max 35`,
