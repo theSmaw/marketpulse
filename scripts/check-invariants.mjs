@@ -15413,6 +15413,122 @@ const INVARIANTS = [
       }
     },
   },
+
+  {
+    id: "a-database-test-creates-its-own-database",
+    claim:
+      "Every `*.database.test.ts` names a database of its own and that name " +
+      "is never a developer's or a deployment's: the suite writes, and the " +
+      "store it must not write to holds the only real composite rows on this " +
+      "machine with no column telling a seeded row from a generated one " +
+      "(Task 8.7.5).",
+    check() {
+      // **The failure this forbids is silent and permanent**, which is the
+      // whole reason it is mechanical rather than a convention.
+      //
+      // Sixteen suites under `apps/backend/src` each `create database`, migrate
+      // it, write to it and drop it. The defect the next author writes is not
+      // malicious and does not look wrong: they copy a neighbour, delete the
+      // `TEST_DATABASE_NAME` line because `process.env.DATABASE_NAME` is
+      // already set by `loadConfig`, and the suite then seeds **the store the
+      // developer is looking at**. `session_composite_scores` has no
+      // `synthetic` column and no provenance flag, `recorded_at` does not tell
+      // a seeded row from a generated one, and `/`'s `Unusual activity` would
+      // immediately rank the fabrications. Nothing would ever report it — the
+      // suite passes, the page draws, and the only symptom is a figure nobody
+      // can later explain.
+      //
+      // And there is no `afterAll` that can undo it: the drop runs against the
+      // name the suite chose, so a suite pointed at `marketpulse` would drop
+      // **that**.
+      //
+      // ## What it keys on, and why that clause rather than the obvious one
+      //
+      // The obvious clause is *the file contains the word `marketpulse_vitest`*
+      // — which is a naming convention and is avoidable by choosing any other
+      // prefix. The clause a re-implementer cannot avoid is the pair: a suite
+      // that issues `create database` must pass a name to it, and that name
+      // must not be the one `loadConfig` resolved. So this reads the argument
+      // of the `create database` and refuses a literal that is not its own
+      // constant, and refuses a constant whose value is a store anyone uses.
+      const FORBIDDEN = new Set(["marketpulse", "postgres", "template1"]);
+
+      const suites = sourceFilesUnder(
+        resolve(REPO_ROOT, "apps/backend/src"),
+      ).filter(({ path }) => path.endsWith(".database.test.ts"));
+
+      // The anchor. With no suite at all this check is vacuous and reports a
+      // pass on the one state it cannot tolerate — somebody having deleted the
+      // database level rather than kept it safe.
+      if (suites.length === 0) {
+        throw new InvariantFailure(
+          "No `*.database.test.ts` under `apps/backend/src` at all, so this " +
+            "check has nothing to say. Either the database level moved — in " +
+            "which case move this corpus with it — or it was deleted, which " +
+            "is a decision rather than a refactor.",
+        );
+      }
+
+      const offenders = [];
+
+      for (const { path, text } of suites) {
+        const file = relative(REPO_ROOT, path);
+        const body = withoutComments(text);
+
+        const declared = /TEST_DATABASE_NAME\s*=\s*"([^"]+)"/u.exec(body)?.[1];
+
+        if (declared === undefined) {
+          offenders.push(
+            `${file}: declares no \`TEST_DATABASE_NAME\`, so whatever it ` +
+              "creates, migrates and drops is whatever `DATABASE_NAME` " +
+              "happened to hold",
+          );
+          continue;
+        }
+
+        if (FORBIDDEN.has(declared)) {
+          offenders.push(
+            `${file}: \`TEST_DATABASE_NAME\` is \`${declared}\`, which is a ` +
+              "store somebody reads",
+          );
+          continue;
+        }
+
+        // A `create database` whose argument is a literal rather than the
+        // constant above is the same defect with the constant left in place
+        // as decoration.
+        // The captured name stops at the quote, backtick, paren or semicolon
+        // that ends the statement, so the failure message names **the
+        // database** rather than the punctuation after it — which the first
+        // hand-performed break reported as ``marketpulse`);`` and is the kind
+        // of message that makes a reader doubt the check rather than the code.
+        const created = [
+          ...body.matchAll(
+            /create database\s+(?:if not exists\s+)?([^\s`'";)]+)/giu,
+          ),
+        ].map((match) => match[1]);
+
+        for (const name of created) {
+          if (!name.includes("TEST_DATABASE_NAME")) {
+            offenders.push(
+              `${file}: \`create database ${name}\` does not use its own ` +
+                "`TEST_DATABASE_NAME`",
+            );
+          }
+        }
+      }
+
+      if (offenders.length > 0) {
+        throw new InvariantFailure(
+          `${String(offenders.length)} database suite(s) could write to a ` +
+            `store somebody reads:\n      ${offenders.join("\n      ")}\n` +
+            "    A seeded composite row is indistinguishable from a generated " +
+            "one in every column this schema has, so the poisoning is silent " +
+            "and permanent.",
+        );
+      }
+    },
+  },
 ];
 
 const failures = [];

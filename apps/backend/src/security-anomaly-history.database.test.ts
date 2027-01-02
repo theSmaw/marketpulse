@@ -535,4 +535,82 @@ describe("readHistory", () => {
       );
     }
   });
+
+  // **The independent-recompute arm** (Task 8.7.5), and the half of it that can
+  // be grounded outside the frame at all.
+  //
+  // Every other assertion in this file, and every browser assertion about this
+  // region, reads the answer the query builder produced and compares it to
+  // itself or to a fixture. A pass-through proves **fidelity and never
+  // correctness** — proved in this repository by deleting a producer's refusal
+  // and watching four specs shrug (Task 4.3.8, and Task 5.2.4's sharper
+  // version). So the depth, the reach and the floor date are recomputed here in
+  // **raw SQL against the same tables**, with no Kysely, no store module and no
+  // mapper between the figures and the assertion.
+  //
+  // ## What it catches
+  //
+  // The wrong security's rows (the join keyed on `securities.id`), the wrong
+  // session (an off-by-one at either end of the range), and a silently
+  // truncated range — which are the three defects that produce a shorter or
+  // misattributed record **that looks entirely correct on screen**, because
+  // every figure on it is individually well-formed.
+  //
+  // ## What it certifies NOTHING about
+  //
+  // Whether any score is **right**. Both sides read the same stored rows, so a
+  // nightly pass that computed a figure the wrong way — which has happened
+  // once, to 485 rows, and was found only because a later story went looking —
+  // reproduces identically on both sides of this assertion. The inputs are 60
+  // sessions of a table no browser reads, and no row of this region's record
+  // has ever been checked against anything outside this product.
+  it("agrees with a raw-SQL recompute of its own depth, reach and floor", async () => {
+    const answer = await reader().readHistory(
+      subject().symbol,
+      SESSIONS[2],
+      CAP,
+    );
+
+    // The denominator the region states — **counted from the pass table**, the
+    // way `scored-sessions.ts` reads it, and never from the score rows.
+    const depth = await db().query<{ n: string; newest: Date; oldest: Date }>(
+      `select count(distinct observed_at)::text as n,
+              max(observed_at) as newest,
+              min(observed_at) as oldest
+         from session_composite_score_passes
+        where observed_at <= $1`,
+      [SESSIONS[2]],
+    );
+
+    expect(answer.sessions).toHaveLength(Number(depth.rows[0]?.n));
+    expect(answer.sessions[0]?.observedAt).toEqual(depth.rows[0]?.newest);
+    expect(answer.sessions.at(-1)?.observedAt).toEqual(depth.rows[0]?.oldest);
+
+    // And this security's own count, keyed on the id rather than on the symbol
+    // the read was given — the clause that catches a record drawn under the
+    // wrong name.
+    const scored = await db().query<{ n: string }>(
+      `select count(*)::text as n
+         from session_composite_scores
+        where security_id = (select id from securities where symbol = $1)
+          and observed_at <= $2`,
+      [subject().symbol, SESSIONS[2]],
+    );
+
+    expect(
+      answer.sessions.filter((session) => session.outcome !== undefined).length,
+    ).toBe(Number(scored.rows[0]?.n) - answer.disagreed);
+
+    // The untracked security's rows are in the store and are **not** this
+    // security's, which is the positive control on the clause above: a read
+    // keyed on anything but the id would pick them up.
+    const others = await db().query<{ n: string }>(
+      `select count(*)::text as n
+         from session_composite_scores
+        where security_id <> (select id from securities where symbol = $1)`,
+      [subject().symbol],
+    );
+
+    expect(Number(others.rows[0]?.n)).toBeGreaterThan(0);
+  });
 });
