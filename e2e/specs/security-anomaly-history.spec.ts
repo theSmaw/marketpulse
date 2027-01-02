@@ -34,6 +34,10 @@ import {
 // - nothing in it is an anchor — this product has no per-session route, so a
 //   held row is not an invisible link. `visibility: hidden` and `aria-hidden`
 //   do nothing whatever to an `href`, and Epic 4 needed two sites to fix that;
+// - **no empty list is offered to a listener** in any state where no row is
+//   reachable (Task 8.7.6) — read from Chromium's own accessibility tree
+//   rather than from the markup, which is the only level in this repository
+//   that has one;
 // - it is **one height in every state** at every width, including the two
 //   height pairs this screen is known to be sensitive at;
 // - a focused region clears both sticky edges at 390×780, which
@@ -336,6 +340,118 @@ test("the empty instrument is drawn rather than a blank box", async ({
   expect(sentences.filter((text) => /\bhistory\b/iu.test(text))).toEqual([]);
   // Anchored against vacuity: the sentence it is scoped over is actually drawn.
   expect(sentences.join(" ")).toContain("No scored sessions to show.");
+
+  await expectNothingFailedToRender(page);
+});
+
+/**
+ * **Task 8.7.6 — what a listener is offered where no row is reachable, read
+ * from the accessibility tree rather than from the markup.**
+ *
+ * The four held rows are `aria-hidden` (they are spacing, not content) and the
+ * `<ul>` announced anyway, so a landmark handed a listener `list, 0 items`
+ * between two sentences saying there is nothing. Proved here by
+ * `Locator.ariaSnapshot()` and by a role query, which is the only level in this
+ * repository that resolves a real accessibility tree — jsdom's is Testing
+ * Library's approximation and Chromium's is Chromium's.
+ *
+ * **The three states are chosen so that every one of them holds on every
+ * store**, which matters most for the third: CI and `marketpulse_bare` draw the
+ * empty instrument for ever, so that is the arm with the longest life and the
+ * only one a gated machine ever exercises. The landmark and the untracked
+ * symbol are all-held whatever this store holds — a landmark has no row by
+ * `0017` §7 and a failed request has no record — so none of the three needs a
+ * skip.
+ *
+ * The positive control is its own test below: a store with a real record must
+ * still be OFFERED the list, or *the list never announces* would satisfy this
+ * one just as well.
+ */
+test("no empty list is offered in any state where no row is reachable", async ({
+  page,
+}) => {
+  const states = [
+    { what: "a landmark", route: LANDMARK, abort: false },
+    { what: "an untracked symbol", route: "/securities/ZZZZ", abort: false },
+    // The permanently-empty state, produced at the network so that it is the
+    // same state on every store rather than whichever one this store holds.
+    { what: "the empty instrument", route: EXPLORER, abort: true },
+  ] as const;
+
+  for (const state of states) {
+    if (state.abort) {
+      await page.route(ANOMALY_HISTORY_ROUTE_PATTERN, (route) => route.abort());
+    } else {
+      await page.unroute(ANOMALY_HISTORY_ROUTE_PATTERN);
+    }
+
+    await page.goto(state.route);
+    const panel = region(page);
+    await expect(panel).toBeVisible();
+
+    // **Wait for the region to have SETTLED, not merely to be drawn**, or the
+    // assertion below passes vacuously off the loading frame — where every row
+    // is held too, for a reason that is not the one being proved. A sentence
+    // is the marker, because every settled state here has one and no
+    // unsettled state does: the held geometry draws `100`, `32` and four
+    // non-breaking spaces and nothing with a full stop in it. `useWaited`'s
+    // 2,000 ms floor is why the timeout is generous — the region is drawn and
+    // deliberately silent before it elapses, which is honest, and which Task
+    // 8.7.5's own first run of a sibling read discovered by getting `["", ""]`.
+    await expect(panel).toContainText(/\./u, { timeout: 10_000 });
+
+    // **The assertion, through the tree rather than the DOM.** Chromium's own
+    // accessibility tree is what a reader's software walks; `aria-hidden` on
+    // the `<ul>` takes the list and its four items out of it together.
+    await expect(panel.getByRole("list")).toHaveCount(0);
+    await expect(panel.getByRole("listitem")).toHaveCount(0);
+
+    // **And the room the rows hold is still held**, which is the half that
+    // would break if the repair were *do not render the list*. `Movers` paid
+    // 81 px once for a region that shrank when its content did.
+    await expect(panel.locator("ul > li")).toHaveCount(4);
+
+    // Printed verbatim, because the gap this closes is written from what a
+    // listener is handed rather than from the markup, and `list, 0 items` is
+    // the string the record needs to show is gone.
+    console.log(
+      `aria[${state.what}]=${JSON.stringify(await panel.ariaSnapshot())}`,
+    );
+  }
+
+  await page.unroute(ANOMALY_HISTORY_ROUTE_PATTERN);
+  await expectNothingFailedToRender(page);
+});
+
+test("a store with a real record is still offered the list", async ({
+  page,
+}) => {
+  // **The positive control for the test above**, and it is a separate test
+  // rather than a clause because it is the one arm that needs a store: without
+  // it, hiding the list unconditionally would pass everything above. A mixed
+  // list — some scored rows, some held — keeps announcing, with only the held
+  // rows out of the tree.
+  const body = await history(page, "NVDA");
+
+  test.skip(
+    scoredCount(body) === 0,
+    "this store holds no scored session for NVDA — CI's and `marketpulse_bare`'s permanent state",
+  );
+
+  await page.goto(EXPLORER);
+  const panel = region(page);
+  await expect(panel).toBeVisible();
+
+  await expect(panel.getByRole("list")).toHaveCount(1);
+  // Four `<li>` in the markup, and in the tree only the ones carrying a
+  // session — bounded both ways, since the arity is four.
+  await expect(panel.locator("ul > li")).toHaveCount(4);
+  const reachable = Math.min(scoredCount(body), 4);
+  await expect(panel.getByRole("listitem")).toHaveCount(reachable);
+
+  console.log(
+    `aria[a drawn record]=${JSON.stringify(await panel.ariaSnapshot())}`,
+  );
 
   await expectNothingFailedToRender(page);
 });

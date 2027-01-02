@@ -405,7 +405,40 @@ function Drawn({
        * and stepped the whole lower page.
        */}
       <div className={cx(styles.list)}>
-        <ul className={cx(styles.rows)}>
+        {/*
+         * **The list leaves the accessibility tree wherever no row in it is
+         * reachable**, which on a landmark security is every row. Its four
+         * held rows are already `aria-hidden` — they are spacing rather than
+         * content — but the `<ul>` itself still announced, so a listener met
+         * `list, 0 items`: a structure promising content, immediately after
+         * a sentence saying there is none. Found by Task 8.7.5's aria
+         * snapshot and repaired here rather than there, because a repair made
+         * mid-measurement invalidates the measurement.
+         *
+         * **Two alternatives were rejected.** Not rendering the `<ul>` at all
+         * collapses the region — the held rows' room IS part of the 268 px,
+         * four `<li>` plus three gaps — at the foot of a column of three,
+         * which is `Movers`' 81 px again; buying it back with a reserving
+         * `<div>` would be a second geometry to keep in step with the first.
+         * And un-hiding the held rows with something honest in them replaces
+         * one empty structure with FOUR empty items: more for a listener to
+         * walk, no more informative, and it reverses a decision that is right
+         * on its own terms, since spacing does not belong in the tree.
+         *
+         * **The condition reads the rows, deliberately not `view.nothing`.**
+         * That boolean is true in every state this covers and would work
+         * today, but it is the same fact with a second home, settable
+         * independently of the rows it describes. *Some row is not held* is
+         * the clause a re-implementer cannot avoid writing.
+         *
+         * `aria-hidden` changes no layout, no paint and no hit-testing, which
+         * is why this is an attribute rather than a restructuring — and why
+         * the 268 px survived it unchanged across 78 re-measured readings.
+         */}
+        <ul
+          className={cx(styles.rows)}
+          aria-hidden={view.rows.some((row) => !row.held) ? undefined : true}
+        >
           {view.rows.map((row) => (
             <li
               key={row.key}

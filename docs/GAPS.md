@@ -10396,14 +10396,29 @@ elevated` — a direction, a date, a word, a number and a word, with nothing
   `Region`'s `meta` slot, which is in the header and not in the list's own
   accessible name, so a listener is told _Newest 4_ several elements before
   meeting a list and is never told the list is what it bounds.
-- **A landmark is handed an EMPTY LIST**, and this is the sharpest of the
+- ~~**A landmark is handed an EMPTY LIST**, and this is the sharpest of the
   four. On `/securities/SPY` the four held rows are `aria-hidden`, correctly —
   they are reserved room and not content — so the snapshot reads
   `list` with no items at all. A `<ul>` with zero children is typically spoken
   as _list, 0 items_ or skipped entirely, and either is a structure promising
   content beside a paragraph that has just explained there is none. Whether a
   listener hears a contradiction, a redundancy or nothing is unanswerable from
-  a DOM.
+  a DOM.~~ — **repaired 2027-01-02 by Task 8.7.6, and it is the one of these
+  four that did not need a listener to settle.** The `<ul>` now carries
+  `aria-hidden` wherever **no row in it is reachable** — the landmark, any
+  security with no scored session, and the empty instrument every gated
+  machine is permanently in — so the list and its four held rows leave the
+  accessibility tree together and a listener is offered no structure at all
+  between the two sentences. A **mixed** list still announces, with only its
+  own held rows hidden. Proved in Chromium's accessibility tree rather than in
+  the markup (`security-anomaly-history.spec.ts`, _no empty list is offered in
+  any state where no row is reachable_, with a separate positive control so
+  that _the list never announces_ could not satisfy it), and the region is
+  **still 268 px in all three route states at all six viewport pairs** — the
+  held rows keep doing their real job, which is why the repair was an
+  attribute rather than not rendering the list. **What a listener has still
+  never heard is the rest of this entry**, and the three bullets above are
+  unchanged.
 
 **What is already proved mechanically**, so that a listening pass does not
 re-do it: the strip's and the held rows' `aria-hidden`, the four sentences'
@@ -10415,7 +10430,74 @@ pressed and nothing changes, so there is deliberately nothing to announce.
 **Re-measure:** with a real screen reader running, open
 `/securities/NVDA` on a store that holds scored sessions, enter the
 `Anomaly history` region, and listen to a row and then to both paragraphs;
-then open `/securities/SPY` and listen to what the empty list does.
+then open `/securities/SPY` and confirm that what a listener meets is two
+sentences with no structure between them — the empty list is gone as of
+2027-01-02, and what that _sounds_ like is the half still owed.
 
 **Owner: the same person with the same screen reader**, before Epic 11 hands
 this surface to an agent.
+
+---
+
+## A FIFTH characterised flake, and the first that is not a browser test: the gateway's "healthy client" cannot be kept healthy under load
+
+Added 2027-01-02 by Task 8.7.6, after it fired **three times in one session**
+on three unrelated changes, none of which touched a backend file.
+
+`apps/backend/src/market-gateway.process.test.ts` →
+_a slow browser is dropped rather than tolerated (Task 3.5.7)_ →
+**`leaves a HEALTHY client on the same process untouched`**
+
+```
+AssertionError: expected +0 to be 1 // Object.is equality
+```
+
+**Measured, across two independent sittings rather than asserted from one
+failure:**
+
+| Sitting                | Arm                                 | Result                                  |
+| ---------------------- | ----------------------------------- | --------------------------------------- |
+| Task 8.7.4's own round | the spec alone, ×10, load ~10.7     | **8 passed, 2 failed**                  |
+| Task 8.7.6's own round | `test:process` whole, ×5, load 45.1 | **3 passed, 2 failed**                  |
+| **Pooled**             |                                     | **11 of 15 — about a 27% failure rate** |
+
+**What it is, and why it is not the racing-assertion shape this repository has
+now fixed twice.** The assertion is `expect(slow.gateway.clientCount()).toBe(1)`
+and it reads **0** — so **both** clients were dropped, not only the slow one.
+The test publishes the whole universe in a tight loop until the slow client is
+dropped, and on a saturated machine the client it calls **healthy** also falls
+behind the 1 MiB buffer limit and is dropped by the same rule.
+
+So the fixture **cannot guarantee its own premise under load**, and the
+test's own comment is the reason it exists: _"**Criterion 4, and the reason it
+is separate.** *We dropped everybody* also satisfies a naive reading of 'the
+slow one was dropped'."_ Under load the product does drop everybody — and
+**whether that is a defect or correct behaviour is the open question**, not a
+detail. A browser that cannot keep up being dropped is what the 1 MiB limit is
+for; a browser that is merely on a busy machine being dropped is not.
+
+**This is deliberately NOT fixed by the task that characterised it.** 8.7.6 is
+a one-attribute accessibility change touching no backend file, and a repair
+here would be the mid-measurement mistake this story has already avoided
+twice. It is also not a scoping fix: the two flakes this repository repaired
+(`investigation-workspace.spec.ts`'s strict-mode violation, and
+`InvestigationRun.test.tsx`'s unscoped `getByText`) were ambiguous
+**assertions** over an unambiguous product. This one is an unambiguous
+assertion over a fixture whose premise the machine can falsify.
+
+**Why it matters beyond this test:** `test:process` is a `pnpm verify` step
+and therefore a required CI check. A 27% failure rate on a gate means roughly
+one run in four is red for a reason that has nothing to do with the change
+under it — which is exactly the condition that teaches a reader to re-run a
+gate rather than read it.
+
+**Re-measure:** `pnpm --filter @marketpulse/backend test:process` ×10, reading
+`uptime` **before** each run and recording it beside the result. Report the
+pair, never the rate alone — the two sittings above differ by 4× in load and
+the rate moved far less than that, which is itself the finding.
+
+**Owner: the first task prepared to decide whether a browser on a busy machine
+being dropped is correct.** A condition, not a story number. If it is correct,
+the test needs a fixture that cannot be starved — a client the publisher does
+not flood. If it is not, the 1 MiB rule needs a reader's own liveness in it,
+and that is a product change with an ADR behind it.
