@@ -664,3 +664,36 @@ over two refusals reads as careful or as broken.
   has a `pnpm invariants` entry behind it
   (`the-spec-lists-every-shipped-tool`), because a dated amendment is a claim
   about a mechanism.
+
+---
+
+## 11. Story 8.7 (Anomaly History): the one story in this epic that touches no investigation
+
+**This section exists so that a reader starting from this document is not
+surprised**, and it is deliberately short: the account lives in
+[`ANOMALY.md` §1.3](../epic-05-anomaly-detection/ANOMALY.md), because the
+region's subject is anomaly scores rather than investigations, and that is the
+maintained document for them. **Added 2027-01-02 at the story's own close, after
+its acceptance pass found this document silent about a story that had shipped
+inside the epic.**
+
+What to know from here:
+
+- **Story 8.7 filled `/securities/:symbol`'s last placeholder region**,
+  `Anomaly history`. It shares **no route, no wire type, no component and no
+  data path** with anything else in Epic 8 — it reads
+  `session_composite_scores` joined with its pass table, over one security, over
+  sixty sessions. Nothing in it touches `Investigation`, `Finding` or
+  `Evidence`.
+- **It is here rather than in Epic 5** because Epic 5's Gate 1 deferred the
+  region with a condition — _the first story that needs a score for this
+  security from more than one past session_ — and this is the story that met it.
+- **Its one decision is [ADR 0052](../../docs/adr/0052-a-stored-scores-policy-is-read-from-the-pass-that-wrote-it.md)**:
+  a stored score's policy is read from the pass row that wrote it, never
+  stamped, so two rows in one column are only comparable when their weights and
+  band floors agree. That is a **longitudinal** claim, and ADR 0046's cohort
+  rule — which is cross-sectional — does not cover it.
+- **What the epic's close inherits from it** is in Story 8.8's own `STORY.md`,
+  written there rather than linked: Epic 8's absence from
+  `REHEARSAL_LEDGER_EPICS`, an unwatched `LIVE-REHEARSAL.md` row, and two
+  routed screen-reader findings.

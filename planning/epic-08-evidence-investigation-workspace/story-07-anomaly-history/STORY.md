@@ -1,8 +1,20 @@
 # Story 8.7 — Anomaly History
 
-**Status:** In progress — 2026-12-28. Gate 1 settled eight decisions and
-falsified **six** of this story's own premises, two of them before any agent
-reported: §07 draws no history, and the design canvas is unreachable.
+**Status:** Complete — 2027-01-02, in SIX tasks rather than five. The security
+page's last placeholder region draws. **Six Gate-1 premises were false**, the
+text was **rewritten three times** — every round prompted by looking at a
+screenshot rather than by a failing test — and the displacement turned out to
+be **+102 px** against a design budget implying ~308, because the placeholder
+it replaced already held 263.
+
+**Accepted at Gate 2 on 2027-01-02 with AC 1 Met in part.** The acceptance pass
+found, and the database confirmed, that the strip is **ordinal-by-pass rather
+than calendar-aligned**: a session nobody passed draws as nothing at all unless
+it sits at the left edge, so three of AC 1's third state sit invisibly inside
+the drawn span on the store every reviewer meets. Recorded as a stated limit
+with an owner condition rather than repaired. The unlabelled dominant-factor
+word was raised a third time and **left alone**, by decision. Both are in
+`docs/GAPS.md`.
 **Epic:** [Epic 8 — Evidence & Investigation Workspace](../EPIC.md)
 **Depends on:** nothing
 **Epic scope covered:** `Anomaly history` (added to this epic's scope 2026-10-30, at Epic 5's close)

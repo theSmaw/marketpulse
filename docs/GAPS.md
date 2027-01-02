@@ -10229,9 +10229,15 @@ the widest producible head plus a dated break clause and count line boxes —
 the maximum clause's own wording changes.
 
 **Owner: the first session whose recorded weights or band floors differ from
-the reading bundle's** — ADR 0052's own first reversal trigger, which is when
-_where did it change_ stops being hypothetical and starts being a question
-somebody is actually asking of a drawn strip.
+~~the reading bundle's~~ the newest carried pass's** — **corrected 2027-01-02 at
+Story 8.7's own acceptance pass, which found that this line and ADR 0052's
+reversal trigger 1 both named a comparison the shipped flag does not make.** The
+code compares each carried session against the newest carried pass; a rollback of
+the reading bundle is a second, different condition, under which every stored row
+disagrees with the bundle, `policyBreak` draws nothing, and the rows are dropped
+one at a time into `disagreed` instead. ADR 0052's trigger carries the same
+correction. This is when _where did it change_ stops being hypothetical and
+starts being a question somebody is actually asking of a drawn strip.
 
 ---
 
@@ -10355,6 +10361,19 @@ its own content.
 routed to the orchestrator in this task's report, the same division Task
 8.6.4 recorded. That line has now been stale five times.
 
+**Amended 2027-01-02 — one of the four is discharged and `CLAUDE.md` is swept.**
+Task 8.7.6 gave the `<ul>` an `aria-hidden` keyed on whether any row in it is
+reachable, so a landmark security is no longer handed `list, 0 items`; the
+attribute changes no pixel and was proved red by removing it, with the positive
+control (a store with a real record is still offered the list) green through the
+plant. **The other three stand** — a row reads as five unlabelled tokens, the
+ceiling clause arrives after the list it qualifies, and the dominant-factor word
+has no label anywhere — and **nobody with a real reader has heard any of it,
+including the repair**: what is proved is that Chromium's tree no longer holds an
+empty list, not what a reader's software does with the absence. `CLAUDE.md`'s
+count line is now at nineteen and carries the argument for making it mechanical,
+which is still owed by the first task willing to write the check.
+
 `Anomaly history` is deliberately split down the middle for a listener: the
 record **strip** is `aria-hidden` (sixty columns is noise, and every quantity
 in it is printed in the rows or stated by the two sentences), and the four
@@ -10392,6 +10411,14 @@ elevated` — a direction, a date, a word, a number and a word, with nothing
 - **`price` is the dominant factor and nothing anywhere says so.** Task
   8.7.3's close raised this as a visible question and left it; aurally it is
   strictly worse, because the visible version at least has a row shape.
+  **Raised a third time at Story 8.7's own Gate 2, 2027-01-02, with a measured
+  reading finding beside it — a first-time reader takes `price` for a noun
+  belonging to the `61` next to it, i.e. _the price was 61_ — and the Product
+  Owner's decision was to leave the row alone.** Any label, column header or
+  reworded cell is measured against the region's 268 px, and the cheapest
+  candidate (one word in the head slot) competes with `Newest 4`, which is
+  already there. So the visible half is now a **decision** rather than an
+  omission; the aural half below it stands unanswered.
 - **`Newest 4` is loose text with no relation to the list.** It is in
   `Region`'s `meta` slot, which is in the header and not in the list's own
   accessible name, so a listener is told _Newest 4_ several elements before
@@ -10501,3 +10528,103 @@ being dropped is correct.** A condition, not a story number. If it is correct,
 the test needs a fixture that cannot be starved — a client the publisher does
 not flood. If it is not, the 1 MiB rule needs a reader's own liveness in it,
 and that is a product change with an ADR behind it.
+
+---
+
+## `Anomaly history`'s strip is ordinal-by-pass, so a session nobody passed draws as nothing at all unless it sits at the left edge
+
+Added 2027-01-02 by Story 8.7's own acceptance pass, and it is the story's own
+AC 1 landing one grain finer than six tasks of review saw.
+
+AC 1 asks that three session states be distinguishable and **none of them
+silently absent**: scored, the pass ran and this security got no score, and no
+pass ran at all. The first two are drawn and are structurally distinct — a bar
+above the rule, a descender below it, decided by an explicit `kind` rather than
+by `score ?? 0`. The third is drawn **only at the left edge**, as the empty
+frame `recordBeginsAt` reserves, because `anomalyHistory` allocates one slot per
+**wire entry** and the wire carries one entry per **pass row**:
+
+```
+const drawn = oldestFirst.slice(-ANOMALY_HISTORY_SLOTS);
+const empty = ANOMALY_HISTORY_SLOTS - drawn.length;
+```
+
+Every empty slot goes to the left; the carried entries then draw contiguously.
+So a session inside the span that nobody passed is **not a slot**. It draws as
+nothing, leaves no gap, and no sentence mentions it.
+
+**Measured rather than argued, on the store every reviewer of this story meets.**
+The seventeen local passes run `2026-08-14 … 2026-09-11`, and three ordinary
+trading Mondays inside that span have **no pass row and 390 NVDA minute bars
+each**:
+
+```
+2026-08-14 | pass | 390        2026-08-27 | pass | 390
+2026-08-17 | ----  | 390       2026-08-28 | pass | 390
+2026-08-18 | pass | 390        2026-08-31 | ----  | 390
+2026-08-24 | ----  | 390       2026-09-11 | pass | 390
+```
+
+(2026-09-07 is the one real holiday in the span and is correctly absent from
+both columns.) The region draws seventeen contiguous columns and says
+`Our nightly pass covers 17 sessions, the newest 2026-09-11.` Three instances of
+AC 1's third state are inside the drawn record and are invisible.
+
+**The consequence beyond AC 1 is that the x-axis does not measure time.** Twenty
+trading sessions of calendar draw as seventeen evenly-spaced columns inside a
+frame whose stated meaning is the 60-session baseline window. A reader who reads
+spacing as elapsed time reads it wrongly.
+
+**On this laptop the three holes are a seeding artefact** — `pnpm baselines
+--session` was run seventeen times by hand, not twenty. They are not an artefact
+in production: `CLAUDE.md` records that a missed nightly run leaves a hole that
+is never recoverable, so the deployed record will acquire interior gaps the
+first time the `baselines` job fails or is skipped.
+
+**Recorded as a stated limit rather than repaired — the Product Owner's
+decision at Story 8.7's Gate 2, 2027-01-02.** The reasoning is that
+calendar-aligning the strip changes the slot allocation, the ladder and the
+measured 268 px, and that this stops being a fact about a hand-seeded laptop
+only when a deployed record carries a real missed run. So the criterion is
+accepted **Met in part**, with the shortfall named here rather than rounded up.
+
+**Owner: the first deployed record that carries a session with bars and no pass
+row.** At that point the repair is to allocate slots against the trading
+calendar, so an interior hole draws as an `absent` slot in the same vocabulary
+the left edge already uses — and the 268 px is re-measured, not assumed.
+
+Re-measure: join the `session_composite_score_passes` dates against the dates
+`market_bars` holds for any tracked security, over the same span, on any store
+with passes.
+
+---
+
+## `disagreed` reaches the browser and nothing reads it, so a row this product will not stand behind draws as an ordinary refusal
+
+Added 2027-01-02 by Story 8.7's own acceptance pass, promoting Task 8.7.4's
+residue 2 out of a task file — which is where this repository's own rule says a
+standing unguarded claim must not live.
+
+`security-anomaly-history-store.ts` re-mints every row from its own stored
+answers and **drops** any whose stored score, maximum or band does not reproduce,
+counting them into `SecurityAnomalyHistory.disagreed`. The backend logs a `warn`
+and the count ships on the wire. `grep -rn disagreed apps/frontend/src` returns
+**only test fixtures** — no renderer reads it.
+
+The drop is what makes it matter. A dropped session still has its **pass row**,
+so the strip draws it as a **descender** — byte-identical to _the pass ran and
+this security got no score_. The one state meaning _we hold a figure we will not
+stand behind_ is therefore drawn as an ordinary, innocent refusal, which is the
+same conflation AC 1 exists to prevent, arriving by a door AC 1 does not cover.
+
+It is **zero on every store that exists**, which is why no task met it: the value
+would have to be made wrong by hand or by a rollback of the scoring bundle (see
+ADR 0052's corrected reversal trigger 1, which is the realistic producer).
+
+**Owner: the first non-zero `disagreed` on any store.** A sentence squeezed into
+a band already measured full at 390 is not the repair to reach for first; the
+cheap version is that the count already reaches the browser, so a reader can be
+added without a wire change.
+
+Re-measure: `grep -rn disagreed apps/frontend/src` — a non-fixture hit means this
+entry is discharged.
